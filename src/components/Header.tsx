@@ -83,7 +83,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={onOpenLoginModal}
                 className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-[#221C35] hover:bg-[#3B1F68] text-white transition-all cursor-pointer shadow-xs flex items-center gap-1.5 text-xs font-bold"
-                title="神埼IDログイン"
+                title="NIZAKI IDログイン"
               >
                 <div className="w-4 h-4 rounded-full overflow-hidden shrink-0">
                   <UserAvatar className="w-full h-full" />

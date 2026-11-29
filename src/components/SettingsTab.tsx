@@ -205,7 +205,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         </div>
 
         <div className="bg-white rounded-2xl p-4 border border-[#E6E2EE] shadow-xs space-y-3.5">
-          {/* 神埼ID ログインステータス */}
+          {/* NIZAKI ID ログインステータス */}
           {isLoggedIn && currentUser ? (
             <div className="bg-[#F8F7FC] rounded-xl p-3 border border-[#EDE9FE] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0 flex-1 basis-60">
@@ -253,7 +253,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <div className="space-y-0.5">
                 <div className="text-xs font-bold text-amber-900 flex items-center gap-1">
                   <User className="w-3.5 h-3.5 text-amber-700" />
-                  <span>神埼ID 未ログイン（ゲスト）</span>
+                  <span>NIZAKI ID 未ログイン（ゲスト）</span>
                 </div>
                 <div className="text-[10px] text-amber-800">
                   特急券予約・車内デリバリー・イベントの利用に必須

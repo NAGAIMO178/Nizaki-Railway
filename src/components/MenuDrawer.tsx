@@ -102,7 +102,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
             <Row icon={<Barcode className="w-5 h-5" />} label="N-POINT" note="残高・履歴・コード" onClick={onOpenNPoint} />
           </>
         ) : (
-          <Row icon={<LogIn className="w-5 h-5" />} label="神埼IDでログイン" note="予約・ポイントのご利用に必要です" onClick={onOpenLogin} />
+          <Row icon={<LogIn className="w-5 h-5" />} label="NIZAKI IDでログイン" note="予約・ポイントのご利用に必要です" onClick={onOpenLogin} />
         )}
 
         <SectionTitle>案内</SectionTitle>

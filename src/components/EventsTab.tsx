@@ -103,7 +103,7 @@ export const EventsTab: React.FC<EventsTabProps> = ({
   // 選択イベントの保存
   const handleSelectEvent = (id: 'portal' | 'mashin' | 'kaitan') => {
     if (id !== 'portal' && !isLoggedIn && onRequireLogin) {
-      onRequireLogin('イベント（謎解き・デジタルスタンプラリー）の探索を開始するには、神埼IDログインが必要です。', () => {
+      onRequireLogin('イベント（謎解き・デジタルスタンプラリー）の探索を開始するには、NIZAKI IDログインが必要です。', () => {
         setSelectedEventId(id);
         try {
           localStorage.setItem('kanzaki_current_selected_event', id);

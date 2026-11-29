@@ -247,7 +247,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
             <UserAvatar className="w-7 h-7 shrink-0" />
             <div>
               <h2 className="text-base font-extrabold text-[#221C35] tracking-tight">
-                神埼ID マイページ
+                NIZAKI ID マイページ
               </h2>
               <p className="text-[11px] text-[#6B6380]">
                 会員情報・アカウント利用履歴・各種設定
@@ -549,7 +549,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
                 className="w-full py-3.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 hover:border-rose-300 text-rose-700 font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
               >
                 <LogOut className="w-4 h-4 text-rose-600" />
-                <span>神埼IDからログアウト</span>
+                <span>NIZAKI IDからログアウト</span>
               </button>
             ) : (
               <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-3 animate-fadeIn">
@@ -604,7 +604,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
                 className="w-full py-2.5 px-4 rounded-xl bg-transparent hover:bg-rose-50 border border-transparent hover:border-rose-200 text-rose-400 hover:text-rose-600 font-bold text-[11px] transition-all flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>神埼IDを削除する</span>
+                <span>NIZAKI IDを削除する</span>
               </button>
             ) : (
               <div className="p-4 rounded-2xl bg-rose-50 border border-rose-300 space-y-3 animate-fadeIn">

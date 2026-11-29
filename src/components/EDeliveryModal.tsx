@@ -157,7 +157,7 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
     if (!withinLimits(cart, purchased)) return;
 
     if (!isLoggedIn && onRequireLogin) {
-      onRequireLogin('車内デリバリーのご注文確定には、神埼IDログインが必要です。');
+      onRequireLogin('車内デリバリーのご注文確定には、NIZAKI IDログインが必要です。');
       return;
     }
 
