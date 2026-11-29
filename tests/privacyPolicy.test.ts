@@ -28,7 +28,10 @@ describe('公開前', () => {
     win.location.search = '';
     localStorage.clear();
     // PC 用のクラス(pc: つき。PC 表示が出ていて幅が広いときだけ効く)は、取り除いて見る(スマホの画面は、1文字も変えない)
-    const h = createHash('sha256').update(html().replace(/ pc:[^\s"'`}]+/g, '')).digest('hex');
+    // 会員サービスの名前は「NIZAKI ID」にそろえた(4.8.6)。名前を前の「神埼ID」に戻すと、前と1文字も違わない(名前のほかは変えていない)
+    const page = html().replace(/ pc:[^\s"'`}]+/g, '');
+    expect(page).not.toContain('神埼ID');
+    const h = createHash('sha256').update(page.replace(/NIZAKI ID/g, '神埼ID')).digest('hex');
     expect(h).toBe('b1fb4f39108bdfac750e72b363460a6809125cb9731acdae40d266d46c60a7e1');
   });
 });
@@ -119,10 +122,10 @@ describe('公式LINEでの応答・ご請求(2026-11-11 の改定)', () => {
     expect(post).not.toContain('予約の照会などの応答を行っておりません');
   });
 
-  it('6: 請求は受け付けていない。神埼IDの削除は、マイページから自分でできる。公式LINEへのリンクは、ない', () => {
+  it('6: 請求は受け付けていない。NIZAKI IDの削除は、マイページから自分でできる。公式LINEへのリンクは、ない', () => {
     both().forEach((t) => {
       expect(t).toContain('現在、開示・訂正・追加・削除・利用停止の請求は、受け付けておりません');
-      expect(t).toContain('神埼IDの削除は、マイページの「神埼IDを削除する」から、いつでも、ご自身で行えます');
+      expect(t).toContain('NIZAKI IDの削除は、マイページの「NIZAKI IDを削除する」から、いつでも、ご自身で行えます');
       expect(t).not.toContain('のトークで');
       expect(t).not.toContain('個人情報の開示請求');
     });
@@ -160,7 +163,7 @@ describe('公式LINEでの応答・ご請求(2026-11-11 の改定)', () => {
 
   it('利用目的に、パスワードの再設定(LINEでの本人確認)を書く。改定日は、2026年11月12日(公開前・公開後の両方)', () => {
     both().forEach((t) => {
-      expect(t).toContain('神埼IDの本人確認およびログイン（パスワードの再設定を含む）');
+      expect(t).toContain('NIZAKI IDの本人確認およびログイン（パスワードの再設定を含む）');
       expect(t).toContain('改定日：2026年11月12日（パスワードの再設定を、LINEでの本人確認で行えるようにしたため、利用目的を追記しました）');
     });
   });

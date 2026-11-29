@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { X, Mail, ShieldCheck, ArrowRight, Sparkles, Train, KeyRound } from 'lucide-react';
+import { X, Mail, ShieldCheck, ArrowRight, Sparkles, KeyRound } from 'lucide-react';
+import nizakiIdLogoWhite from '../assets/images/nizaki-id-logo-white.png';
 import { UserProfile } from '../types';
 import { PrivacyPolicyModal } from './PrivacyPolicyModal';
 import { PasswordInput } from './PasswordInput';
@@ -93,7 +94,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     }
   };
 
-  // ログイン処理（実アカウント: 神埼ID/GASバックエンドに照会）
+  // ログイン処理（実アカウント: NIZAKI ID/GASバックエンドに照会）
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -319,25 +320,19 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             <X className="w-4 h-4" />
           </button>
 
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="bg-amber-400 text-[#221C35] text-[10px] font-black px-2 py-0.5 rounded shadow-xs tracking-wider">
-              NIZAKI ID
-            </span>
-            <span className="text-white/80 text-xs font-medium">神埼鉄道 公式会員サービス</span>
-          </div>
-
-          <h3 className="text-lg font-black tracking-tight text-white flex items-center gap-2">
-            <Train className="w-5 h-5 text-amber-300" />
-            <span>
+          {/* ロゴ(印と「NIZAKI ID」の文字)。見出しは、ロゴと同じ言葉を繰り返さない */}
+          <div className="flex items-center gap-3 pr-10">
+            <img src={nizakiIdLogoWhite} alt="NIZAKI ID" className="h-14 w-auto shrink-0" />
+            <h3 className="text-lg font-black tracking-tight text-white">
               {showingLineStep
                 ? 'LINE認証コードの入力'
                 : isResetMode
                 ? 'パスワードの再設定'
                 : isRegisterMode
-                ? '神埼ID 新規会員登録（無料）'
-                : '神埼ID ログイン'}
-            </span>
-          </h3>
+                ? '新規会員登録（無料）'
+                : 'ログイン'}
+            </h3>
+          </div>
 
           {/* 理由の提示（なぜログインが必要か） */}
           {reason && !showingLineStep && (
@@ -352,26 +347,18 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         <div className="p-5 space-y-4 overflow-y-auto">
           {!isRegisterMode && !isResetMode && (
             <>
-              {/* ワンタップ簡単ログイン（推奨・体験用） */}
+              {/* お試しログイン(体験用) */}
               <div className="bg-[#F8F7FC] rounded-xl p-3.5 border border-[#EDE9FE] space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#5B21B6] flex items-center gap-1">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                    ワンタップ簡単ログイン（お試し・実演用）
-                  </span>
-                  <span className="text-[10px] bg-[#EDE9FE] text-[#5B21B6] px-2 py-0.5 rounded-full font-bold">
-                    パスワード不要
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#6B6380] leading-relaxed">
-                  神埼 太郎（ゴールド会員 / NZ-88219）として即座に認証し、予約・注文・イベントの全機能を開放します。
-                </p>
+                <span className="text-xs font-bold text-[#5B21B6] flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  お試しログイン
+                </span>
                 <button
                   type="button"
                   onClick={() => handleQuickLogin('ゴールド')}
                   className="w-full h-10 rounded-xl bg-[#5B21B6] hover:bg-[#4C1D95] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
                 >
-                  <span>神埼IDでワンタップ認証する</span>
+                  <span>お試し会員でログイン</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -781,7 +768,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 }}
                 className="text-xs text-[#5B21B6] hover:underline font-bold cursor-pointer"
               >
-                {isResetMode || isRegisterMode ? 'すでにアカウントをお持ちの方（ログイン）' : 'まだ神埼IDをお持ちでない方（新規無料登録）'}
+                {isResetMode || isRegisterMode ? 'すでにアカウントをお持ちの方（ログイン）' : 'まだNIZAKI IDをお持ちでない方（新規無料登録）'}
               </button>
             </div>
           )}

@@ -133,7 +133,7 @@ const NOTES_B = ['新しい路線「高宮線」ができました', '有料特�
 const FORM_A = { version: '4.6.2', notes: NOTES_A };
 const FORM_B = { version: '4.7.2', notes: NOTES_B, showAfter: TK_LAUNCH_AT };
 //  形C(いまの版 4.8.6): その更新の分だけ・showAfter なし。毎回、この行(版と文)を、その更新の分に書き換える
-const NOTES_C = ['軽微な修正'];
+const NOTES_C = ['ログイン画面を見やすくしました'];
 const FORM_C = { version: '4.8.6', notes: NOTES_C };
 
 describe('形A: すぐ届くお知らせ(showAfter なし・3行・高宮線の言葉なし)', () => {

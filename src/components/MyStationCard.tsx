@@ -514,12 +514,8 @@ export const MyStationCard: React.FC<MyStationCardProps> = ({
                     {dep.trainType}
                   </span>
 
-                  {/* 初電・終電特別タグ・遅延タグ */}
-                  {dep.isSuspended ? (
-                    <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-rose-600 text-white border border-rose-700 animate-pulse whitespace-nowrap shrink-0 shadow-2xs">
-                      [見合わせ]
-                    </span>
-                  ) : dep.delayMinutes && dep.delayMinutes > 0 ? (
+                  {/* 初電・終電特別タグ・遅延タグ(見合わせは、時刻の取り消し線と、時刻の下の「運転見合わせ」で示す) */}
+                  {!dep.isSuspended && dep.delayMinutes && dep.delayMinutes > 0 ? (
                     <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500 text-white border border-amber-600 whitespace-nowrap shrink-0 shadow-2xs">
                       [+{dep.delayMinutes}分遅れ]
                     </span>

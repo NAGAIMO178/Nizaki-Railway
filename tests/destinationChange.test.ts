@@ -122,30 +122,35 @@ describe('列車位置(computeLiveTrains)', () => {
 
 describe('表示の部品(DestinationLabel)', () => {
   const html = (p: Parameters<typeof DestinationLabel>[0]) => renderToStaticMarkup(React.createElement(DestinationLabel, p));
-  it('変わっていない(もとの行き先なし・同じ): これまでと同じ「○○ 行き」。斜線・赤なし', () => {
-    for (const out of [html({ destination: '宇都宮' }), html({ destination: '宇都宮', original: '宇都宮' })]) {
+  it('変わっていない(もとの行き先なし・同じ): これまでと同じ「○○ 行き」。赤なし(紫のカードの上でも)', () => {
+    for (const out of [html({ destination: '宇都宮' }), html({ destination: '宇都宮', original: '宇都宮' }), html({ destination: '宇都宮', onDark: true })]) {
       expect(out).toBe('宇都宮 行き');
     }
   });
-  it('変わった: もとの行き先に赤い取り消し線、新しい行き先は赤い太字(見合わせ・運休と同じ rose)', () => {
+  it('変わった(白いカード): 新しい行き先だけを赤い太字。もとの行き先・斜線は出さない', () => {
     const out = html({ destination: '古河', original: '宇都宮' });
-    expect(out).toContain('line-through');
-    expect(out).toContain('decoration-rose-600');
-    expect(out).toMatch(/<span class="[^"]*line-through[^"]*">宇都宮<\/span>/);
-    expect(out).toMatch(/<span class="[^"]*font-black text-rose-600">古河 行き<\/span>/);
+    expect(out).toBe('<span class="font-black text-rose-600">古河 行き</span>');
+    expect(out).not.toContain('宇都宮');
+    expect(out).not.toContain('line-through');
   });
-  it('新しい行き先は縮まない・折り返さない。もとの行き先が縮む(長い駅名でも、新しい行き先が切れない)', () => {
-    const out = html({ destination: '栃木県総合運動公園', original: '栃木県総合運動公園前' });
-    expect(out).toContain('shrink-0 whitespace-nowrap');
-    expect(out).toContain('min-w-0 truncate');
-  });
-  it('発車目前の紫の背景では、明るい赤', () => {
+  it('変わった(発車目前の紫のカード): 白い小さな札に、赤い文字', () => {
     const out = html({ destination: '古河', original: '宇都宮', onDark: true });
-    expect(out).toContain('text-rose-200');
-    expect(out).toContain('decoration-rose-300');
+    expect(out).toBe('<span class="rounded bg-white px-1 font-black text-rose-600">古河 行き</span>');
+  });
+  it('札は、行の高さを変えない(上下の余白を付けない)', () => {
+    expect(html({ destination: '古河', original: '宇都宮', onDark: true })).not.toMatch(/\bpy-|\bp-\d/);
   });
   it('使う場所は、発車案内・列車の詳細(新旧)の行き先の3か所', () => {
     for (const f of ['MyStationCard', 'TrainDetailV2', 'TrainLocationTab']) expect(readFileSync(`src/components/${f}.tsx`, 'utf8')).toContain('<DestinationLabel');
+  });
+});
+
+describe('発車案内の見合わせ', () => {
+  const src = readFileSync('src/components/MyStationCard.tsx', 'utf8');
+  it('種別の横の[見合わせ]の札は出さない。時刻の取り消し線と、時刻の下の「運転見合わせ」は残る', () => {
+    expect(src).not.toContain('[見合わせ]');
+    expect(src).toContain("? 'text-[#A59FB5] line-through'");
+    expect(src).toContain('>運転見合わせ</div>');
   });
 });
 

@@ -299,7 +299,7 @@ export const EquipTab: React.FC<EquipTabProps> = ({
             <button
               onClick={() => {
                 if (!isLoggedIn && onRequireLogin) {
-                  onRequireLogin('車内デリバリーのご注文確定には、神埼IDログインが必要です。', () => onOpenBookingModal(cart));
+                  onRequireLogin('車内デリバリーのご注文確定には、NIZAKI IDログインが必要です。', () => onOpenBookingModal(cart));
                   return;
                 }
                 onOpenBookingModal(cart);

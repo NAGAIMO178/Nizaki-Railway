@@ -419,7 +419,7 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
       return;
     }
     if (!isLoggedIn && onRequireLogin) {
-      onRequireLogin('特急券の予約・座席指定を確定するには、神埼IDログインが必要です。', () => {
+      onRequireLogin('特急券の予約・座席指定を確定するには、NIZAKI IDログインが必要です。', () => {
         if (seatType === 'standard') {
           handleConfirmSeatSelection({
             carNo: 6,
@@ -1227,11 +1227,11 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
               <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px]">
                 <div className="flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span>特急券の予約・購入には神埼IDログインが必要です</span>
+                  <span>特急券の予約・購入にはNIZAKI IDログインが必要です</span>
                 </div>
                 <button
                   type="button"
-                  onClick={() => onRequireLogin?.('特急券の予約・座席指定を確定するには、神埼IDログインが必要です。')}
+                  onClick={() => onRequireLogin?.('特急券の予約・座席指定を確定するには、NIZAKI IDログインが必要です。')}
                   className="text-[#5B21B6] font-bold hover:underline cursor-pointer shrink-0 text-[11px]"
                 >
                   ログイン

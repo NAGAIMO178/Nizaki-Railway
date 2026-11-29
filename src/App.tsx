@@ -216,7 +216,7 @@ export default function App() {
         const welcomeHistory: PointHistoryItem[] = [
           {
             id: `pt_init_${Date.now()}`,
-            title: '神埼ID 新規登録ウェルカムボーナス',
+            title: 'NIZAKI ID 新規登録ウェルカムボーナス',
             date: new Date().toLocaleString('ja-JP', {
               year: 'numeric',
               month: '2-digit',
@@ -348,7 +348,7 @@ export default function App() {
 
   const redeemPointCode = (rawCode: string): { ok: boolean; message: string } | Promise<{ ok: boolean; message: string }> => {
     if (!currentUser || !currentUser.email) {
-      return { ok: false, message: 'コードのご利用には神埼IDログインが必要です。' };
+      return { ok: false, message: 'コードのご利用にはNIZAKI IDログインが必要です。' };
     }
     if (cloudOnRef.current) return cloud.redeemCode(rawCode); // クラウドが基準の会員: サーバーが判定する
     const code = normalizePointCode(rawCode);
@@ -875,7 +875,7 @@ export default function App() {
   }, [serverEventJoinedAt, eventOwner, currentUser?.sessionToken]);
   const openEventTare = () => {
     if (!isLoggedIn) {
-      handleRequireLogin('公開記念イベントへの参加には、神埼IDログインが必要です。', () => setEventTareOpen(true));
+      handleRequireLogin('公開記念イベントへの参加には、NIZAKI IDログインが必要です。', () => setEventTareOpen(true));
       return;
     }
     setEventTareOpen(true);
@@ -930,7 +930,7 @@ export default function App() {
         isLoggedIn={isLoggedIn}
         currentUser={currentUser}
         onOpenLoginModal={() => {
-          setLoginReason('神埼IDでログインまたは新規会員登録を行います。');
+          setLoginReason('NIZAKI IDでログインまたは新規会員登録を行います。');
           setPendingAction(null);
           setIsLoginModalOpen(true);
         }}
@@ -1148,7 +1148,7 @@ export default function App() {
                 isLoggedIn={isLoggedIn}
                 currentUser={shownUser}
                 onLoginClick={() => {
-                  setLoginReason('神埼IDでログインまたは新規会員登録を行います。');
+                  setLoginReason('NIZAKI IDでログインまたは新規会員登録を行います。');
                   setPendingAction(null);
                   setIsLoginModalOpen(true);
                 }}
@@ -1178,7 +1178,7 @@ export default function App() {
         onClaim={() => cloud.earnEvent(LAUNCH_BONUS_ID)}
         onStep={handleWelcomeStep}
         onLogin={() => {
-          setLoginReason('神埼IDでログインまたは新規会員登録を行います。');
+          setLoginReason('NIZAKI IDでログインまたは新規会員登録を行います。');
           setPendingAction(null);
           setIsLoginModalOpen(true);
         }}
@@ -1196,7 +1196,7 @@ export default function App() {
         onOpenNPoint={() => setIsNPointModalOpen(true)}
         onOpenRouteMap={() => setIsRouteMapModalOpen(true)}
         onOpenLogin={() => {
-          setLoginReason('神埼IDでログインまたは新規会員登録を行います。');
+          setLoginReason('NIZAKI IDでログインまたは新規会員登録を行います。');
           setPendingAction(null);
           setIsLoginModalOpen(true);
         }}
