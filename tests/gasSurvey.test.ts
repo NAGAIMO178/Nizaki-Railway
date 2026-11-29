@@ -103,7 +103,7 @@ describe('① 定義の検査(adminSaveSurvey)', () => {
   it('5つの型が、すべて通る。シート「アンケート」「アンケート回答」は、自動で作る', () => {
     const id = create();
     expect(id).toMatch(/^s[0-9a-f]{12}$/);
-    expect(sheets['アンケート'][0]).toEqual(['アンケートID', '題名', '説明', '質問', '状態', '作成日時', '更新日時', '削除']);
+    expect(sheets['アンケート'][0]).toEqual(['アンケートID', '題名', '説明', '質問', '状態', '作成日時', '更新日時', '削除', '月の印']);
     const got = (gas.handleGetSurvey(id) as R).survey!;
     expect((got.questions as Array<{ type: string }>).map((q) => q.type)).toEqual(['single', 'multi', 'scale5', 'singleOther', 'text']);
     submit(id, valid);
