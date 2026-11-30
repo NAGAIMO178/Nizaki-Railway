@@ -95,7 +95,7 @@ function doPost(e) {
       return handleUseTicket(json.token, json.seat);
     }
 
-    // ①.5 神埼ID 会員認証まわり（LINE経由の新規登録／ログイン）
+    // ①.5 NIZAKI ID 会員認証まわり（LINE経由の新規登録／ログイン）
     if (json.action === 'login') {
       return handleLogin(json.email, json.password);
     }
@@ -316,7 +316,7 @@ function handleLineMessage(event) {
   const userId = event.source ? event.source.userId : 'unknown';
   const text = event.message.text.trim();
 
-  // 0. 神埼ID新規登録用の合言葉判定(最優先)
+  // 0. NIZAKI ID新規登録用の合言葉判定(最優先)
   const normalizedToken = text.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (normalizedToken.length === 6 && CacheService.getScriptCache().get('line_pending_' + normalizedToken)) {
     handleLineVerificationMessage(replyToken, userId, normalizedToken);
@@ -415,7 +415,7 @@ function handleReservationInquiry(replyToken, userId, text) {
     if (matched.length === 0) {
       replyToLine(replyToken, [{
         type: 'text',
-        text: 'お客様のLINEアカウントに紐づく有効なご予約が見つかりませんでした。\n神埼線アプリで、神埼IDにログインした状態でご予約ください。'
+        text: 'お客様のLINEアカウントに紐づく有効なご予約が見つかりませんでした。\n神埼線アプリで、NIZAKI IDにログインした状態でご予約ください。'
       }]);
       return;
     }
@@ -1658,7 +1658,7 @@ function getOrCreateMembersSheet() {
 }
 
 /**
- * LINE経由の神埼ID新規登録: 合言葉トークンの発行(登録ステップ1)
+ * LINE経由のNIZAKI ID新規登録: 合言葉トークンの発行(登録ステップ1)
  */
 // 認証コードを試す回数を、ロックの中で1つ増やして、何回目かを返す('busy' のときは、ロックを取れなかった)
 function reserveOtpAttempt(failKey) {
@@ -1850,7 +1850,7 @@ function handleLineVerificationMessage(replyToken, userId, token) {
     type: 'text',
     text:
       '🚆神埼線アプリ\n\n' +
-      '神埼ID新規登録の認証コードです。\n\n' +
+      'NIZAKI ID新規登録の認証コードです。\n\n' +
       '認証コード: ' + code + '\n\n' +
       'アプリの画面に入力して登録を完了してください。\n' +
       '※このコードの有効期限は発行から10分間です。'
@@ -1858,7 +1858,7 @@ function handleLineVerificationMessage(replyToken, userId, token) {
 }
 
 /**
- * LINE経由の神埼ID新規登録: コード検証＋本登録(登録ステップ2)
+ * LINE経由のNIZAKI ID新規登録: コード検証＋本登録(登録ステップ2)
  * ※このタイミングでLINEのuserIdも同時に会員台帳へ紐付けられる
  */
 function handleVerifyLineAndRegister(email, password, token, code, name) {
@@ -4198,7 +4198,7 @@ function ensureAccountInitialized(ledger, memberId, local) {
   if (ledger.keys['welcome'] || ledger.keys['migration']) return;
   const raw = local && typeof local.balance === 'number' && isFinite(local.balance) && local.balance >= 0 ? Math.floor(local.balance) : null;
   if (raw === null) {
-    addPointEntry(ledger, memberId, 'welcome', 'welcome', WELCOME_POINTS, '神埼ID 新規登録ウェルカムボーナス');
+    addPointEntry(ledger, memberId, 'welcome', 'welcome', WELCOME_POINTS, 'NIZAKI ID 新規登録ウェルカムボーナス');
     return;
   }
   const credited = Math.min(raw, MIGRATION_POINT_CAP);

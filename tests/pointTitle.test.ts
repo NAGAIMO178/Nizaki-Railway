@@ -25,7 +25,7 @@ describe('題名の表示', () => {
   });
 
   it('ほかの題名は、1文字も変えない(神埼奇譚の「解明報奨」・登録ボーナス・空・文字でない値も)', () => {
-    for (const t of ['神埼奇譚 第1幕解明報奨', '神埼ID 新規登録ウェルカムボーナス', '特急あやみ 124号 乗車・デリバリー利用', '', '解決報奨', 'X幻のタレ事件 解決報奨']) {
+    for (const t of ['神埼奇譚 第1幕解明報奨', 'NIZAKI ID 新規登録ウェルカムボーナス', '特急あやみ 124号 乗車・デリバリー利用', '', '解決報奨', 'X幻のタレ事件 解決報奨']) {
       expect(pointTitleText(t), t).toBe(t);
     }
     expect(pointTitleText(undefined)).toBeUndefined();
@@ -46,6 +46,28 @@ describe('題名の表示', () => {
     expect(html).toContain('幻のタレ事件 解決報酬（味覚捜査班）');
     expect(html).not.toContain('解決報奨');
     expect(html).toContain('2026/11/01 09:45:18');
+  });
+
+  it('台帳に古い名前で残る「神埼ID 新規登録ウェルカムボーナス」は、「NIZAKI ID 新規登録ウェルカムボーナス」で見せる(台帳は書き換えない)', () => {
+    expect(pointTitleText('神埼ID 新規登録ウェルカムボーナス')).toBe('NIZAKI ID 新規登録ウェルカムボーナス');
+    const user = { memberId: 'M0000123', name: 'テスト', email: 'test@example.invalid', rank: 'レギュラー', joinDate: '2026-11-01' };
+    const html = renderToStaticMarkup(
+      React.createElement(NPointModal as never, {
+        isOpen: true,
+        onClose: () => undefined,
+        balance: 500,
+        currentUser: user,
+        pointHistory: [{ id: 'pt_cloud_0', title: '神埼ID 新規登録ウェルカムボーナス', date: '2026/11/01 09:00:00', points: 500, type: 'bonus' }],
+      })
+    );
+    expect(html).toContain('NIZAKI ID 新規登録ウェルカムボーナス');
+    expect(html).not.toContain('神埼ID');
+  });
+
+  it('GAS が、これから台帳に書く題名は「NIZAKI ID 新規登録ウェルカムボーナス」(鍵 welcome で、受け取り済みを見る)', () => {
+    const gas = read('gas', 'Code.gs');
+    expect(gas).toContain("addPointEntry(ledger, memberId, 'welcome', 'welcome', WELCOME_POINTS, 'NIZAKI ID 新規登録ウェルカムボーナス');");
+    expect(gas).not.toContain('神埼ID');
   });
 
   it('2つの画面(マイページの利用履歴・ポイント獲得履歴)が、表示の直しを通している', () => {

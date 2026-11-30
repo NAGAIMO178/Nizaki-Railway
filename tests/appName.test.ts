@@ -24,7 +24,7 @@ describe('アプリの名前: 神埼線アプリ', () => {
     const g = read('gas/Code.gs');
     expect(g.split("'🚆神埼線アプリ\\n\\n' +").length - 1).toBe(2);
     expect(g).toContain('神埼線アプリよりご予約をお願いいたします。');
-    expect(g).toContain('神埼線アプリで、神埼IDにログインした状態でご予約ください。');
+    expect(g).toContain('神埼線アプリで、NIZAKI IDにログインした状態でご予約ください。');
   });
   it('古い書き方が、残っていない(アプリ名としての「神埼鉄道 NIZAKI App」「神埼鉄道アプリ」「神埼アプリ」)', () => {
     for (const f of ['public/manifest.json', 'index.html', 'gas/Code.gs', 'src/components/SettingsTab.tsx', 'src/components/EventsTab.tsx', 'src/components/LaunchWelcome.tsx', 'src/utils/disruptionManager.ts', 'src/utils/systemLogger.ts']) {

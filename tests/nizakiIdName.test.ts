@@ -12,9 +12,13 @@ const walk = (dir: string): string[] =>
   });
 
 describe('名称', () => {
-  it('src のどのファイルにも「神埼ID」「神埼 ID」が無い', () => {
+  it('src のどのファイルにも「神埼ID」「神埼 ID」が無い(台帳の古い題名を、表示のときに置き換える pointTitle.ts だけは、置き換える元として持つ)', () => {
+    const allowed = path.join('src', 'utils', 'pointTitle.ts');
     const hits = walk(path.join(root, 'src')).filter((f) => /神埼\s?ID/.test(fs.readFileSync(f, 'utf-8')));
-    expect(hits.map((f) => path.relative(root, f))).toEqual([]);
+    expect(hits.map((f) => path.relative(root, f)).filter((f) => f !== allowed)).toEqual([]);
+    // pointTitle.ts の中では、置き換えの元(と、その説明)としてだけ
+    const pt = fs.readFileSync(path.join(root, allowed), 'utf-8');
+    expect(pt).toContain("['神埼ID 新規登録ウェルカムボーナス', 'NIZAKI ID 新規登録ウェルカムボーナス']");
   });
 });
 
