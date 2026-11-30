@@ -81,21 +81,26 @@ describe('1か月に1回だけ・送る通信の失敗は、もう一度だけ',
 
 describe('保存が使えない端末でも、こわれない', () => {
   it('localStorage が例外を出しても、どの関数も、例外を出さない', () => {
-    const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    // グローバルの Storage に頼らない(テストの環境によっては無い)。localStorage そのものを、例外を出す作りものに差し替えて、終わったら戻す
+    const original = globalThis.localStorage;
+    const deny = () => {
       throw new Error('denied');
-    });
-    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('denied');
+    };
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      writable: true,
+      value: { getItem: deny, setItem: deny, removeItem: deny, clear: deny, key: deny, length: 0 },
     });
     try {
       const now = at('2026-11-20T10:00:00+09:00');
       expect(() => shouldAskMonthly(now, OK)).not.toThrow();
       expect(() => noteMonthlyShown(now)).not.toThrow();
+      // 書けなくても、開いているあいだは覚えている(この月は、もう出さない)
+      expect(shouldAskMonthly(now, OK)).toBe(false);
       expect(() => noteMonthlyNone(now)).not.toThrow();
       expect(() => noteMonthlySendFailed(now, false)).not.toThrow();
     } finally {
-      get.mockRestore();
-      set.mockRestore();
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: original });
     }
   });
 });
