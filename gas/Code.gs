@@ -172,6 +172,10 @@ function doPost(e) {
     if (json.action === 'getSurvey') {
       return handleGetSurvey(json.surveyId);
     }
+    // 毎月の満足度アンケート(全員同じ。日本時間の毎月10日から。その月のアンケートを、無ければ作って返す)
+    if (json.action === 'getMonthlySurvey') {
+      return handleGetMonthlySurvey();
+    }
     if (json.action === 'submitSurvey') {
       return handleSubmitSurvey(json.surveyId, json.deviceMark, json.answers);
     }
@@ -3164,7 +3168,7 @@ function handleAdminDeleteNoticeImage(adminToken, id) {
 //  - 回答は、定義に照らして、サーバー側で、全部検査する。同じアンケートに、同じ印の回答は、1回だけ(完全には、防げない)
 // ==============================================================================
 const SHEET_SURVEYS = 'アンケート';
-const SURVEY_HEADERS = ['アンケートID', '題名', '説明', '質問', '状態', '作成日時', '更新日時', '削除'];
+const SURVEY_HEADERS = ['アンケートID', '題名', '説明', '質問', '状態', '作成日時', '更新日時', '削除', '月の印']; // 月の印: 毎月の満足度アンケートだけ('monthly:2026-12')
 const SHEET_SURVEY_ANSWERS = 'アンケート回答';
 const SURVEY_ANSWER_HEADERS = ['回答ID', 'アンケートID', '回答日時', '端末の印(ハッシュ)', '回答'];
 const SURVEY_TITLE_MAX = 60;
@@ -3188,7 +3192,13 @@ const SURVEY_RATE_SECONDS = 3600;
 const SURVEY_RESULT_TEXT_MAX = 200; // 結果の、自由記述・その他の短文の一覧の件数
 
 function getOrCreateSurveySheet() {
-  return getOrCreateSheetWithHeaders(SHEET_SURVEYS, SURVEY_HEADERS, [1, 6, 7]);
+  const sheet = getOrCreateSheetWithHeaders(SHEET_SURVEYS, SURVEY_HEADERS, [1, 6, 7, 9]);
+  // 前からあるシート(8列)には、「月の印」の見出しを足す(値は、毎月のアンケートの行にだけ入る)
+  const head = sheet.getRange(1, SURVEY_HEADERS.length, 1, 1).getValues()[0][0];
+  if (head !== SURVEY_HEADERS[SURVEY_HEADERS.length - 1]) {
+    sheet.getRange(1, SURVEY_HEADERS.length, 1, 1).setValues([[SURVEY_HEADERS[SURVEY_HEADERS.length - 1]]]);
+  }
+  return sheet;
 }
 function getOrCreateSurveyAnswerSheet() {
   return getOrCreateSheetWithHeaders(SHEET_SURVEY_ANSWERS, SURVEY_ANSWER_HEADERS, [1, 2, 3, 4]);
@@ -3215,12 +3225,16 @@ function parseSurveyQuestions(cell) {
 // 定義の1行を、扱いやすい形にする(消されていなければ)。row = シートの1行
 function surveyFromRow(v) {
   if (!v[0] || String(v[7]) === '1') return null;
+  const month = monthlySurveyMonthOf(v[8]);
+  let status = SURVEY_STATUSES.indexOf(String(v[4])) >= 0 ? String(v[4]) : 'closed';
+  // 毎月の満足度アンケートは、その月(日本時間)が過ぎたら、状態の列に関係なく、受付終了として扱う(遅れて届いた回答も、受け付けない)
+  if (month && month !== jstMonthKey()) status = 'closed';
   return {
     id: String(v[0]),
     title: String(v[1]),
     description: String(v[2]),
     questions: parseSurveyQuestions(v[3]),
-    status: SURVEY_STATUSES.indexOf(String(v[4])) >= 0 ? String(v[4]) : 'closed',
+    status: status,
     createdAt: cellText(v[5]),
     updatedAt: cellText(v[6])
   };
@@ -3391,6 +3405,86 @@ function publicSurvey(sv) {
       return o;
     })
   };
+}
+
+// ---- 毎月の満足度アンケート ----
+//  - 全員同じ。日本時間で、毎月10日から出す(10日より前は、survey: null)。答えは、既存の submitSurvey(1台につき、そのアンケートに1回 = 月に1回)
+//  - 月ごとに、ふつうのアンケートを1つ作る(一覧・集計は、既存の管理用で、月ごとに見られる)。月は、シートの「月の印」の列('monthly:YYYY-MM')で見分ける
+//  - 前の月のアンケートは、翌月になったら、読むときに、受付終了(closed)として扱う(surveyFromRow)
+//  - 管理者が、その月のアンケートを消したら、その月は、もう作り直さない(survey: null)。受付終了(closed)にしたときも、その月は null
+const MONTHLY_SURVEY_START_DAY = 10;
+const MONTHLY_SURVEY_PREFIX = 'monthly:';
+const MONTHLY_SURVEY_QUESTIONS = [
+  { id: 'q1', type: 'scale5', text: '神埼線アプリの満足度を教えてください', required: true },
+  { id: 'q2', type: 'text', text: 'ご意見・ご要望があればお聞かせください', required: false }
+];
+
+// 日本時間の、いまの年・月・日
+function jstNowParts() {
+  const d = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
+}
+function jstMonthKey() {
+  const p = jstNowParts();
+  return p.year + '-' + (p.month < 10 ? '0' : '') + p.month;
+}
+// 「月の印」の列から、月('YYYY-MM')を取り出す。毎月のアンケートでなければ ''
+function monthlySurveyMonthOf(cell) {
+  const m = /^monthly:(\d{4}-\d{2})$/.exec(String(cell === undefined || cell === null ? '' : cell));
+  return m ? m[1] : '';
+}
+
+// その月の、毎月のアンケートの行を探す(消したものも含めて。消したものは survey: null)。{ row, survey } か null
+function findMonthlySurveyRow(sheet, monthKey) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return null;
+  const values = sheet.getRange(2, 1, lastRow - 1, SURVEY_HEADERS.length).getValues();
+  for (let i = 0; i < values.length; i++) {
+    if (monthlySurveyMonthOf(values[i][8]) !== monthKey || !values[i][0]) continue;
+    return { row: i + 2, survey: surveyFromRow(values[i]) };
+  }
+  return null;
+}
+
+// 見つかった、その月のアンケートを、公開用の返事にする(消した・受付終了なら null)
+function monthlySurveyResponse(found) {
+  if (!found || !found.survey || found.survey.status !== 'open') {
+    return createJsonResponse({ status: 'success', survey: null });
+  }
+  return createJsonResponse({ status: 'success', survey: publicSurvey(found.survey) });
+}
+
+function handleGetMonthlySurvey() {
+  try {
+    const now = jstNowParts();
+    if (now.day < MONTHLY_SURVEY_START_DAY) return createJsonResponse({ status: 'success', survey: null });
+    const monthKey = jstMonthKey();
+    const sheet = getOrCreateSurveySheet();
+    const existing = findMonthlySurveyRow(sheet, monthKey);
+    if (existing) return monthlySurveyResponse(existing);
+
+    // 無ければ作る。ロックの中で、もう一度あるかを確かめる(同時に呼ばれても、同じ月に2つ作らない)
+    const lock = LockService.getScriptLock();
+    try {
+      lock.waitLock(10000);
+    } catch (err) {
+      return surveyError('busy', '混み合っています。しばらくしてからもう一度お試しください。');
+    }
+    try {
+      const again = findMonthlySurveyRow(sheet, monthKey);
+      if (again) return monthlySurveyResponse(again);
+      const questions = cleanSurveyQuestions(MONTHLY_SURVEY_QUESTIONS).value;
+      const id = 's' + Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+      const title = now.year + '年' + now.month + '月 アプリの満足度';
+      const stamp = nowText();
+      sheet.appendRow([id, title, '', JSON.stringify(questions), 'open', stamp, stamp, '', MONTHLY_SURVEY_PREFIX + monthKey]);
+      return monthlySurveyResponse(findMonthlySurveyRow(sheet, monthKey));
+    } finally {
+      lock.releaseLock();
+    }
+  } catch (err) {
+    return internalErrorResponse('getMonthlySurvey', err);
+  }
 }
 
 // 公開用: 答える画面に出す、題名・説明・質問(状態が open で、消されていないものだけ)
