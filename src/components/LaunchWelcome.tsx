@@ -71,6 +71,9 @@ const readTourSeen = (): boolean => {
   }
 };
 
+// 初めての案内を、もう見たか(毎月のアンケートは、案内と重ならないよう、見終わってから出す)
+export const isLaunchTourSeen = readTourSeen;
+
 const writeTourSeen = () => {
   try {
     localStorage.setItem(TOUR_SEEN_KEY, '1');

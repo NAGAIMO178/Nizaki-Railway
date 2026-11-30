@@ -9,6 +9,7 @@ import { FooterNav } from './components/FooterNav';
 import type { ReservationPreset } from './components/ReservationTab';
 import { MenuDrawer } from './components/MenuDrawer';
 import { NoticeSheet } from './components/NoticeSheet';
+import { MonthlySurveySheet } from './components/MonthlySurveySheet';
 import { FeedbackSheet } from './components/FeedbackSheet';
 import { screenOfTab } from './utils/feedback';
 import { useNotices } from './utils/useNotices';
@@ -1209,6 +1210,8 @@ export default function App() {
         onOpenFeedback={() => setIsFeedbackOpen(true)}
       />
       <NoticeSheet isOpen={isNoticeOpen} notices={notice.notices} onClose={() => setIsNoticeOpen(false)} />
+      {/* 毎月の満足度アンケート(10日から月末。月に1回だけ) */}
+      <MonthlySurveySheet />
       <FeedbackSheet
         isOpen={isFeedbackOpen}
         onClose={() => setIsFeedbackOpen(false)}
