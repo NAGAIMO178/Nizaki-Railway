@@ -44,7 +44,7 @@ import { AdminFeedbackPanel } from './AdminFeedbackPanel';
 import { systemLogger, SystemLogEntry, SystemMetrics } from '../utils/systemLogger';
 import { checkStoredAdminKey, submitAdminKey, type AdminAccess } from '../utils/adminAccess';
 import { useBackClose } from '../utils/backClose';
-import { fetchRearrangeFlag } from '../utils/rearrangeOverlay';
+import { fetchRearrangeFlag, noteRearrangeFlag } from '../utils/rearrangeOverlay';
 import { REARRANGE_LINE_ID, runRearrangeFor, saveRearrangeFlag } from '../utils/rearrangeAdmin';
 import { isTkLaunched } from '../utils/tkLine';
 import {
@@ -463,6 +463,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
     }
     setRearrangeOn(saved);
     rearrangeOnRef.current = saved;
+    noteRearrangeFlag(saved); // この端末の表示にも、すぐ反映する
     // 入れたときに、高宮線の運行乱れがすでにあれば、その分も結果を作る
     if (saved) resaveRearrange();
   };

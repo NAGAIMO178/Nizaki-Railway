@@ -17,7 +17,7 @@ vi.mock('../src/utils/accountApi', () => ({
 import { buildData, fixedDia, type RearrangeData, type RearrangeEvent } from '../src/utils/rearrange';
 import type { LineDisruption } from '../src/utils/disruptionManager';
 import {
-  departsFrom, fetchRearrangeFlag, parseSaved, rearrangeView, setSavedRearrange, syncRearrange, getSavedRearrange,
+  departsFrom, fetchRearrangeFlag, noteRearrangeFlag, parseSaved, rearrangeView, setSavedRearrange, syncRearrange, getSavedRearrange,
 } from '../src/utils/rearrangeOverlay';
 import { buildRearrangeEvents, makeSavedRearrange, runRearrangeFor, saveRearrangeFlag, stableStartMs } from '../src/utils/rearrangeAdmin';
 import { disruptionManager } from '../src/utils/disruptionManager';
@@ -40,6 +40,7 @@ afterAll(() => vi.useRealTimers());
 beforeEach(() => {
   gas.calls = [];
   gas.replies = {};
+  noteRearrangeFlag(null);
   setSavedRearrange(null);
 });
 afterEach(() => setSavedRearrange(null));
@@ -218,16 +219,36 @@ describe('管理者: エンジンを1回動かして、結果を保存する', (
 
 describe('利用者: 結果の取り込み', () => {
   const saved = makeSavedRearrange(data, buildRearrangeEvents(dis(), data, NOW))!;
-  it('結果を取り込む(読むのは、getRearrangeResult だけ。トグルは、サーバーが見て、OFF なら null を返す)', async () => {
-    gas.replies = { getRearrangeResult: { status: 'success', result: saved } };
+  it('トグルは5分に1回だけ聞く。入っているときは、結果を読む', async () => {
+    gas.replies = { getRearrangeFlag: { status: 'success', enabled: true }, getRearrangeResult: { status: 'success', result: saved } };
     await syncRearrange();
     expect(getSavedRearrange()).toEqual(saved);
+    expect(gas.calls.map((c) => c.action)).toEqual(['getRearrangeFlag', 'getRearrangeResult']);
+    gas.calls = [];
+    await syncRearrange(); // 5分以内: トグルは聞かない
     expect(gas.calls.map((c) => c.action)).toEqual(['getRearrangeResult']);
+    vi.setSystemTime(NOW + 5 * 60 * 1000);
+    gas.calls = [];
+    await syncRearrange();
+    expect(gas.calls.map((c) => c.action)).toEqual(['getRearrangeFlag', 'getRearrangeResult']);
+    vi.setSystemTime(NOW);
+  });
+  it('トグルが切・取れないときは、結果を読まずに、重ねない', async () => {
+    for (const reply of [{ status: 'success', enabled: false }, { status: 'error' }, new Error('offline')]) {
+      noteRearrangeFlag(null);
+      setSavedRearrange(saved);
+      gas.calls = [];
+      gas.replies = { getRearrangeFlag: reply, getRearrangeResult: { status: 'success', result: saved } };
+      await syncRearrange();
+      expect(getSavedRearrange(), String(reply)).toBeNull();
+      expect(gas.calls.map((c) => c.action)).toEqual(['getRearrangeFlag']);
+    }
   });
   it('null(OFF・結果なし・解除・内容が変わった)・読めない・取得に失敗・アクションが無い は、重ねない', async () => {
     for (const result of [{ status: 'success', result: null }, { status: 'success', result: { v: 2 } }, { status: 'success' }, { status: 'error' }, new Error('offline')]) {
+      noteRearrangeFlag(null);
       setSavedRearrange(saved);
-      gas.replies = { getRearrangeResult: result };
+      gas.replies = { getRearrangeFlag: { status: 'success', enabled: true }, getRearrangeResult: result };
       await syncRearrange();
       expect(getSavedRearrange(), String(result)).toBeNull();
     }
@@ -399,7 +420,7 @@ describe('管理者コンソール: 運行乱れの保存が成功したあと�
 describe('入口は1か所(画面ごとの手作業の反映を作らない)', () => {
   it('diaTimetable の読み替えは、rearrangeView(発車案内・列車位置)だけを通る', () => {
     const src = readFileSync('src/utils/diaTimetable.ts', 'utf8');
-    expect(src.match(/rearrangeView\(/g)).toHaveLength(2);
+    expect(src.match(/rearrangeView\(/g)).toHaveLength(3); // 発車案内・列車位置・探索と見張り(rearrangedStop)
     for (const f of ['MyStationCard', 'TrainLocationTab', 'StatusCard']) {
       expect(readFileSync(`src/components/${f}.tsx`, 'utf8')).not.toMatch(/rearrange/i);
     }

@@ -9,7 +9,7 @@ vi.mock('../src/utils/accountApi', () => ({ callGas: vi.fn(async () => ({ status
 
 import { buildData, fixedDia, type RearrangeData } from '../src/utils/rearrange';
 import type { LineDisruption } from '../src/utils/disruptionManager';
-import { rearrangeView, setSavedRearrange } from '../src/utils/rearrangeOverlay';
+import { noteRearrangeFlag, rearrangeView, setSavedRearrange } from '../src/utils/rearrangeOverlay';
 import { buildRearrangeEvents, makeSavedRearrange } from '../src/utils/rearrangeAdmin';
 import { computeBoard, computeLiveTrains, type BoardData, type LineData, type TrainRow } from '../src/utils/diaTimetable';
 import { DestinationLabel } from '../src/components/DestinationLabel';
@@ -37,7 +37,10 @@ beforeAll(() => {
   vi.setSystemTime(NOW);
 });
 afterAll(() => vi.useRealTimers());
-beforeEach(() => setSavedRearrange(null));
+beforeEach(() => {
+  noteRearrangeFlag(null); // 読み込み時の自動の取り込みが覚えた「切」を、忘れる
+  setSavedRearrange(null);
+});
 
 describe('もとの行き先を持つのは、行き先が変わった列車だけ', () => {
   const destChanged = fx.trains.filter((t) => t.changedDest);

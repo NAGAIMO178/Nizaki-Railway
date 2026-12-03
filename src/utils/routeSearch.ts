@@ -1,6 +1,6 @@
 // 経路検索: 全駅ダイヤから、出発駅から到着駅までの乗り方(乗換あり)を、早く着く順に探す。
 // 乗り換えは、同じ駅名で乗り継ぐ(別路線でも、同じ路線の別の列車でもよい)。最大5本の列車まで。
-import { loadLineData, LineData, normalizeStationName, tripDistance, resolveTrainDelay, trainDestName } from './diaTimetable';
+import { loadLineData, LineData, normalizeStationName, tripDistance, resolveTrainDelay, rearrangedArrivalDelay, trainDestName } from './diaTimetable';
 import { calculateFare } from './fare';
 import { RouteOptions, DEFAULT_ROUTE_OPTIONS } from './routeOptions';
 import { bumpForDelay, crowdDelayRate, dayTypeOf, loadAllCrowdTrains, trainMaxLevel, trainSegmentLevel } from './crowd';
@@ -283,6 +283,14 @@ const rawDelay = (ctx: Ctx, net: Net, line: string, trainIdx: number, station: s
   return value;
 };
 
+// 着く駅での遅れ(秒)。運転整理の結果がある列車は、駅ごとの遅れ(着かなくなった駅は null)。ほかは、乗る駅の遅れのまま
+const arrivalDelaySec = (ctx: Ctx, net: Net, line: string, trainIdx: number, station: string, boardDelaySec: number): number | null => {
+  if (!ctx.realtime) return boardDelaySec;
+  const train = net.lines[line].trains[trainIdx];
+  const min = rearrangedArrivalDelay(line, train[0], ctx.dayStartMs, station, train[4]);
+  return min === undefined ? boardDelaySec : min === null ? null : min * 60;
+};
+
 // 探すときに使う遅れ(リアルタイム検索のときだけ)
 const delayFor = (ctx: Ctx, net: Net, line: string, trainIdx: number, station: string, schedDep: number) =>
   ctx.realtime ? rawDelay(ctx, net, line, trainIdx, station, schedDep) : { min: 0, suspended: false };
@@ -330,7 +338,9 @@ const searchOnce = (net: Net, ctx: Ctx, from: string, to: string, readySec: numb
               mask |= ctx.viaBits.get(`${line}|${stops[j]}`) ?? 0;
             }
             const name = normalizeStationName(data.master.stations[stops[j]][0]);
-            const arr = train[4] + (stops[j + 1] !== -1 ? stops[j + 1] : stops[j + 2]) + delaySec;
+            const arrDelay = arrivalDelaySec(ctx, net, line, trainIdx, name, delaySec);
+            if (arrDelay === null) break; // 終点が手前に変わって、この先には行かない
+            const arr = train[4] + (stops[j + 1] !== -1 ? stops[j + 1] : stops[j + 2]) + arrDelay;
             const key = keyOf(name, mask);
             const known = Math.min(best.get(key)?.arr ?? Infinity, improved.get(key)?.arr ?? Infinity);
             if (arr < known) {
@@ -444,7 +454,7 @@ const searchOnce = (net: Net, ctx: Ctx, from: string, to: string, readySec: numb
       noteVia(stops[k], true);
       legStops.push({
         name: normalizeStationName(master.stations[stops[k]][0]),
-        arrSec: arrAt(k) + p.delaySec,
+        arrSec: arrAt(k) + (arrivalDelaySec(ctx, net, p.line, p.trainIdx, normalizeStationName(master.stations[stops[k]][0]), p.delaySec) ?? p.delaySec),
         schedArrSec: arrAt(k),
       });
     }
@@ -517,7 +527,9 @@ const searchOnce = (net: Net, ctx: Ctx, from: string, to: string, readySec: numb
     }
     const pp = legPreds[k - 1];
     const pn = legPreds[k];
-    const dPrev = rawDelay(ctx, net, pp.line, pp.trainIdx, pp.boardStation, prev.schedDepSec).min;
+    // 前の列車の遅れ: 運転整理の結果がある列車は、降りる駅での遅れ。ほかは、いままでどおり
+    const prevTrain = net.lines[pp.line].trains[pp.trainIdx];
+    const dPrev = rearrangedArrivalDelay(pp.line, prevTrain[0], ctx.dayStartMs, prev.to, prevTrain[4]) ?? rawDelay(ctx, net, pp.line, pp.trainIdx, pp.boardStation, prev.schedDepSec).min;
     const dNext = rawDelay(ctx, net, pn.line, pn.trainIdx, pn.boardStation, next.schedDepSec).min;
     const gapMin = (next.schedDepSec + dNext * 60 - (prev.schedArrSec + dPrev * 60)) / 60;
     const level: Connection['level'] = gapMin < minGapMin ? 'fail' : gapMin < minGapMin + TIGHT_EXTRA_MIN ? 'tight' : 'ok';

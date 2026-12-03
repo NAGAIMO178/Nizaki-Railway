@@ -113,6 +113,8 @@ const resolveDelay = (
     const r = rearrangeDelayAt(rearranged.view, trainNo, rearranged.stopIdx);
     if (r.suspended) return { delayMinutes: 0, isSuspended: true };
     if (r.minutes > 0) return { delayMinutes: r.minutes, isSuspended: false };
+    // 乱数の遅れまで整理した結果なら、0分は定時(乱数の遅れに戻さない)
+    if (rearranged.view.includesAutoDelay) return { delayMinutes: 0, isSuspended: false };
     return { delayMinutes: autoDelayMinutes(lineCode, trainNo, serviceDayStartMs, trainStartSec), isSuspended: false };
   }
   // 管理者設定の遅れ・運休の種は、ダイヤの日+列車番号(どの画面でも、同じ列車は同じ結果になる)
@@ -122,7 +124,38 @@ const resolveDelay = (
   return { delayMinutes: autoDelayMinutes(lineCode, trainNo, serviceDayStartMs, trainStartSec), isSuspended: false };
 };
 
-// 経路検索用: ある列車が、その駅を出るときの遅れ(運行指令があれば優先。無ければ、日付と列車番号で決まる自動の遅れ)
+// 運転整理の結果があるとき、この列車の、この駅の停車駅の番号を引く。
+//  undefined = 整理の対象でない(いままでどおり) / 'gone' = 打ち切りなどで、この駅には来なくなった
+const rearrangedStop = (
+  lineCode: string,
+  trainNo: string,
+  serviceDayStartMs: number,
+  stationName: string
+): { view: RearrangeView; stopIdx: number; departs: boolean } | 'gone' | undefined => {
+  if (lineCode !== TK_CODE) return undefined;
+  const data = lineCache.get(TK_CODE);
+  if (!data) return undefined;
+  const view = rearrangeView(TK_CODE, data.master, data.trains, serviceDayStartMs);
+  if (!view) return undefined;
+  const i = data.trains.findIndex((t) => t[0] === trainNo);
+  if (i < 0) return undefined;
+  const name = normalizeName(stationName);
+  const find = (row: TrainRow): number => {
+    for (let k = 0; k * 3 < row[5].length; k++) if (normalizeName(data.master.stations[row[5][k * 3]][0]) === name) return k;
+    return -1;
+  };
+  const before = find(data.trains[i]);
+  if (before < 0) return undefined; // もともと停まらない駅
+  const row = view.rows[i];
+  const k = find(row);
+  if (view.cancelled.has(trainNo)) return { view, stopIdx: 0, departs: true };
+  if (k < 0) return 'gone';
+  // もとは発車する駅が、打ち切りで終点になった: この駅からは出ない
+  return { view, stopIdx: k, departs: row[5][k * 3 + 2] !== -1 || data.trains[i][5][before * 3 + 2] === -1 };
+};
+
+// 経路検索・予約の見張りなど: ある列車が、その駅を出るときの遅れ。
+// 運転整理の結果があれば、それ(発車案内・列車位置と同じ分数)。無ければ、運行指令があれば優先、無ければ、日付と列車番号で決まる自動の遅れ
 export const resolveTrainDelay = (
   lineCode: string,
   trainNo: string,
@@ -130,8 +163,23 @@ export const resolveTrainDelay = (
   dirIdx: 0 | 1,
   stationName: string,
   trainStartSec?: number
-): ResolvedDelay =>
-  resolveDelay(LINE_IDS[lineCode] || 'kanzaki', lineCode, trainNo, serviceDayStartMs, dirIdx === 0 ? 1 : 2, { stationName }, trainStartSec);
+): ResolvedDelay => {
+  const at = rearrangedStop(lineCode, trainNo, serviceDayStartMs, stationName);
+  if (at === 'gone' || (at && !at.departs)) return { delayMinutes: 0, isSuspended: true };
+  return resolveDelay(LINE_IDS[lineCode] || 'kanzaki', lineCode, trainNo, serviceDayStartMs, dirIdx === 0 ? 1 : 2, { stationName }, trainStartSec, at || undefined);
+};
+
+/**
+ * 運転整理の結果がある列車が、その駅に着くときの遅れ(分)。終点が手前に変わって着かないときは null。
+ * 整理の対象でなければ undefined(経路検索は、いままでどおり、乗る駅の遅れのまま)
+ */
+export const rearrangedArrivalDelay = (lineCode: string, trainNo: string, serviceDayStartMs: number, stationName: string, trainStartSec?: number): number | null | undefined => {
+  const at = rearrangedStop(lineCode, trainNo, serviceDayStartMs, stationName);
+  if (at === undefined) return undefined;
+  if (at === 'gone') return null;
+  const r = resolveDelay(LINE_IDS[lineCode] || 'kanzaki', lineCode, trainNo, serviceDayStartMs, 1, { stationName }, trainStartSec, at);
+  return r.isSuspended ? null : r.delayMinutes;
+};
 
 const normalizeName = (name: string): string => name.replace(/（.*?）/g, '').trim();
 
@@ -291,7 +339,7 @@ export const computeBoard = (data: BoardData, platform: 1 | 2, nowMs: number, li
   }
 
   const departures: DynamicDeparture[] = upcoming.map((c) => {
-    const view = rearrangeView(c.line.code, c.line.master, c.line.trains);
+    const view = rearrangeView(c.line.code, c.line.master, c.line.trains, c.dayMs);
     // 運転整理で、この駅から出なくなった列車(終点が手前に変わった・始発が先に変わった)は、もとの行のまま、運転見合わせとして出す(区間が止まっているため)
     const rearrangedRow = view?.rows[c.ti];
     const departs = !rearrangedRow || departsFrom(rearrangedRow, c.line.stationIdx);
@@ -493,18 +541,24 @@ export const computeLiveTrains = (data: LineData, lineId: string, direction: 1 |
   };
 
   const result: DiaLiveTrain[] = [];
-  // 運転整理の結果があるときは、直したあとのダイヤの行を読む
-  const view = rearrangeView(data.code, master, data.trains);
+  for (let ti = 0; ti < data.trains.length; ti++) {
+    if (data.trains[ti][2] !== dirCode) continue;
 
-  for (const t of view?.rows ?? data.trains) {
-    if (t[2] !== dirCode) continue;
+    // 24時以降も走る列車があるので、「今日の秒数」と「翌日の秒数(24時間足す)」の両方で調べる。
+    // 運転整理の結果は、ダイヤの日ごとに違うので、調べる日の分を重ねた行で確かめる
+    let found: { t: TrainRow; view: RearrangeView | null; nowSec: number } | undefined;
+    for (const x of [s, s + DAY]) {
+      const view = rearrangeView(data.code, master, data.trains, x === s ? base : base - DAY * 1000);
+      const row = view?.rows[ti] ?? data.trains[ti];
+      if (x >= row[4] && x <= row[4] + row[5][row[5].length - 2]) {
+        found = { t: row, view, nowSec: x };
+        break;
+      }
+    }
+    if (!found) continue;
+    const { t, view, nowSec } = found;
     const t0 = t[4];
     const arr = t[5];
-    const lastArr = t0 + arr[arr.length - 2];
-
-    // 24時以降も走る列車があるので、「今日の秒数」と「翌日の秒数(24時間足す)」の両方で調べる
-    const nowSec = [s, s + DAY].find((x) => x >= t0 && x <= lastArr);
-    if (nowSec === undefined) continue;
 
     const stops: { pos: number; A: number; D: number }[] = [];
     for (let i = 0; i < arr.length; i += 3) {
@@ -574,18 +628,22 @@ export const computeLiveTrains = (data: LineData, lineId: string, direction: 1 |
     if (eff.isSuspended) continue;
     const delay = eff.delayMinutes;
 
+    // k番目の停車駅の遅れ。運転整理の結果があれば、駅ごと(発車案内と同じ分数)。無ければ、いまの遅れをそのまま
+    const delayAt = (k: number): number =>
+      view ? resolveDelay(lineId, data.code, t[0], serviceDayMs, direction, { stationName: master.stations[t[5][k * 3]][0] }, t0, { view, stopIdx: k }).delayMinutes : delay;
+
     // 混雑(公開後だけ): k番目の停車駅を出たあとの区間のレベル。遅れていれば、人がたまるので、1つ上げる
     const crowdDay = dayTypeOf(serviceDayMs);
-    const crowdAt = (k: number): number | undefined => {
+    const crowdAt = (k: number, delayThere: number = delay): number | undefined => {
       if (!isLaunched()) return undefined;
       const base = trainSegmentLevel(crowdDay, data.code, t[0], k + (view?.offset.get(t[0]) ?? 0));
-      return base === undefined ? undefined : bumpForDelay(base, delay);
+      return base === undefined ? undefined : bumpForDelay(base, delayThere);
     };
     const timetable = stops.slice(futureFrom).map((st, i) => ({
       stationName: master.stations[idxOfPos(st.pos)][0],
       scheduledTime: formatDiaTime(st.A),
-      estimatedTime: formatDiaTime(st.A + delay * 60),
-      crowd: crowdAt(futureFrom + i),
+      estimatedTime: formatDiaTime(st.A + delayAt(futureFrom + i) * 60),
+      crowd: crowdAt(futureFrom + i, delayAt(futureFrom + i)),
     }));
 
     // これから通る駅の一覧(通過する駅も入れる)
@@ -602,7 +660,7 @@ export const computeLiveTrains = (data: LineData, lineId: string, direction: 1 |
         stationName: master.stations[idxOfPos(stops[k].pos)][0],
         pass: false,
         scheduledTime: formatDiaTime(stops[k].A),
-        estimatedTime: formatDiaTime(stops[k].A + delay * 60),
+        estimatedTime: formatDiaTime(stops[k].A + delayAt(k) * 60),
         platform: platformAtStop(t, k),
       });
       if (k + 1 < stops.length) pushPass(stops[k].pos + 1, stops[k + 1].pos);
