@@ -10,6 +10,7 @@ import type { ReservationPreset } from './components/ReservationTab';
 import { MenuDrawer } from './components/MenuDrawer';
 import { NoticeSheet } from './components/NoticeSheet';
 import { MonthlySurveySheet } from './components/MonthlySurveySheet';
+import './utils/rearrangeLive'; // 高宮線の、乱数の遅れの運転整理を、この端末で計算して重ねる
 import { FeedbackSheet } from './components/FeedbackSheet';
 import { screenOfTab } from './utils/feedback';
 import { useNotices } from './utils/useNotices';

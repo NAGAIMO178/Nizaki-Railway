@@ -132,9 +132,9 @@ const NOTES_A = ['マイページに、名札を出せるようにしました',
 const NOTES_B = ['新しい路線「高宮線」ができました', '有料特急「すみかぜ」を、予約できるようになりました', 'パソコンの画面を、広く使えるようにしました', '通知を見られるようにしました', 'ご意見・不具合を、アプリから送れるようにしました', '別の端末でログインしても、予約を見られるようにしました'];
 const FORM_A = { version: '4.6.2', notes: NOTES_A };
 const FORM_B = { version: '4.7.2', notes: NOTES_B, showAfter: TK_LAUNCH_AT };
-//  形C(いまの版 4.8.8): その更新の分だけ・showAfter なし。毎回、この行(版と文)を、その更新の分に書き換える
-const NOTES_C = ['軽微な修正'];
-const FORM_C = { version: '4.8.8', notes: NOTES_C };
+//  形C(いまの版 4.8.9): その更新の分だけ・showAfter なし。毎回、この行(版と文)を、その更新の分に書き換える
+const NOTES_C = ['高宮線の遅れの表示を見直しました'];
+const FORM_C = { version: '4.8.9', notes: NOTES_C };
 
 describe('形A: すぐ届くお知らせ(showAfter なし・3行・高宮線の言葉なし)', () => {
   const out = JSON.parse(buildVersionJson(FORM_A.version, { notes: FORM_A.notes }));
@@ -190,9 +190,11 @@ describe('いまの package.json と release-notes.json は、形A・形B・形C
     expect([a, b, c]).toContainEqual(out);
   });
 
-  it('showAfter が無い(すぐ届く)形に、高宮線の言葉が入っていない。showAfter がある形は、決めた6行', () => {
+  it('公開(4.7.2)より前の、showAfter が無い形に、高宮線の言葉が入っていない。showAfter がある形は、決めた6行', () => {
     if (notes.showAfter === undefined) {
-      expect(JSON.stringify(notes.notes)).not.toMatch(/高宮|すみかぜ/);
+      // 隠すのは、公開の版(4.7.2)より前の版だけ。公開のあとは、高宮線のことを、ふつうに知らせる
+      const [major, minor, patch] = pkg.version.split('.').map(Number);
+      if (major * 1e6 + minor * 1e3 + patch < 4_007_002) expect(JSON.stringify(notes.notes)).not.toMatch(/高宮|すみかぜ/);
     } else {
       expect(Date.parse(notes.showAfter)).toBe(Date.parse(TK_LAUNCH_AT as string));
       // 公開の日時まで出さない形(4.7.2): 高宮線の2行のあとに、同じ公開で届く4行(パソコンの画面・通知・ご意見・別の端末の予約)
