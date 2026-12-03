@@ -77,7 +77,7 @@ const isRushStart = (trainStartSec: number): boolean => {
   return RUSH_HOURS.some(([from, to]) => h >= from && h < to);
 };
 
-const autoDelayMinutes = (lineCode: string, trainNo: string, serviceDayStartMs: number, trainStartSec?: number): number => {
+export const autoDelayMinutes = (lineCode: string, trainNo: string, serviceDayStartMs: number, trainStartSec?: number): number => {
   const d = new Date(serviceDayStartMs);
   const launched = isLaunched();
   // 公開後: 直通の列車は、同じ番号が2つの路線にあって、同じ列車なので、路線によらず同じ遅れにする(公開前は、これまでどおり路線ごと)
