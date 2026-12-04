@@ -132,9 +132,9 @@ const NOTES_A = ['マイページに、名札を出せるようにしました',
 const NOTES_B = ['新しい路線「高宮線」ができました', '有料特急「すみかぜ」を、予約できるようになりました', 'パソコンの画面を、広く使えるようにしました', '通知を見られるようにしました', 'ご意見・不具合を、アプリから送れるようにしました', '別の端末でログインしても、予約を見られるようにしました'];
 const FORM_A = { version: '4.6.2', notes: NOTES_A };
 const FORM_B = { version: '4.7.2', notes: NOTES_B, showAfter: TK_LAUNCH_AT };
-//  形C(いまの版 4.8.9): その更新の分だけ・showAfter なし。毎回、この行(版と文)を、その更新の分に書き換える
-const NOTES_C = ['高宮線の遅れの表示を見直しました'];
-const FORM_C = { version: '4.8.9', notes: NOTES_C };
+//  形C(いまの版 4.8.10): その更新の分だけ・showAfter なし。毎回、この行(版と文)を、その更新の分に書き換える
+const NOTES_C = ['利用履歴を、直近5件の表示にしました'];
+const FORM_C = { version: '4.8.10', notes: NOTES_C };
 
 describe('形A: すぐ届くお知らせ(showAfter なし・3行・高宮線の言葉なし)', () => {
   const out = JSON.parse(buildVersionJson(FORM_A.version, { notes: FORM_A.notes }));
@@ -215,5 +215,21 @@ describe('「あとで」で閉じたあと', () => {
     expect(isDismissed('4.1.1', '4.1.1')).toBe(true);
     expect(isDismissed('4.1.1', '4.1.2')).toBe(false);
     expect(isDismissed(null, '4.1.1')).toBe(false);
+  });
+});
+
+describe('版 4.8.10 は、4.8.9 より新しい(版を、文字の順では比べない)', () => {
+  const serve = (version: string) => async () => ({ ok: true, json: async () => ({ version, notes: ['x'] }) }) as unknown as Response;
+  it('4.8.9 のアプリに、4.8.10 のお知らせが出る。同じ版では、出ない', async () => {
+    expect(await checkForUpdate(serve('4.8.10'), '4.8.9', 0)).toEqual({ kind: 'show', version: '4.8.10', notes: ['x'] });
+    expect(await checkForUpdate(serve('4.8.10'), '4.8.10', 0)).toEqual({ kind: 'none' });
+  });
+  it('4.8.9 の「あとで」は、4.8.10 を止めない', () => {
+    expect(isDismissed('4.8.9', '4.8.10')).toBe(false);
+  });
+  it('版の前後を数で比べると、4.8.10 > 4.8.9(文字の順では、逆になる)', () => {
+    const num = (v: string) => v.split('.').map(Number).reduce((a, n) => a * 1000 + n, 0);
+    expect(num('4.8.10')).toBeGreaterThan(num('4.8.9'));
+    expect('4.8.10' < '4.8.9').toBe(true);
   });
 });

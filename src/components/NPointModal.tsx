@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { FoldButton, foldList } from './FoldButton';
 import { X, Award, CreditCard, Sparkles, Gift, Download } from 'lucide-react';
 import { PointHistoryItem, UserProfile } from '../types';
 import { isLaunched } from '../utils/launch';
@@ -43,8 +44,15 @@ export const NPointModal: React.FC<NPointModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState<string | null>(null); // ダウンロードできない場所(LINE 内など)で、画像を表示する
 
+  // ポイント獲得履歴は、最初は5件。画面を閉じたら、畳んだ状態に戻す
+  const [historyOpen, setHistoryOpen] = useState(false);
+  useEffect(() => {
+    if (!isOpen) setHistoryOpen(false);
+  }, [isOpen]);
+
   useBackClose(isOpen, onClose);
   if (!isOpen) return null;
+  const history = foldList(pointHistory, historyOpen);
 
   // 公開後は、会員証のバーコードが本物(置ける幅は、カードの内側から余白を引いた分)
   const launched = isLaunched();
@@ -248,7 +256,7 @@ export const NPointModal: React.FC<NPointModalProps> = ({
               </div>
             ) : (
               <div className="space-y-2 text-xs">
-                {pointHistory.map((item) => (
+                {history.shown.map((item) => (
                   <div
                     key={item.id}
                     className="flex justify-between items-center p-3 rounded-xl bg-white border border-[#E6E2EE]"
@@ -262,6 +270,7 @@ export const NPointModal: React.FC<NPointModalProps> = ({
                     </span>
                   </div>
                 ))}
+                {history.foldable && <FoldButton open={historyOpen} rest={history.rest} onToggle={() => setHistoryOpen((v) => !v)} />}
               </div>
             )}
           </div>
