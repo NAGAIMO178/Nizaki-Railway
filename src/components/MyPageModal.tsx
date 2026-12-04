@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { FoldButton, foldList } from './FoldButton';
 import {
   X,
   LogOut,
@@ -91,6 +92,12 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // 利用履歴は、最初は5件。分類を切り替えたとき・画面を閉じたときは、畳んだ状態に戻す
+  const [historyOpen, setHistoryOpen] = useState(false);
+  useEffect(() => {
+    if (!isOpen) setHistoryOpen(false);
+  }, [isOpen]);
 
   useBackClose(isOpen && !!currentUser, onClose);
   if (!isOpen || !currentUser) return null;
@@ -223,6 +230,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
     if (activeHistoryTab === 'point') return act.category === 'point' || act.category === 'event';
     return act.category === activeHistoryTab;
   });
+  const history = foldList(filteredActivities, historyOpen);
 
   const getRankBadgeStyle = (rank: string) => {
     switch (rank) {
@@ -400,7 +408,10 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
                   <button
                     key={t.key}
                     type="button"
-                    onClick={() => setActiveHistoryTab(t.key as any)}
+                    onClick={() => {
+                      setActiveHistoryTab(t.key as any);
+                      setHistoryOpen(false);
+                    }}
                     className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                       activeHistoryTab === t.key
                         ? 'bg-[#5B21B6] text-white shadow-2xs'
@@ -420,7 +431,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
                   該当する履歴はありません
                 </div>
               ) : (
-                filteredActivities.map((act) => {
+                history.shown.map((act) => {
                   const getIcon = () => {
                     switch (act.category) {
                       case 'ticket':
@@ -494,6 +505,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
                   );
                 })
               )}
+              {history.foldable && <FoldButton open={historyOpen} rest={history.rest} onToggle={() => setHistoryOpen((v) => !v)} />}
             </div>
           </div>
 
