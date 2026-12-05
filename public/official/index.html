@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#2e1558">
+<meta name="theme-color" content="#1f3256">
 <title>神埼鉄道グループ</title>
 <link rel="icon" type="image/png" href="../icon.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -12,51 +12,43 @@
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="index.html">
-      <img src="img/mark-nizaki.png" alt="" width="127" height="96">
-      <span><b>神埼鉄道グループ</b><span>NIZAKI RAILWAY GROUP</span></span>
-    </a>
+    <a class="brand" href="index.html"><img src="img/shamon.png" alt="神埼鉄道グループ" width="600" height="301"></a>
     <nav class="nav"><a href="lines.html">路線・駅</a><a href="trains.html">列車</a><a href="company.html">会社情報</a></nav>
   </div>
 </header>
-<main>
-<div class="hero">
-  <div class="hero-photo" role="img" aria-label="特急めぐり" data-photo="img/meguri.jpg"></div>
-  <div class="hero-cap">
-    <div class="wrap">
-      <h1>東京から日立へ。</h1>
-      <p>特急めぐり</p>
-    </div>
-  </div>
-</div>
+<div class="hero"><img src="img/kanzaki-line.jpg" alt="神埼線" width="1195" height="896"></div>
+<div class="hero-cap"><div class="wrap"><h1>東京から大宮をまわって横浜へ。</h1><span>神埼線</span></div></div>
 
-<div class="wrap">
+<main class="wrap">
   <section aria-labelledby="h-status">
     <h2 id="h-status">運行情報</h2>
     <ul class="status" id="status" aria-live="polite"></ul>
-    <p class="status-note" id="status-note"></p>
+    <p class="note" id="status-note"></p>
   </section>
-</div>
 
-<div class="wrap">
   <div class="pair">
     <section aria-labelledby="h-train">
-      <h2 id="h-train" class="head">電車</h2>
-      <div class="links">
+      <div class="photo"><img src="img/sumikaze.jpg" alt="" width="1195" height="896"><h2 id="h-train">電車</h2></div>
+      <div class="rows">
         <a href="lines.html">路線図</a>
         <a href="lines.html#stations">駅一覧</a>
         <a href="trains.html#express">特急</a>
         <a href="trains.html#stops">種別と停車</a>
       </div>
     </section>
-    <section class="app" aria-labelledby="h-app">
-      <h2 id="h-app" class="head">アプリ</h2>
-      <div class="links">
-        <a class="main" href="../">神埼線アプリを開く</a>
-        <a class="main" href="https://lin.ee/TBKmXZ1" target="_blank" rel="noopener noreferrer">公式LINE</a>
-      </div>
+    <section aria-labelledby="h-bus">
+      <div class="photo"><img src="img/bus-erga-ev.jpg" alt="" width="1196" height="896"><h2 id="h-bus">バス</h2></div>
+      <div class="rows one"><span>神埼バス エルガEV</span></div>
     </section>
   </div>
+
+  <section aria-labelledby="h-app">
+    <h2 id="h-app">アプリ</h2>
+    <div class="rows">
+      <a href="../">神埼線アプリを開く</a>
+      <a href="https://lin.ee/TBKmXZ1" target="_blank" rel="noopener noreferrer">公式LINE</a>
+    </div>
+  </section>
 
   <section aria-labelledby="h-news">
     <h2 id="h-news">お知らせ</h2>
@@ -66,15 +58,16 @@
     </ul>
   </section>
 
-  <section class="flush" aria-labelledby="h-more">
-    <h2 id="h-more">神埼線をもっと知る</h2>
-    <div class="more">
-      <a href="trains.html#express"><i></i><span>特急の紹介</span></a>
-      <a href="lines.html#line-TK" style="--c:#ea580c"><i></i><span>高宮線</span></a>
-      <a href="lines.html" style="--c:#2e1558"><i></i><span>路線図</span></a>
+  <section aria-labelledby="h-trains">
+    <h2 id="h-trains">列車</h2>
+    <div class="logos">
+      <a href="trains.html"><img src="img/logo-meguri.png" alt="特急めぐり"></a>
+      <a href="trains.html"><img src="img/logo-ayami.png" alt="特急あやみ"></a>
+      <a href="trains.html"><img src="img/logo-sumikaze.png" alt="特急すみかぜ"></a>
+      <a href="trains.html"><img src="img/logo-meguseat.png" alt="めぐしーと"></a>
+      <a href="trains.html"><img src="img/logo-ayami-plus.png" alt="あやみ+"></a>
     </div>
   </section>
-</div>
 </main>
 <footer>
   <div class="wrap">

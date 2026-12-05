@@ -1,4 +1,4 @@
-// 公式サイト(public/official/): 見た目の決まり(影・角丸・浮いたカード・固定メニューなし)、断りは1回、運行情報の読み方、ダイヤのデータの読み方。
+// 公式サイト(public/official/): 見た目の決まり(影・角丸・浮いたカード・固定メニューなし)、画面の並び、リンクと画像、断りは1回、運行情報の読み方、ダイヤのデータの読み方。
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -43,22 +43,66 @@ describe('ページ', () => {
       expect(html, p).not.toMatch(/準備中|水色/);
     }
   });
-  it('写真は img/meguri.jpg を置くだけで出る(背景に指定。無いあいだは紫のまま・壊れた画像は出ない)', () => {
-    expect(read('public', 'official', 'index.html')).toContain('data-photo="img/meguri.jpg"');
-    expect(js).toContain("photo: 'img/meguri.jpg'");
-    expect(css).toContain('.hero-photo { display: none;');
-    for (const p of PAGES) expect(read('public', 'official', p), p).not.toContain('<img src="img/meguri');
-  });
-  it('上の帯の印は、神埼の N(薄紫の流線)を背景透明で切り出したもの。タブのアイコンは、アプリと同じ', () => {
-    const png = fs.readFileSync(path.join(root, 'public', 'official', 'img', 'mark-nizaki.png'));
-    expect([png.readUInt32BE(16), png.readUInt32BE(20), png[25]]).toEqual([127, 96, 6]); // 大きさと、透明あり(RGBA)
-    expect(fs.readdirSync(path.join(root, 'public', 'official', 'img')).filter((f) => f.startsWith('mark'))).toEqual(['mark-nizaki.png']);
+  it('上の帯は、白地に社紋。タブのアイコンは、アプリと同じ', () => {
+    const png = fs.readFileSync(path.join(root, 'public', 'official', 'img', 'shamon.png'));
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([600, 301]);
     for (const p of PAGES) {
       const html = read('public', 'official', p);
-      expect(html, p).toContain('<img src="img/mark-nizaki.png" alt="" width="127" height="96">');
+      expect(html, p).toContain('<img src="img/shamon.png" alt="神埼鉄道グループ" width="600" height="301">');
       expect(html, p).toContain('<link rel="icon" type="image/png" href="../icon.png">');
-      expect(html, p).not.toMatch(/mark-(white|purple)|nizaki-id/);
+      expect(html, p).not.toMatch(/mark-nizaki|nizaki-id/);
     }
+    expect(css).not.toMatch(/\.top[^{]*\{[^}]*background/);
+  });
+  it('画像は、img/ にある物だけを使い、使わない画像・路線図の画像を置かない', () => {
+    const used = new Set(PAGES.flatMap((p) => [...read('public', 'official', p).matchAll(/src="img\/([^"]+)"/g)].map((m) => m[1])));
+    const files = fs.readdirSync(path.join(root, 'public', 'official', 'img')).filter((f) => !f.startsWith('.'));
+    expect(files.sort()).toEqual([...used].sort());
+    expect(files.filter((f) => f.startsWith('map'))).toEqual([]);
+  });
+  it('サイト内のリンクは、行き先のファイルと見出しがある', () => {
+    for (const p of PAGES) {
+      for (const [, href] of read('public', 'official', p).matchAll(/<a [^>]*href="([^"]+)"/g)) {
+        if (href === '../' || href.startsWith('https://')) continue;
+        const [file, hash] = href.split('#');
+        const target = file || p;
+        expect(PAGES, `${p}: ${href}`).toContain(target);
+        if (hash) expect(read('public', 'official', target), `${p}: ${href}`).toContain(`id="${hash}"`);
+      }
+    }
+  });
+});
+
+describe('画面の並び', () => {
+  const top = read('public', 'official', 'index.html');
+  const trainsPage = read('public', 'official', 'trains.html');
+  const srcs = (html: string) => [...html.matchAll(/src="img\/([^"]+)"/g)].map((m) => m[1]);
+
+  it('トップ: 神埼線の写真1枚 → 運行情報 → 電車 → バス → アプリ → お知らせ → ロゴ5つ', () => {
+    expect([...top.matchAll(/<h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[1])).toEqual(['運行情報', '電車', 'バス', 'アプリ', 'お知らせ', '列車']);
+    expect(srcs(top)).toEqual([
+      'shamon.png', 'kanzaki-line.jpg', 'sumikaze.jpg', 'bus-erga-ev.jpg',
+      'logo-meguri.png', 'logo-ayami.png', 'logo-sumikaze.png', 'logo-meguseat.png', 'logo-ayami-plus.png',
+    ]);
+    expect(top).toContain('<span>神埼バス エルガEV</span>');
+    expect(top).not.toContain('もっと知る');
+    expect(js).not.toMatch(/setTimeout|setInterval/); // 写真は、自動で切り替えない
+  });
+  it('列車: 特急4つ。あやみは写真なし。ロゴは、めぐり+めぐしーと・すみかぜ・あやみ+あやみ+', () => {
+    const articles = [...trainsPage.matchAll(/<article[\s\S]*?<\/article>/g)].map((m) => ({ name: /data-express="([^"]+)"/.exec(m[0])![1], img: srcs(m[0]) }));
+    expect(articles).toEqual([
+      { name: '特急めぐり', img: ['meguri.jpg', 'logo-meguri.png', 'logo-meguseat.png'] },
+      { name: '特急すみかぜ', img: ['sumikaze.jpg', 'logo-sumikaze.png'] },
+      { name: '特急あやみ', img: ['logo-ayami.png', 'logo-ayami-plus.png'] },
+      { name: '特急Nライナー', img: [] },
+    ]);
+    expect(articles.map((a) => a.name)).toEqual(plain(site.EXPRESS.map((x: { name: string }) => x.name)));
+    // 区間と停車駅は、書き写さない(データから入れる)
+    expect(trainsPage).toContain('<p data-section></p><p data-stops></p>');
+    expect(trainsPage).toContain('id="stop-tables"');
+  });
+  it('会社情報の事業に、バスがある', () => {
+    expect(read('public', 'official', 'company.html')).toContain('<td>鉄道<br>バス<br>車内デリバリー<br>N-POINT</td>');
   });
 });
 
