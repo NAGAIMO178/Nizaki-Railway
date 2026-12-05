@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 const root = path.resolve(__dirname, '..');
 const read = (...p: string[]) => fs.readFileSync(path.join(root, ...p), 'utf-8');
 const json = (f: string) => JSON.parse(read('public', 'data', 'dia-2', f));
-const PAGES = ['index.html', 'lines.html', 'trains.html', 'company.html'];
+const PAGES = ['index.html', 'lines.html', 'trains.html', 'bus.html', 'company.html'];
 const css = read('public', 'official', 'site.css');
 const js = read('public', 'official', 'site.js');
 
@@ -33,13 +33,15 @@ describe('地面にくっついた見た目', () => {
 });
 
 describe('ページ', () => {
-  it('4ページ。断り「神埼鉄道は架空の鉄道です」は、各ページの下の帯の1回だけ', () => {
+  it('5ページ。断り「神埼鉄道は架空の鉄道です」は、各ページの下の帯の1回だけ', () => {
     for (const p of PAGES) {
       const html = read('public', 'official', p);
       expect(html.match(/架空/g), p).toHaveLength(1);
       expect(html, p).toContain('<p>神埼鉄道は架空の鉄道です</p>');
       expect(html, p).toContain('href="https://lin.ee/TBKmXZ1"');
       expect(html, p).toContain('href="../">神埼線アプリ');
+      expect(html, p).toContain('<li><a href="bus.html">バス</a></li>'); // 下の帯
+      expect([...html.match(/<nav class="nav">.*<\/nav>/)![0].matchAll(/href="([^"]+)"/g)].map((m) => m[1]), p).toEqual(['lines.html', 'trains.html', 'company.html']); // 上の帯は3項目
       expect(html, p).not.toMatch(/準備中|水色/);
     }
   });
@@ -84,7 +86,7 @@ describe('画面の並び', () => {
       'shamon.png', 'kanzaki-line.jpg', 'sumikaze.jpg', 'bus-erga-ev.jpg',
       'logo-meguri.png', 'logo-ayami.png', 'logo-sumikaze.png', 'logo-meguseat.png', 'logo-ayami-plus.png',
     ]);
-    expect(top).toContain('<span>神埼バス エルガEV</span>');
+    expect(top).toContain('<a href="bus.html">神埼バス エルガEV</a>');
     expect(top).not.toContain('もっと知る');
     expect(js).not.toMatch(/setTimeout|setInterval/); // 写真は、自動で切り替えない
   });
@@ -100,6 +102,22 @@ describe('画面の並び', () => {
     // 区間と停車駅は、書き写さない(データから入れる)
     expect(trainsPage).toContain('<p data-section></p><p data-stops></p>');
     expect(trainsPage).toContain('id="stop-tables"');
+  });
+  it('神埼バス: 写真と項目の表だけ。決まっていないことは載せない', () => {
+    const main = /<main[\s\S]*<\/main>/.exec(read('public', 'official', 'bus.html'))![0];
+    expect(srcs(main)).toEqual(['bus-erga-ev.jpg']);
+    const rows = [...main.matchAll(/<th scope="row">([^<]+)<\/th><td>(.*?)<\/td>/g)].map((m) => [m[1], m[2]]);
+    expect(rows).toEqual([
+      ['車両', 'いすゞ エルガEV(電気バス)'],
+      ['行先表示器', 'フルカラーLED'],
+      ['起点・終点', '北千住駅(循環)'],
+      ['距離', '約13.5km'],
+      ['停留所', '32'],
+      ['乗り換え', '北千住駅(神埼線・埼千環状線)<br>町屋駅'],
+      ['主な経由地', '都立大学荒川キャンパス<br>あらかわ遊園<br>東尾久六丁目防災広場'],
+    ]);
+    // 車体の色・アプリや決済の連携・充電・時刻表・運行情報・路線の図は、載せない
+    expect(main).not.toMatch(/ホワイト|ブルー|アプリ|決済|充電|時刻|運行|<svg|<ul|<p/);
   });
   it('会社情報の事業に、バスがある', () => {
     expect(read('public', 'official', 'company.html')).toContain('<td>鉄道<br>バス<br>車内デリバリー<br>N-POINT</td>');

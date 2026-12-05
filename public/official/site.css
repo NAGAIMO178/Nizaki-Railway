@@ -44,7 +44,7 @@ h3 { font-size: 17px; }
 .photo img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .photo h2 { background: var(--navy); color: #fff; font-size: 17px; padding: 10px 14px; border: 0; }
 .rows { border-left: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; }
-.rows a, .rows span { padding: 13px 14px; font-weight: 700; font-size: 14px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }
+.rows a { padding: 13px 14px; font-weight: 700; font-size: 14px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }
 .rows a::after { content: "›"; color: var(--blue); }
 .rows.one { grid-template-columns: 1fr; }
 
@@ -79,6 +79,9 @@ footer p { border-top: 1px solid rgba(255,255,255,.2); padding-top: 10px; paddin
 .local li a { display: flex; gap: 12px; padding: 12px 0; }
 .local li b { width: 7em; border-left: 5px solid var(--c); padding-left: 8px; flex: none; }
 .local li span { color: var(--sub); }
+
+/* バスのページ */
+.bus img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; margin-top: 16px; }
 
 /* 路線の一覧 */
 .linelist li { border-bottom: 1px solid var(--line); }
@@ -138,6 +141,8 @@ footer p { border-top: 1px solid rgba(255,255,255,.2); padding-top: 10px; paddin
   .train { grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
   .train.plain { grid-template-columns: 1fr; }
   .local { grid-template-columns: 1fr 1fr; gap: 0 28px; align-items: start; }
+  .bus { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; align-items: start; }
+  .bus .facts { margin-top: 4px; }
   .linelist b { font-size: 17px; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; align-items: start; }
   .stop-table { font-size: 14px; }
