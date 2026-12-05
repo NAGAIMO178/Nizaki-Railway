@@ -21,7 +21,7 @@ ul { list-style: none; }
 .top { background: var(--deep); color: #fff; }
 .top .wrap { padding: 0; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
-.brand img { width: 34px; height: auto; }
+.brand img { width: auto; height: 30px; }
 .brand b { display: block; font-size: 16px; line-height: 1.25; letter-spacing: .04em; }
 .brand span { display: block; font-size: 9px; letter-spacing: .14em; opacity: .8; }
 .nav { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid rgba(255,255,255,.18); }
@@ -134,6 +134,7 @@ footer p { border-top: 1px solid rgba(255,255,255,.2); padding: 10px 0 16px; opa
   body { font-size: 16px; }
   .top .wrap { display: flex; align-items: stretch; justify-content: space-between; padding: 0 16px; }
   .brand { padding: 16px 0; }
+  .brand img { height: 38px; }
   .brand b { font-size: 20px; }
   .brand span { font-size: 10px; }
   .nav { display: flex; border-top: 0; }
