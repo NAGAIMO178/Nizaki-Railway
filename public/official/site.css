@@ -1,0 +1,156 @@
+/* 神埼鉄道グループ 公式サイト。地面にくっついた見た目にする: 影なし・角丸なし・浮いたカードなし・固定して付いてくるメニューなし。
+   白地。紫は、上の帯・線・見出し。スマホの形を先に書き、768px 以上は @media で足す。
+   特急めぐりの写真は、img/meguri.jpg を置くだけで出る(site.js が読めたときだけ、写真の場所を広げる。無いあいだは、紫の帯と名前だけ) */
+:root {
+  --ink: #1f1a2e;
+  --sub: #5f5873;
+  --line: #ddd8ea;
+  --purple: #5b21b6;
+  --deep: #2e1558;
+  --pale: #f3f0fa;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0; }
+body { background: #fff; color: var(--ink); font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif; font-size: 15px; line-height: 1.6; -webkit-text-size-adjust: 100%; }
+a { color: inherit; text-decoration: none; }
+a:focus-visible { outline: 2px solid #f59e0b; outline-offset: -2px; }
+img { display: block; max-width: 100%; }
+ul { list-style: none; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+
+/* 上の帯 */
+.top { background: var(--deep); color: #fff; }
+.top .wrap { padding: 0; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
+.brand img { width: 34px; height: auto; }
+.brand b { display: block; font-size: 16px; line-height: 1.25; letter-spacing: .04em; }
+.brand span { display: block; font-size: 9px; letter-spacing: .14em; opacity: .8; }
+.nav { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid rgba(255,255,255,.18); }
+.nav a { text-align: center; padding: 11px 4px; font-size: 13px; font-weight: 700; border-bottom: 3px solid transparent; }
+.nav a + a { border-left: 1px solid rgba(255,255,255,.18); }
+.nav a[aria-current="page"] { border-bottom-color: #fff; }
+
+/* 大きな写真(特急めぐり) */
+.hero-photo { display: none; background: var(--purple) center / cover no-repeat; aspect-ratio: 16 / 9; }
+.hero-photo.has-photo { display: block; }
+.hero-cap { background: var(--purple); color: #fff; }
+.hero-cap .wrap { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 40px; padding-bottom: 22px; flex-wrap: wrap; }
+.hero-photo.has-photo + .hero-cap .wrap { padding-top: 12px; padding-bottom: 14px; }
+.hero-cap h1 { font-size: 22px; line-height: 1.4; }
+.hero-cap p { font-size: 13px; font-weight: 700; }
+
+/* 見出し */
+h2 { font-size: 18px; color: var(--deep); padding: 28px 0 10px; border-bottom: 2px solid var(--purple); }
+h3 { font-size: 15px; color: var(--deep); }
+section.flush h2 { margin-bottom: 0; }
+
+/* 運行情報 */
+.status { display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--line); }
+.status li { text-align: center; padding: 10px 2px 8px; border-left: 1px solid var(--line); min-width: 0; }
+.status li:first-child { border-left: 0; }
+.status .name { display: block; font-size: 10px; font-weight: 700; line-height: 1.3; min-height: 2.6em; border-top: 3px solid var(--c); padding-top: 4px; }
+.status .mark { display: block; font-size: 26px; line-height: 1.2; font-weight: 700; color: var(--sub); }
+.status .mark.ok { color: #047857; }
+.status .mark.warn { color: #b45309; }
+.status .mark.stop { color: #be123c; }
+.status-note { font-size: 13px; font-weight: 700; padding: 10px 0 0; min-height: 1.6em; }
+
+/* 2つの入口(電車・アプリ) */
+.pair { display: grid; margin-top: 28px; border-top: 1px solid var(--line); }
+.pair > section { border-bottom: 1px solid var(--line); }
+.pair .head { background: var(--purple); color: #fff; padding: 44px 16px 12px; font-size: 20px; font-weight: 700; }
+.pair .app .head { background: var(--deep); }
+.links { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); }
+.links a { background: #fff; padding: 14px 12px; font-weight: 700; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; }
+.links a::after { content: "›"; color: var(--purple); }
+.links a:hover { background: var(--pale); }
+.links a.main { grid-column: 1 / -1; background: var(--pale); }
+
+/* お知らせ */
+.news li { display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.news time { color: var(--sub); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* もっと知る */
+.more { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+.more a { background: #fff; display: block; font-size: 13px; font-weight: 700; }
+.more a i { display: block; height: 64px; background: var(--c, var(--purple)); }
+.more a span { display: block; padding: 10px 8px; }
+
+/* 下の帯 */
+footer { background: var(--deep); color: #fff; margin-top: 40px; font-size: 12px; }
+footer ul { display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 18px 0 12px; }
+footer p { border-top: 1px solid rgba(255,255,255,.2); padding: 10px 0 16px; opacity: .85; }
+
+/* 路線の一覧(路線図) */
+.linelist li { border-bottom: 1px solid var(--line); }
+.linelist a { display: grid; grid-template-columns: 8px 1fr auto; gap: 0 12px; align-items: center; padding: 12px 0; }
+.linelist i { grid-row: span 2; align-self: stretch; background: var(--c); }
+.linelist b { font-size: 15px; }
+.linelist small { grid-column: 2; font-size: 12px; color: var(--sub); }
+.linelist em { grid-column: 3; grid-row: 1 / span 2; font-style: normal; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* 駅の並び(縦の線) */
+.stations { padding: 4px 0 8px; position: relative; }
+.stations li { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 8px; min-height: 36px; border-bottom: 1px solid var(--line); }
+.stations .rail { align-self: stretch; position: relative; }
+.stations .rail::before { content: ""; position: absolute; left: 18px; top: 0; bottom: -1px; width: 6px; background: var(--c); }
+.stations .rail::after { content: ""; position: absolute; left: 15px; top: 50%; margin-top: -6px; width: 12px; height: 12px; background: #fff; border: 3px solid var(--c); }
+.stations li:first-child .rail::before { top: 50%; }
+.stations li:last-child .rail::before { bottom: 50%; }
+.stations .km { font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
+/* 環状線: 最後の駅から、最初の駅へ、左を回ってつながる */
+.stations.loop li:first-child .rail::before { top: 50%; }
+.stations.loop li:last-child .rail::before { bottom: 50%; }
+.stations.loop::before { content: ""; position: absolute; left: 4px; top: 22px; bottom: 26px; width: 17px; border: 6px solid var(--c); border-right: 0; }
+.loop-label { font-size: 12px; font-weight: 700; border: 1px solid currentColor; padding: 0 6px; margin-left: 8px; }
+.line-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 24px 0 8px; border-bottom: 3px solid var(--c); }
+
+/* 列車の一覧 */
+.jump { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+.jump a { background: #fff; text-align: center; padding: 12px 4px; font-weight: 700; font-size: 13px; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; border-left: 1px solid var(--line); }
+.cards > li { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
+.card { display: flex; flex-direction: column; height: 100%; }
+.card .pic { height: 14px; background: var(--c) center / cover no-repeat; }
+.card .pic.has-photo { height: auto; aspect-ratio: 4 / 3; }
+.card .name { padding: 10px 10px 4px; font-weight: 700; font-size: 14px; }
+.card .info { padding: 0 10px 12px; font-size: 12px; color: var(--sub); line-height: 1.7; }
+
+/* 種別と停車駅 */
+.stop-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.stop-table th, .stop-table td { border-bottom: 1px solid var(--line); text-align: center; padding: 6px 0; }
+.stop-table thead th { vertical-align: bottom; font-size: 11px; padding-bottom: 8px; }
+.stop-table thead th span { writing-mode: vertical-rl; letter-spacing: .06em; display: inline-block; border-top: 4px solid var(--c); padding-top: 4px; }
+.stop-table tbody th { text-align: left; font-weight: 700; white-space: nowrap; padding-right: 6px; }
+.stop-table td i { display: inline-block; width: 10px; height: 10px; background: var(--c); }
+
+/* 会社情報 */
+.facts { width: 100%; border-collapse: collapse; font-size: 14px; }
+.facts th, .facts td { border-bottom: 1px solid var(--line); padding: 12px 8px 12px 0; text-align: left; vertical-align: top; }
+.facts th { width: 7.5em; color: var(--deep); white-space: nowrap; }
+.facts td.num { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; }
+.error { font-size: 13px; font-weight: 700; padding: 12px 0; }
+
+@media (min-width: 768px) {
+  body { font-size: 16px; }
+  .top .wrap { display: flex; align-items: stretch; justify-content: space-between; padding: 0 16px; }
+  .brand { padding: 16px 0; }
+  .brand b { font-size: 20px; }
+  .brand span { font-size: 10px; }
+  .nav { display: flex; border-top: 0; }
+  .nav a { display: flex; align-items: center; padding: 0 22px; font-size: 14px; }
+  .hero-photo { aspect-ratio: auto; height: 440px; }
+  .hero-cap .wrap { padding-top: 72px; padding-bottom: 28px; }
+  .hero-cap h1 { font-size: 30px; }
+  .hero-cap p { font-size: 15px; }
+  .status .name { font-size: 13px; min-height: 0; }
+  .status .mark { font-size: 32px; padding-top: 4px; }
+  .pair { grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+  .pair > section { background: #fff; border-bottom: 0; }
+  .pair .head { padding-top: 120px; font-size: 24px; }
+  .more a i { height: 130px; }
+  .more a span { padding: 14px 16px; font-size: 15px; }
+  .cards { grid-template-columns: repeat(4, 1fr); }
+  .linelist b { font-size: 17px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; align-items: start; }
+  .stop-table { font-size: 14px; }
+}
