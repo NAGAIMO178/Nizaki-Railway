@@ -17,9 +17,9 @@
   // 埼千環状線の一周の営業キロ。ダイヤのデータに無いので、アプリ(src/utils/diaTimetable.ts の LOOP_LENGTH_KM)と同じ値(テストで、そろいを確かめる)
   var LOOP_KM = { SC: 108.1 };
 
-  // 特急(区間と停車駅は、ダイヤのデータから読む)
+  // 特急(区間と停車駅は、ダイヤのデータから読む。写真とロゴは trains.html に置く)
   var EXPRESS = [
-    { name: '特急めぐり', parts: [{ code: 'SC', type: '特急めぐり' }, { code: 'TC', type: '特急めぐり' }], photo: 'img/meguri.jpg' },
+    { name: '特急めぐり', parts: [{ code: 'SC', type: '特急めぐり' }, { code: 'TC', type: '特急めぐり' }] },
     { name: '特急すみかぜ', parts: [{ code: 'TK', type: '特急すみかぜ' }] },
     { name: '特急あやみ', parts: [{ code: 'SC', type: '特急あやみ' }] },
     { name: '特急Nライナー', parts: [{ code: 'Y', type: '特急(Nライナー)' }] }
@@ -81,6 +81,9 @@
       .map(function (t) { return { type: t, stops: byType[t] }; });
   }
 
+  // 「各線の列車」の並び(神埼線を先に)
+  var LOCAL_ORDER = ['Y', 'NI', 'SC', 'TC', 'TK'];
+
   // 路線の営業キロ(環状線は一周)
   function lineKm(code, master) {
     return master.loop ? (master.loopKm || LOOP_KM[code]) : master.stations[master.stations.length - 1][1];
@@ -121,8 +124,8 @@
     list.textContent = '';
     LINES.forEach(function (line, i) {
       var s = states[i];
-      var mark = el('span', { class: 'mark ' + (s === 'unknown' ? '' : s), 'aria-label': MARK[s][1], role: 'img', text: MARK[s][0] });
-      list.appendChild(el('li', { color: line.color }, [el('span', { class: 'name', text: line.name }), mark]));
+      var mark = el('i', { class: s === 'unknown' ? '' : s, 'aria-label': MARK[s][1], role: 'img', text: MARK[s][0] });
+      list.appendChild(el('li', { color: line.color }, [el('b', { text: line.name }), mark]));
     });
     byId('status-note').textContent = note || '';
   }
@@ -157,6 +160,12 @@
     if (node) node.parentNode.appendChild(el('p', { class: 'error', text: 'データを読み込めませんでした' }));
   }
 
+  // 読み込んで中身が増えると、位置がずれる。リンク先(#stations・#stops・#line-TK など)へ、もう一度移る
+  function scrollToHash() {
+    var target = location.hash && byId(location.hash.slice(1));
+    if (target) target.scrollIntoView();
+  }
+
   function renderLines(masters) {
     var list = byId('linelist');
     var boards = byId('stationlists');
@@ -180,48 +189,32 @@
         el('ul', { class: m.loop ? 'stations loop' : 'stations' }, stations)
       ]));
     });
-    // 読み込んだあとに、リンク先(#line-TK など)へ移る
-    if (location.hash.indexOf('#line-') === 0 && byId(location.hash.slice(1))) byId(location.hash.slice(1)).scrollIntoView();
-  }
-
-  // 写真は、置いてあるときだけ出す(無ければ、色の帯のまま。壊れた画像は出ない)
-  function showPhotos() {
-    if (typeof Image === 'undefined') return;
-    Array.prototype.forEach.call(document.querySelectorAll('[data-photo]'), function (node) {
-      var src = node.getAttribute('data-photo');
-      var img = new Image();
-      img.onload = function () {
-        node.style.backgroundImage = 'url("' + src + '")';
-        node.classList.add('has-photo');
-      };
-      img.src = src;
-    });
-  }
-
-  function card(name, color, info, photo, href) {
-    var inner = [el('span', photo ? { class: 'pic', 'data-photo': photo } : { class: 'pic' }), el('span', { class: 'name', text: name })];
-    if (info) inner.push(el('span', { class: 'info', text: info }));
-    return el('li', {}, [el(href ? 'a' : 'div', href ? { class: 'card', color: color, href: href } : { class: 'card', color: color }, inner)]);
+    scrollToHash();
   }
 
   function renderTrains(masters, trains) {
-    var express = byId('express-cards');
     EXPRESS.forEach(function (x) {
+      var box = document.querySelector('[data-express="' + x.name + '"]');
+      if (!box) return;
       var stops = expressStops(x, masters, trains);
       var loop = stops.length > 1 && stops[0] === stops[stops.length - 1];
-      var section = loop ? '埼千環状線を一周' : stops[0] + ' 〜 ' + stops[stops.length - 1];
-      express.appendChild(card(x.name, '#5b21b6', section + '\n' + stops.join('・'), x.photo));
+      box.querySelector('[data-section]').textContent = loop ? '埼千環状線を一周' : stops[0] + ' 〜 ' + stops[stops.length - 1];
+      box.querySelector('[data-stops]').textContent = stops.join('・');
     });
-    Array.prototype.forEach.call(express.querySelectorAll('.info'), function (n) { n.style.whiteSpace = 'pre-line'; });
 
-    showPhotos();
-    var lines = byId('line-cards');
+    var list = byId('line-types');
     var tables = byId('stop-tables');
+    var byCode = {};
+    LINES.forEach(function (l) { byCode[l.code] = l; });
+    LOCAL_ORDER.filter(function (c) { return masters[c]; }).forEach(function (code) {
+      var line = byCode[code];
+      var types = stopPattern(masters[code], trains[code]).map(function (p) { return p.type; });
+      list.appendChild(el('li', { color: line.color }, [el('a', { href: '#stops-' + code }, [el('b', { text: line.name }), el('span', { text: types.join('・') })])]));
+    });
+
     LINES.filter(function (l) { return masters[l.code]; }).forEach(function (line) {
       var m = masters[line.code];
       var pattern = stopPattern(m, trains[line.code]);
-      lines.appendChild(card(line.name, line.color, pattern.map(function (p) { return p.type; }).join('・'), '', '#stops-' + line.code));
-
       var colorOf = function (type) { var t = TYPES.filter(function (x) { return x[0] === type; })[0]; return t ? t[1] : '#64748b'; };
       var head = el('tr', {}, [el('th', { scope: 'col' })].concat(pattern.map(function (p) {
         return el('th', { scope: 'col', color: colorOf(p.type) }, [el('span', { text: p.type })]);
@@ -236,6 +229,7 @@
         el('table', { class: 'stop-table' }, [el('thead', {}, [head]), el('tbody', {}, body)])
       ]));
     });
+    scrollToHash();
   }
 
   function renderKm(masters) {
@@ -247,11 +241,10 @@
   }
 
   function start() {
-    if (byId('status')) showPhotos();
     loadStatus();
     if (byId('linelist')) loadMasters().then(renderLines).catch(function () { showError('linelist'); });
     if (byId('km-table')) loadMasters().then(renderKm).catch(function () { showError('km-table'); });
-    if (byId('express-cards')) {
+    if (byId('express-list')) {
       loadMasters()
         .then(function (masters) {
           var codes = LINES.map(function (l) { return l.code; }).filter(function (c) { return masters[c]; });
@@ -261,7 +254,7 @@
             renderTrains(masters, trains);
           });
         })
-        .catch(function () { showError('express-cards'); });
+        .catch(function () { showError('stop-tables'); });
     }
   }
 

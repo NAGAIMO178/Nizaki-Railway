@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#2e1558">
+<meta name="theme-color" content="#1f3256">
 <title>列車 | 神埼鉄道グループ</title>
 <link rel="icon" type="image/png" href="../icon.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -12,33 +12,55 @@
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="index.html">
-      <img src="img/mark-nizaki.png" alt="" width="127" height="96">
-      <span><b>神埼鉄道グループ</b><span>NIZAKI RAILWAY GROUP</span></span>
-    </a>
+    <a class="brand" href="index.html"><img src="img/shamon.png" alt="神埼鉄道グループ" width="600" height="301"></a>
     <nav class="nav"><a href="lines.html">路線・駅</a><a href="trains.html" aria-current="page">列車</a><a href="company.html">会社情報</a></nav>
   </div>
 </header>
-<main>
-<div class="wrap">
+<main class="wrap">
   <nav class="jump" aria-label="分類">
     <a href="#express">特急</a>
     <a href="#local">各線の列車</a>
     <a href="#stops">種別と停車</a>
   </nav>
-  <section class="flush" aria-labelledby="express">
-    <h2 id="express">特急</h2>
-    <ul class="cards" id="express-cards"></ul>
+  <section id="express-list" aria-labelledby="express">
+  <h2 id="express">特急</h2>
+  <article class="train">
+    <img class="pic" src="img/meguri.jpg" alt="特急めぐり" width="1195" height="896">
+    <div class="body" data-express="特急めぐり">
+      <div><img class="mark" src="img/logo-meguri.png" alt=""><img class="extra" src="img/logo-meguseat.png" alt="めぐしーと"></div>
+      <div><h3>特急めぐり</h3><p data-section></p><p data-stops></p></div>
+    </div>
+  </article>
+  <article class="train">
+    <img class="pic" src="img/sumikaze.jpg" alt="特急すみかぜ" width="1195" height="896">
+    <div class="body" data-express="特急すみかぜ">
+      <div><img class="mark" src="img/logo-sumikaze.png" alt=""></div>
+      <div><h3>特急すみかぜ</h3><p data-section></p><p data-stops></p></div>
+    </div>
+  </article>
+  <article class="train plain">
+    <div class="body" data-express="特急あやみ">
+      <div><img class="mark" src="img/logo-ayami.png" alt=""><img class="extra" src="img/logo-ayami-plus.png" alt="あやみ+"></div>
+      <div><h3>特急あやみ</h3><p data-section></p><p data-stops></p></div>
+    </div>
+  </article>
+  <article class="train plain">
+    <div class="body" data-express="特急Nライナー">
+      <div class="nomark"><h3>特急Nライナー</h3><p data-section></p><p data-stops></p></div>
+    </div>
+  </article>
   </section>
-  <section class="flush" aria-labelledby="local">
+  <section aria-labelledby="local">
     <h2 id="local">各線の列車</h2>
-    <ul class="cards" id="line-cards"></ul>
+    <div class="local">
+      <img src="img/kanzaki-line.jpg" alt="神埼線の車両" width="1195" height="896">
+      <ul id="line-types"></ul>
+    </div>
   </section>
   <section aria-labelledby="stops">
     <h2 id="stops">種別と停車</h2>
     <div class="two" id="stop-tables"></div>
   </section>
-</div>
 </main>
 <footer>
   <div class="wrap">
