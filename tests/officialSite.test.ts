@@ -48,7 +48,17 @@ describe('ページ', () => {
     expect(js).toContain("photo: 'img/meguri.jpg'");
     expect(css).toContain('.hero-photo { display: none;');
     for (const p of PAGES) expect(read('public', 'official', p), p).not.toContain('<img src="img/meguri');
-    expect(fs.existsSync(path.join(root, 'public', 'official', 'img', 'mark-white.png'))).toBe(true);
+  });
+  it('上の帯の印は、神埼の N(薄紫の流線)を背景透明で切り出したもの。タブのアイコンは、アプリと同じ', () => {
+    const png = fs.readFileSync(path.join(root, 'public', 'official', 'img', 'mark-nizaki.png'));
+    expect([png.readUInt32BE(16), png.readUInt32BE(20), png[25]]).toEqual([127, 96, 6]); // 大きさと、透明あり(RGBA)
+    expect(fs.readdirSync(path.join(root, 'public', 'official', 'img')).filter((f) => f.startsWith('mark'))).toEqual(['mark-nizaki.png']);
+    for (const p of PAGES) {
+      const html = read('public', 'official', p);
+      expect(html, p).toContain('<img src="img/mark-nizaki.png" alt="" width="127" height="96">');
+      expect(html, p).toContain('<link rel="icon" type="image/png" href="../icon.png">');
+      expect(html, p).not.toMatch(/mark-(white|purple)|nizaki-id/);
+    }
   });
 });
 
