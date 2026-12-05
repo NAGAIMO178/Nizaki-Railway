@@ -1,0 +1,272 @@
+// 神埼鉄道グループ 公式サイト。読むものだけ: ダイヤのデータ(../data/dia-2/)と、運行情報(GAS の getDisruptions を、開いたときに1回だけ)。
+// 時刻表・経路検索・予約は、作らない(アプリで使う)。画面に出す文字は、すべて textContent で入れる。
+(function () {
+  'use strict';
+
+  var GAS_URL = 'https://script.google.com/macros/s/AKfycbzBwj3vNZi2zGMS965SzLzX7yUSk2WmiAxWA_kRK9SAyr007WHi1ffJ_l9OtLdKICYb/exec';
+  var DATA = '../data/dia-2/';
+
+  // 路線の並び・色・運行情報の印。色は、アプリの路線色と同じ
+  var LINES = [
+    { code: 'NI', keys: ['kanzaki_kosoku'], name: '神埼高速線', color: '#3b82f6' },
+    { code: 'Y', keys: ['kanzaki'], name: '神埼線', color: '#8b5cf6' },
+    { code: 'SC', keys: ['saichi', 'saichi_loop'], name: '埼千環状線', color: '#ec4899' },
+    { code: 'TC', keys: ['tsuchiura'], name: '土浦線', color: '#10b981' },
+    { code: 'TK', keys: ['takamiya'], name: '高宮線', color: '#ea580c' }
+  ];
+  // 埼千環状線の一周の営業キロ。ダイヤのデータに無いので、アプリ(src/utils/diaTimetable.ts の LOOP_LENGTH_KM)と同じ値(テストで、そろいを確かめる)
+  var LOOP_KM = { SC: 108.1 };
+
+  // 特急(区間と停車駅は、ダイヤのデータから読む)
+  var EXPRESS = [
+    { name: '特急めぐり', parts: [{ code: 'SC', type: '特急めぐり' }, { code: 'TC', type: '特急めぐり' }], photo: 'img/meguri.jpg' },
+    { name: '特急すみかぜ', parts: [{ code: 'TK', type: '特急すみかぜ' }] },
+    { name: '特急あやみ', parts: [{ code: 'SC', type: '特急あやみ' }] },
+    { name: '特急Nライナー', parts: [{ code: 'Y', type: '特急(Nライナー)' }] }
+  ];
+
+  // 種別の色(アプリの trainTypeStyle.ts と同じ)と、表で並べる順
+  var TYPES = [
+    ['普通', '#64748b'], ['各停', '#64748b'], ['区間快速', '#059669'], ['快速', '#0284c7'], ['急行', '#e11d48'],
+    ['通勤特快', '#e11d48'], ['特別快速', '#f59e0b'], ['特急あやみ', '#6d28d9'], ['特急めぐり', '#7c3aed'], ['特急Nライナー', '#6d28d9'], ['特急すみかぜ', '#6d28d9']
+  ];
+
+  // ---------- データの読み方(画面を持たない) ----------
+  // 画面の種別の名前: 各停の行き先違い・直通の「(越谷経由)」などは、まとめる(アプリと同じ)
+  function displayType(name) {
+    if (name.indexOf('各停') === 0) return '各停';
+    if (name === '特急(Nライナー)') return '特急Nライナー';
+    return name.replace(/\((越谷経由|柏経由|東京直通|松戸-土浦|土浦-日立)\)$/, '');
+  }
+
+  // 列車の行の、停車駅の番号
+  function stopIdx(row) {
+    var out = [];
+    for (var i = 0; i < row[5].length; i += 3) out.push(row[5][i]);
+    return out;
+  }
+
+  // ある路線の、ある種別(データの種別名)の列車のうち、いちばん停車駅の多い行の、停車駅名(向きは、データの1つ目の方向)
+  function longestStops(master, rows, typeName) {
+    var ti = master.types.map(function (t) { return t[0]; }).indexOf(typeName);
+    var best = null;
+    rows.forEach(function (r) {
+      if (r[1] !== ti || r[2] !== master.dirs[0]) return;
+      if (!best || stopIdx(r).length > stopIdx(best).length) best = r;
+    });
+    return best ? stopIdx(best).map(function (i) { return master.stations[i][0]; }) : [];
+  }
+
+  // 特急の停車駅(路線をまたぐ特急は、つなぎ目の駅を1つにする)。環状線の一周は、最初の駅にもどる
+  function expressStops(express, masters, trains) {
+    var out = [];
+    express.parts.forEach(function (p) {
+      var stops = longestStops(masters[p.code], trains[p.code], p.type);
+      stops.forEach(function (s) { if (out[out.length - 1] !== s) out.push(s); });
+    });
+    return out;
+  }
+
+  // 路線の種別と、停車駅(種別ごとに、その路線を走る列車が停まる駅をすべて)
+  function stopPattern(master, rows) {
+    var byType = {};
+    rows.forEach(function (r) {
+      var t = displayType(master.types[r[1]][0]);
+      byType[t] = byType[t] || {};
+      stopIdx(r).forEach(function (i) { byType[t][i] = true; });
+    });
+    var order = TYPES.map(function (t) { return t[0]; });
+    return Object.keys(byType)
+      .sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); })
+      .map(function (t) { return { type: t, stops: byType[t] }; });
+  }
+
+  // 路線の営業キロ(環状線は一周)
+  function lineKm(code, master) {
+    return master.loop ? (master.loopKm || LOOP_KM[code]) : master.stations[master.stations.length - 1][1];
+  }
+
+  // ---------- 運行情報 ----------
+  // 管理者が出した情報だけ。自動解除の時刻を過ぎたものは、平常扱い
+  function statusOf(disruptions, keys, now) {
+    var worst = 'ok';
+    keys.forEach(function (k) {
+      var d = disruptions && disruptions[k];
+      if (!d || !d.statusType || d.statusType === 'normal') return;
+      if (d.expiresAtTimestamp && now >= d.expiresAtTimestamp) return;
+      if (d.statusType === 'suspended') worst = 'stop';
+      else if (worst !== 'stop') worst = 'warn';
+    });
+    return worst;
+  }
+  var MARK = { ok: ['○', '平常運転'], warn: ['!', '遅延・一部運休'], stop: ['×', '運転見合わせ'], unknown: ['–', '取得できません'] };
+
+  // ---------- 画面 ----------
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'text') node.textContent = attrs[k];
+      else if (k === 'color') node.style.setProperty('--c', attrs[k]);
+      else node.setAttribute(k, attrs[k]);
+    });
+    (children || []).forEach(function (c) { node.appendChild(c); });
+    return node;
+  }
+  var byId = function (id) { return document.getElementById(id); };
+
+  // states: 路線ごとの 'ok' | 'warn' | 'stop' | 'unknown'。note: 下に出す1行(無ければ空)
+  function renderStatus(states, note) {
+    var list = byId('status');
+    if (!list) return;
+    list.textContent = '';
+    LINES.forEach(function (line, i) {
+      var s = states[i];
+      var mark = el('span', { class: 'mark ' + (s === 'unknown' ? '' : s), 'aria-label': MARK[s][1], role: 'img', text: MARK[s][0] });
+      list.appendChild(el('li', { color: line.color }, [el('span', { class: 'name', text: line.name }), mark]));
+    });
+    byId('status-note').textContent = note || '';
+  }
+
+  function loadStatus() {
+    if (!byId('status')) return;
+    var unknown = LINES.map(function () { return 'unknown'; });
+    renderStatus(unknown, '');
+    // 読むだけ(書き込みは起きない)。開いたときに1回だけ
+    fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'getDisruptions' }) })
+      .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+      .then(function (res) {
+        if (!res || res.status !== 'success') throw new Error('status');
+        var states = LINES.map(function (line) { return statusOf(res.disruptions || {}, line.keys, Date.now()); });
+        var allOk = states.every(function (s) { return s === 'ok'; });
+        renderStatus(states, allOk ? '全線平常どおり運転しています' : '');
+      })
+      .catch(function () { renderStatus(unknown, '運行情報を取得できませんでした'); });
+  }
+
+  function json(file) {
+    return fetch(DATA + file).then(function (r) { if (!r.ok) throw new Error(file); return r.json(); });
+  }
+  // 路線の一覧: 4路線の master.json と、高宮線つきの master-tk.json
+  function loadMasters() {
+    return Promise.all([json('master.json'), json('master-tk.json').catch(function () { return {}; })]).then(function (m) {
+      return Object.assign({}, m[0], m[1]);
+    });
+  }
+  function showError(id) {
+    var node = byId(id);
+    if (node) node.parentNode.appendChild(el('p', { class: 'error', text: 'データを読み込めませんでした' }));
+  }
+
+  function renderLines(masters) {
+    var list = byId('linelist');
+    var boards = byId('stationlists');
+    var shown = LINES.filter(function (l) { return masters[l.code]; });
+    shown.forEach(function (line) {
+      var m = masters[line.code];
+      var first = m.stations[0][0];
+      var last = m.stations[m.stations.length - 1][0];
+      var section = m.loop ? first + ' 〜 ' + last + ' 〜 ' + first : first + ' 〜 ' + last;
+      list.appendChild(el('li', {}, [el('a', { href: '#line-' + line.code, color: line.color }, [
+        el('i'), el('b', { text: line.name }), el('small', { text: section }), el('em', { text: lineKm(line.code, m).toFixed(1) + 'km' })
+      ])]));
+
+      var title = el('h3', { text: line.name });
+      if (m.loop) title.appendChild(el('span', { class: 'loop-label', text: '環状' }));
+      var stations = m.stations.map(function (s) {
+        return el('li', {}, [el('span', { class: 'rail' }), el('span', { text: s[0] }), el('span', { class: 'km', text: s[1].toFixed(1) })]);
+      });
+      boards.appendChild(el('div', { id: 'line-' + line.code, color: line.color }, [
+        el('div', { class: 'line-title' }, [title, el('span', { class: 'km', text: lineKm(line.code, m).toFixed(1) + 'km' })]),
+        el('ul', { class: m.loop ? 'stations loop' : 'stations' }, stations)
+      ]));
+    });
+    // 読み込んだあとに、リンク先(#line-TK など)へ移る
+    if (location.hash.indexOf('#line-') === 0 && byId(location.hash.slice(1))) byId(location.hash.slice(1)).scrollIntoView();
+  }
+
+  // 写真は、置いてあるときだけ出す(無ければ、色の帯のまま。壊れた画像は出ない)
+  function showPhotos() {
+    if (typeof Image === 'undefined') return;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-photo]'), function (node) {
+      var src = node.getAttribute('data-photo');
+      var img = new Image();
+      img.onload = function () {
+        node.style.backgroundImage = 'url("' + src + '")';
+        node.classList.add('has-photo');
+      };
+      img.src = src;
+    });
+  }
+
+  function card(name, color, info, photo, href) {
+    var inner = [el('span', photo ? { class: 'pic', 'data-photo': photo } : { class: 'pic' }), el('span', { class: 'name', text: name })];
+    if (info) inner.push(el('span', { class: 'info', text: info }));
+    return el('li', {}, [el(href ? 'a' : 'div', href ? { class: 'card', color: color, href: href } : { class: 'card', color: color }, inner)]);
+  }
+
+  function renderTrains(masters, trains) {
+    var express = byId('express-cards');
+    EXPRESS.forEach(function (x) {
+      var stops = expressStops(x, masters, trains);
+      var loop = stops.length > 1 && stops[0] === stops[stops.length - 1];
+      var section = loop ? '埼千環状線を一周' : stops[0] + ' 〜 ' + stops[stops.length - 1];
+      express.appendChild(card(x.name, '#5b21b6', section + '\n' + stops.join('・'), x.photo));
+    });
+    Array.prototype.forEach.call(express.querySelectorAll('.info'), function (n) { n.style.whiteSpace = 'pre-line'; });
+
+    showPhotos();
+    var lines = byId('line-cards');
+    var tables = byId('stop-tables');
+    LINES.filter(function (l) { return masters[l.code]; }).forEach(function (line) {
+      var m = masters[line.code];
+      var pattern = stopPattern(m, trains[line.code]);
+      lines.appendChild(card(line.name, line.color, pattern.map(function (p) { return p.type; }).join('・'), '', '#stops-' + line.code));
+
+      var colorOf = function (type) { var t = TYPES.filter(function (x) { return x[0] === type; })[0]; return t ? t[1] : '#64748b'; };
+      var head = el('tr', {}, [el('th', { scope: 'col' })].concat(pattern.map(function (p) {
+        return el('th', { scope: 'col', color: colorOf(p.type) }, [el('span', { text: p.type })]);
+      })));
+      var body = m.stations.map(function (s, i) {
+        return el('tr', {}, [el('th', { scope: 'row', text: s[0] })].concat(pattern.map(function (p) {
+          return el('td', { color: colorOf(p.type) }, p.stops[i] ? [el('i', { role: 'img', 'aria-label': '停車' })] : []);
+        })));
+      });
+      tables.appendChild(el('div', { id: 'stops-' + line.code, color: line.color }, [
+        el('div', { class: 'line-title' }, [el('h3', { text: line.name })]),
+        el('table', { class: 'stop-table' }, [el('thead', {}, [head]), el('tbody', {}, body)])
+      ]));
+    });
+  }
+
+  function renderKm(masters) {
+    var body = byId('km-table').tBodies[0];
+    LINES.filter(function (l) { return masters[l.code]; }).forEach(function (line) {
+      var m = masters[line.code];
+      body.appendChild(el('tr', {}, [el('th', { scope: 'row', text: line.name }), el('td', { class: 'num', text: lineKm(line.code, m).toFixed(1) + 'km' })]));
+    });
+  }
+
+  function start() {
+    if (byId('status')) showPhotos();
+    loadStatus();
+    if (byId('linelist')) loadMasters().then(renderLines).catch(function () { showError('linelist'); });
+    if (byId('km-table')) loadMasters().then(renderKm).catch(function () { showError('km-table'); });
+    if (byId('express-cards')) {
+      loadMasters()
+        .then(function (masters) {
+          var codes = LINES.map(function (l) { return l.code; }).filter(function (c) { return masters[c]; });
+          return Promise.all(codes.map(function (c) { return json(c + '_trains.json'); })).then(function (list) {
+            var trains = {};
+            codes.forEach(function (c, i) { trains[c] = list[i]; });
+            renderTrains(masters, trains);
+          });
+        })
+        .catch(function () { showError('express-cards'); });
+    }
+  }
+
+  // テストと、画面の確認(運行情報の3つの印を出してみる)に使う
+  window.NizakiSite = { LINES: LINES, LOOP_KM: LOOP_KM, EXPRESS: EXPRESS, displayType: displayType, expressStops: expressStops, stopPattern: stopPattern, lineKm: lineKm, statusOf: statusOf, renderStatus: renderStatus };
+
+  if (typeof document !== 'undefined' && document.getElementById) start();
+})();
