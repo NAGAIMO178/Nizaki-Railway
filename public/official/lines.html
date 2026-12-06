@@ -21,6 +21,10 @@
 <main class="wrap">
   <section aria-labelledby="h-lines">
     <h2 id="h-lines">路線図</h2>
+    <ul class="legend" id="legend"></ul>
+    <div class="map" id="map">
+      <div class="zoom"><button type="button" data-zoom="in" aria-label="拡大">＋</button><button type="button" data-zoom="out" aria-label="縮小">−</button></div>
+    </div>
     <ul class="linelist" id="linelist"></ul>
   </section>
   <section aria-labelledby="stations">
@@ -42,6 +46,7 @@
     <p>神埼鉄道は架空の鉄道です</p>
   </div>
 </footer>
+<script src="map.js"></script>
 <script src="site.js"></script>
 </body>
 </html>

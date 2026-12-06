@@ -95,6 +95,73 @@
     return master.loop ? (master.loopKm || LOOP_KM[code]) : master.stations[master.stations.length - 1][1];
   }
 
+  // ---------- 駅 ----------
+  var stationHref = function (name) { return 'station.html?name=' + encodeURIComponent(name); };
+  // 駅の読み(カッコ書き)を除いた名前。アプリの normalizeStationName と同じ
+  var plainName = function (name) { return name.replace(/（.*?）/g, '').trim(); };
+
+  // ある駅の、通っている路線ごとの 駅番号(アプリと同じ: 路線コード+並び順の2桁)・停まる種別・となりの駅。無い駅は null
+  function stationInfo(name, masters, trains) {
+    var found = [];
+    LINES.filter(function (l) { return masters[l.code]; }).forEach(function (line) {
+      var m = masters[line.code];
+      var names = m.stations.map(function (s) { return s[0]; });
+      var i = names.indexOf(name);
+      if (i < 0) return;
+      var n = names.length;
+      found.push({
+        line: line,
+        number: line.code + (i < 9 ? '0' : '') + (i + 1),
+        types: stopPattern(m, trains[line.code]).filter(function (p) { return p.stops[i]; }).map(function (p) { return p.type; }),
+        prev: i > 0 ? names[i - 1] : (m.loop ? names[n - 1] : ''),
+        next: i < n - 1 ? names[i + 1] : (m.loop ? names[0] : '')
+      });
+    });
+    return found.length ? { name: name, lines: found } : null;
+  }
+  // 他社線(アプリの乗り換え案内と同じ内容の other-lines.json から)
+  function otherLinesOf(name, others) {
+    var key = Object.keys(others).filter(function (k) { return plainName(k) === name; })[0];
+    return key ? others[key] : [];
+  }
+
+  function renderStation(info, others) {
+    var box = byId('station');
+    box.textContent = '';
+    if (!info) {
+      box.appendChild(el('h2', { text: '駅が見つかりません' }));
+      box.appendChild(el('div', { class: 'rows one' }, [el('a', { href: 'lines.html#stations', text: '駅一覧' })]));
+      return;
+    }
+    document.title = info.name + '駅 | 神埼鉄道グループ';
+    var numbers = info.lines.map(function (x) { return el('li', { color: x.line.color, text: x.number }); });
+    box.appendChild(el('h2', { class: 'station-name', text: info.name }));
+    box.appendChild(el('ul', { class: 'numbers' }, numbers));
+    var next = function (name, cls) { return name ? el('a', { class: cls, href: stationHref(name), text: name }) : el('span', { class: cls }); };
+    info.lines.forEach(function (x) {
+      box.appendChild(el('section', { color: x.line.color }, [
+        el('div', { class: 'line-title' }, [el('h3', { text: x.line.name }), el('span', { class: 'km', text: x.number })]),
+        el('table', { class: 'facts' }, [el('tbody', {}, [
+          el('tr', {}, [el('th', { scope: 'row', text: '停まる種別' }), el('td', { text: x.types.join('・') })]),
+          el('tr', {}, [el('th', { scope: 'row', text: 'となりの駅' }), el('td', {}, [el('div', { class: 'neighbors' }, [next(x.prev, 'prev'), next(x.next, 'next')])])])
+        ])])
+      ]));
+    });
+    var own = info.lines.length > 1 ? info.lines : [];
+    if (!own.length && !others.length) return;
+    box.appendChild(el('h2', { text: '乗り換え' }));
+    if (own.length) {
+      box.appendChild(el('h3', { class: 'sub', text: '当社線' }));
+      box.appendChild(el('ul', { class: 'transfers' }, own.map(function (x) { return el('li', { class: 'own', color: x.line.color, text: x.line.name }); })));
+    }
+    if (others.length) {
+      box.appendChild(el('h3', { class: 'sub', text: '他社線' }));
+      box.appendChild(el('ul', { class: 'transfers' }, others.map(function (o) {
+        return el('li', {}, [el('b', { text: o.name })].concat(o.gate ? [el('small', { text: o.gate })] : []));
+      })));
+    }
+  }
+
   // ---------- 運行情報 ----------
   // 管理者が出した情報だけ。自動解除の時刻を過ぎたものは、平常扱い
   function statusOf(disruptions, keys, now) {
@@ -152,13 +219,25 @@
       .catch(function () { renderStatus(unknown, '運行情報を取得できませんでした'); });
   }
 
-  function json(file) {
-    return fetch(DATA + file).then(function (r) { if (!r.ok) throw new Error(file); return r.json(); });
+  function load(url) {
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error(url); return r.json(); });
   }
+  function json(file) { return load(DATA + file); }
   // 路線の一覧: 4路線の master.json と、高宮線つきの master-tk.json
   function loadMasters() {
     return Promise.all([json('master.json'), json('master-tk.json').catch(function () { return {}; })]).then(function (m) {
       return Object.assign({}, m[0], m[1]);
+    });
+  }
+  // 路線の一覧と、路線ごとの列車の行
+  function loadAll() {
+    return loadMasters().then(function (masters) {
+      var codes = LINES.map(function (l) { return l.code; }).filter(function (c) { return masters[c]; });
+      return Promise.all(codes.map(function (c) { return json(c + '_trains.json'); })).then(function (list) {
+        var trains = {};
+        codes.forEach(function (c, i) { trains[c] = list[i]; });
+        return { masters: masters, trains: trains };
+      });
     });
   }
   function showError(id) {
@@ -172,7 +251,18 @@
     if (target) target.scrollIntoView();
   }
 
+  function renderMap(masters) {
+    var frame = byId('map');
+    if (!frame || !window.NizakiMap) return;
+    var legend = byId('legend');
+    LINES.filter(function (l) { return masters[l.code]; }).forEach(function (line) {
+      legend.appendChild(el('li', { color: line.color, text: line.name }));
+    });
+    window.NizakiMap.render(frame, masters, LINES);
+  }
+
   function renderLines(masters) {
+    renderMap(masters);
     var list = byId('linelist');
     var boards = byId('stationlists');
     var shown = LINES.filter(function (l) { return masters[l.code]; });
@@ -188,7 +278,7 @@
       var title = el('h3', { text: line.name });
       if (m.loop) title.appendChild(el('span', { class: 'loop-label', text: '環状' }));
       var stations = m.stations.map(function (s) {
-        return el('li', {}, [el('span', { class: 'rail' }), el('span', { text: s[0] }), el('span', { class: 'km', text: s[1].toFixed(1) })]);
+        return el('li', {}, [el('span', { class: 'rail' }), el('a', { href: stationHref(s[0]), text: s[0] }), el('span', { class: 'km', text: s[1].toFixed(1) })]);
       });
       boards.appendChild(el('div', { id: 'line-' + line.code, color: line.color }, [
         el('div', { class: 'line-title' }, [title, el('span', { class: 'km', text: lineKm(line.code, m).toFixed(1) + 'km' })]),
@@ -284,21 +374,20 @@
     if (byId('linelist')) loadMasters().then(renderLines).catch(function () { showError('linelist'); });
     if (byId('km-table')) loadMasters().then(renderKm).catch(function () { showError('km-table'); });
     if (byId('stop-tables')) {
-      loadMasters()
-        .then(function (masters) {
-          var codes = LINES.map(function (l) { return l.code; }).filter(function (c) { return masters[c]; });
-          return Promise.all(codes.map(function (c) { return json(c + '_trains.json'); })).then(function (list) {
-            var trains = {};
-            codes.forEach(function (c, i) { trains[c] = list[i]; });
-            renderTrains(masters, trains);
-          });
-        })
+      loadAll()
+        .then(function (d) { renderTrains(d.masters, d.trains); })
         .catch(function () { showError('stop-tables'); });
+    }
+    if (byId('station')) {
+      var name = new URLSearchParams(location.search).get('name') || '';
+      Promise.all([loadAll(), load('other-lines.json')])
+        .then(function (r) { renderStation(stationInfo(name, r[0].masters, r[0].trains), otherLinesOf(name, r[1])); })
+        .catch(function () { showError('station'); });
     }
   }
 
   // テストと、画面の確認(運行情報の3つの印を出してみる)に使う
-  window.NizakiSite = { LINES: LINES, LOOP_KM: LOOP_KM, EXPRESS: EXPRESS, displayType: displayType, expressStops: expressStops, expressText: expressText, stopPattern: stopPattern, lineKm: lineKm, statusOf: statusOf, renderStatus: renderStatus };
+  window.NizakiSite = { LINES: LINES, LOOP_KM: LOOP_KM, EXPRESS: EXPRESS, displayType: displayType, expressStops: expressStops, expressText: expressText, stopPattern: stopPattern, lineKm: lineKm, statusOf: statusOf, renderStatus: renderStatus, stationInfo: stationInfo, otherLinesOf: otherLinesOf, stationHref: stationHref };
 
   if (typeof document !== 'undefined' && document.getElementById) start();
 })();
