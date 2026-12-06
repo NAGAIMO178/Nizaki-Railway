@@ -8,6 +8,7 @@ import { FeedbackDone, FeedbackSheet } from '../src/components/FeedbackSheet';
 import { LINE_BUBBLE_PATH, LineIcon } from '../src/components/LineIcon';
 import { MenuDrawer } from '../src/components/MenuDrawer';
 import { NoticeSheet } from '../src/components/NoticeSheet';
+import { OFFICIAL_SITE_URL } from '../src/utils/accountApi';
 import {
   buildEnvText, buildEnvTextForForm, buildFeedbackFormUrl, EnvInput, FEEDBACK_FORM_ENTRY, openFeedbackForm, FEEDBACK_FORM_SCREEN_CHOICES, FEEDBACK_FORM_SCREEN_LABEL, FEEDBACK_FORM_URL, makeFormCode, FEEDBACK_KINDS, FEEDBACK_SCREENS, getFeedbackDeviceId, lineOaMessageUrl, safeLocation, screenOfTab, submitFeedback, validateFeedback,
 } from '../src/utils/feedback';
@@ -323,6 +324,19 @@ describe('画面(シート・メニュー・通知)', () => {
     const rows = html.split('<button').filter((b) => b.includes('>ご意見・不具合<') || b.includes('>公式LINE<'));
     rows.forEach((r) => expect(r).not.toContain('text-[10px] text-[#857D99] mt-0.5')); // note なし
     expect(read('src/components/MenuDrawer.tsx')).toContain("window.open(LINE_OA_ADD_FRIEND_URL, '_blank', 'noopener,noreferrer')");
+  });
+  it('メニューに、「公式サイト」(説明の文なし)。公式LINE の近く。公式サイトを新しいタブで開く(アドレスは accountApi の定数1か所)', () => {
+    const html = menu({});
+    expect(html).toContain('>公式サイト<');
+    expect(html.indexOf('>公式サイト<')).toBeLessThan(html.indexOf('>公式LINE<'));
+    expect(html.indexOf('>案内<')).toBeLessThan(html.indexOf('>公式サイト<'));
+    expect(html.indexOf('>公式LINE<')).toBeLessThan(html.indexOf('>設定<'));
+    const row = html.split('<button').find((b) => b.includes('>公式サイト<'))!;
+    expect(row).not.toContain('text-[10px] text-[#857D99] mt-0.5'); // note なし
+    expect(OFFICIAL_SITE_URL).toBe('https://nagaimo178.github.io/Nizaki-Railway/official/');
+    expect(read('src/components/MenuDrawer.tsx')).toContain("window.open(OFFICIAL_SITE_URL, '_blank', 'noopener,noreferrer')");
+    expect(read('src/components/MenuDrawer.tsx')).not.toContain('nagaimo178.github.io');
+    expect(read('src/utils/accountApi.ts').match(/nagaimo178\.github\.io/g)).toHaveLength(1);
   });
   it('通知の画面の、いちばん下に、公式LINE(同じアドレス)', () => {
     const html = renderToStaticMarkup(React.createElement(NoticeSheet, { isOpen: true, notices: [], onClose: () => undefined }));

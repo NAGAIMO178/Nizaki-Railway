@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
-import { X, Settings, User, Barcode, Map, LogIn, ChevronRight, Sparkles, Bell, MessageSquare } from 'lucide-react';
-import { LINE_OA_ADD_FRIEND_URL } from '../utils/accountApi';
+import { X, Settings, User, Barcode, Map, LogIn, ChevronRight, Sparkles, Bell, MessageSquare, Globe } from 'lucide-react';
+import { LINE_OA_ADD_FRIEND_URL, OFFICIAL_SITE_URL } from '../utils/accountApi';
 import { LineIcon } from './LineIcon';
 import { UserProfile } from '../types';
 
@@ -111,6 +111,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
         {onOpenGuide && <Row icon={<Sparkles className="w-5 h-5" />} label="NIZAKI 2.0 のご案内" note="新しい機能を、もう一度見る" onClick={onOpenGuide} />}
 
         {onOpenFeedback && <Row icon={<MessageSquare className="w-5 h-5" />} label="ご意見・不具合" onClick={onOpenFeedback} />}
+        <Row icon={<Globe className="w-5 h-5" />} label="公式サイト" onClick={() => window.open(OFFICIAL_SITE_URL, '_blank', 'noopener,noreferrer')} />
         <Row icon={<LineIcon className="w-5 h-5" />} label="公式LINE" onClick={() => window.open(LINE_OA_ADD_FRIEND_URL, '_blank', 'noopener,noreferrer')} />
 
         <SectionTitle>設定</SectionTitle>
