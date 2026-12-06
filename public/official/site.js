@@ -22,7 +22,7 @@
     { name: '特急めぐり', parts: [{ code: 'SC', type: '特急めぐり' }, { code: 'TC', type: '特急めぐり' }] },
     { name: '特急すみかぜ', parts: [{ code: 'TK', type: '特急すみかぜ' }] },
     { name: '特急あやみ', parts: [{ code: 'SC', type: '特急あやみ' }] },
-    { name: '特急Nライナー', parts: [{ code: 'Y', type: '特急(Nライナー)' }] }
+    { name: '特急Nライナー', parts: [{ code: 'Y', type: '特急(Nライナー)' }], onLine: true } // onLine: 説明に路線名を入れる
   ];
 
   // 種別の色(アプリの trainTypeStyle.ts と同じ)と、表で並べる順
@@ -67,6 +67,15 @@
     return out;
   }
 
+  // 特急の説明の2文。区間と停車駅は、ダイヤのデータから作る
+  function expressText(express, stops) {
+    var line = LINES.filter(function (l) { return l.code === express.parts[0].code; })[0].name;
+    var loop = stops.length > 1 && stops[0] === stops[stops.length - 1];
+    var section = loop ? line + 'を一周する特急です。'
+      : (express.onLine ? line + 'で' : '') + stops[0] + 'と' + stops[stops.length - 1] + 'を結ぶ特急です。';
+    return [section, '停車駅は' + stops.join('・') + 'です。'];
+  }
+
   // 路線の種別と、停車駅(種別ごとに、その路線を走る列車が停まる駅をすべて)
   function stopPattern(master, rows) {
     var byType = {};
@@ -80,9 +89,6 @@
       .sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); })
       .map(function (t) { return { type: t, stops: byType[t] }; });
   }
-
-  // 「各線の列車」の並び(神埼線を先に)
-  var LOCAL_ORDER = ['Y', 'NI', 'SC', 'TC', 'TK'];
 
   // 路線の営業キロ(環状線は一周)
   function lineKm(code, master) {
@@ -196,20 +202,16 @@
     EXPRESS.forEach(function (x) {
       var box = document.querySelector('[data-express="' + x.name + '"]');
       if (!box) return;
-      var stops = expressStops(x, masters, trains);
-      var loop = stops.length > 1 && stops[0] === stops[stops.length - 1];
-      box.querySelector('[data-section]').textContent = loop ? '埼千環状線を一周' : stops[0] + ' 〜 ' + stops[stops.length - 1];
-      box.querySelector('[data-stops]').textContent = stops.join('・');
+      var text = expressText(x, expressStops(x, masters, trains));
+      box.querySelector('[data-section]').textContent = text[0];
+      box.querySelector('[data-stops]').textContent = text[1];
     });
 
     var list = byId('line-types');
     var tables = byId('stop-tables');
-    var byCode = {};
-    LINES.forEach(function (l) { byCode[l.code] = l; });
-    LOCAL_ORDER.filter(function (c) { return masters[c]; }).forEach(function (code) {
-      var line = byCode[code];
-      var types = stopPattern(masters[code], trains[code]).map(function (p) { return p.type; });
-      list.appendChild(el('li', { color: line.color }, [el('a', { href: '#stops-' + code }, [el('b', { text: line.name }), el('span', { text: types.join('・') })])]));
+    LINES.filter(function (l) { return masters[l.code]; }).forEach(function (line) {
+      var types = stopPattern(masters[line.code], trains[line.code]).map(function (p) { return p.type; });
+      list.appendChild(el('li', { color: line.color }, [el('a', { href: '#stops-' + line.code }, [el('b', { text: line.name }), el('span', { text: types.join('・') })])]));
     });
 
     LINES.filter(function (l) { return masters[l.code]; }).forEach(function (line) {
@@ -224,7 +226,7 @@
           return el('td', { color: colorOf(p.type) }, p.stops[i] ? [el('i', { role: 'img', 'aria-label': '停車' })] : []);
         })));
       });
-      tables.appendChild(el('div', { id: 'stops-' + line.code, color: line.color }, [
+      tables.appendChild(el('div', { id: 'stops-' + line.code, class: 'stop-line', color: line.color }, [
         el('div', { class: 'line-title' }, [el('h3', { text: line.name })]),
         el('table', { class: 'stop-table' }, [el('thead', {}, [head]), el('tbody', {}, body)])
       ]));
@@ -240,11 +242,48 @@
     });
   }
 
+  // 上の帯の「路線・駅」「列車」: 押すと下に一覧が開く。もう一度押す・外を押す・Esc で閉じる
+  function setupMenu() {
+    var buttons = Array.prototype.slice.call(document.querySelectorAll('.nav button[aria-controls]'));
+    if (!buttons.length) return;
+    var opened = null;
+    var panelOf = function (b) { return byId(b.getAttribute('aria-controls')); };
+    function close(refocus) {
+      if (!opened) return;
+      var b = opened;
+      opened = null;
+      b.setAttribute('aria-expanded', 'false');
+      panelOf(b).hidden = true;
+      if (refocus) b.focus();
+    }
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        var again = opened === b;
+        close(false);
+        if (again) return;
+        opened = b;
+        b.setAttribute('aria-expanded', 'true');
+        panelOf(b).hidden = false;
+        if (e.detail === 0) panelOf(b).querySelector('a').focus(); // キーボードで開いたときは、中の1つ目へ
+      });
+    });
+    // 一覧の中の行き先を選んだときも、先に閉じる(閉じてから移るので、位置がずれない)
+    document.addEventListener('click', function (e) {
+      if (!opened || opened.contains(e.target)) return;
+      if (panelOf(opened).contains(e.target) && !e.target.closest('a')) return;
+      close(false);
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(true); });
+    // iPhone の Safari は、何も付いていない所を押しても、click が document まで届かない
+    Array.prototype.forEach.call(document.body.children, function (c) { c.addEventListener('click', function () {}); });
+  }
+
   function start() {
+    setupMenu();
     loadStatus();
     if (byId('linelist')) loadMasters().then(renderLines).catch(function () { showError('linelist'); });
     if (byId('km-table')) loadMasters().then(renderKm).catch(function () { showError('km-table'); });
-    if (byId('express-list')) {
+    if (byId('stop-tables')) {
       loadMasters()
         .then(function (masters) {
           var codes = LINES.map(function (l) { return l.code; }).filter(function (c) { return masters[c]; });
@@ -259,7 +298,7 @@
   }
 
   // テストと、画面の確認(運行情報の3つの印を出してみる)に使う
-  window.NizakiSite = { LINES: LINES, LOOP_KM: LOOP_KM, EXPRESS: EXPRESS, displayType: displayType, expressStops: expressStops, stopPattern: stopPattern, lineKm: lineKm, statusOf: statusOf, renderStatus: renderStatus };
+  window.NizakiSite = { LINES: LINES, LOOP_KM: LOOP_KM, EXPRESS: EXPRESS, displayType: displayType, expressStops: expressStops, expressText: expressText, stopPattern: stopPattern, lineKm: lineKm, statusOf: statusOf, renderStatus: renderStatus };
 
   if (typeof document !== 'undefined' && document.getElementById) start();
 })();

@@ -41,7 +41,9 @@ describe('ページ', () => {
       expect(html, p).toContain('href="https://lin.ee/TBKmXZ1"');
       expect(html, p).toContain('href="../">神埼線アプリ');
       expect(html, p).toContain('<li><a href="bus.html">バス</a></li>'); // 下の帯
-      expect([...html.match(/<nav class="nav">.*<\/nav>/)![0].matchAll(/href="([^"]+)"/g)].map((m) => m[1]), p).toEqual(['lines.html', 'trains.html', 'company.html']); // 上の帯は3項目
+      const nav = html.match(/<nav class="nav">.*<\/nav>/)![0]; // 上の帯は3項目。路線・駅と列車は開くボタン、会社情報はそのまま開く
+      expect([...nav.matchAll(/>([^<]+)<\/(?:button|a)>/g)].map((m) => m[1]), p).toEqual(['路線・駅', '列車', '会社情報']);
+      expect([...nav.matchAll(/href="([^"]+)"/g)].map((m) => m[1]), p).toEqual(['company.html']);
       expect(html, p).not.toMatch(/準備中|水色/);
     }
   });
@@ -75,6 +77,22 @@ describe('ページ', () => {
   });
 });
 
+describe('上の帯のメニュー', () => {
+  it('全ページ: 路線・駅=路線図/駅一覧、列車=特急/各線の列車/種別と停車。閉じた状態で置く', () => {
+    for (const p of PAGES) {
+      const html = read('public', 'official', p);
+      const menus = [...html.matchAll(/<div class="menu" id="([^"]+)" hidden>(.*?)<\/div>/g)].map((m) => [m[1], [...m[2].matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map((a) => `${a[2]} ${a[1]}`)]);
+      expect(menus, p).toEqual([
+        ['menu-lines', ['路線図 lines.html', '駅一覧 lines.html#stations']],
+        ['menu-trains', ['特急 trains.html#express', '各線の列車 trains.html#local', '種別と停車 trains.html#stops']],
+      ]);
+      for (const id of ['menu-lines', 'menu-trains']) expect(html, p).toContain(`<button type="button" aria-expanded="false" aria-controls="${id}"`);
+      expect(html, p).toContain('<script src="site.js"></script>');
+    }
+    expect(js).toContain("e.key === 'Escape'");
+  });
+});
+
 describe('画面の並び', () => {
   const top = read('public', 'official', 'index.html');
   const trainsPage = read('public', 'official', 'trains.html');
@@ -90,18 +108,35 @@ describe('画面の並び', () => {
     expect(top).not.toContain('もっと知る');
     expect(js).not.toMatch(/setTimeout|setInterval/); // 写真は、自動で切り替えない
   });
-  it('列車: 特急4つ。あやみは写真なし。ロゴは、めぐり+めぐしーと・すみかぜ・あやみ+あやみ+', () => {
-    const articles = [...trainsPage.matchAll(/<article[\s\S]*?<\/article>/g)].map((m) => ({ name: /data-express="([^"]+)"/.exec(m[0])![1], img: srcs(m[0]) }));
-    expect(articles).toEqual([
-      { name: '特急めぐり', img: ['meguri.jpg', 'logo-meguri.png', 'logo-meguseat.png'] },
-      { name: '特急すみかぜ', img: ['sumikaze.jpg', 'logo-sumikaze.png'] },
-      { name: '特急あやみ', img: ['logo-ayami.png', 'logo-ayami-plus.png'] },
-      { name: '特急Nライナー', img: [] },
+  it('列車: 特急4つは同じ並び(枠・名前・説明2つ・ロゴの段)。あやみは枠にロゴ、Nライナーは名前だけ', () => {
+    const cards = [...trainsPage.matchAll(/<li data-express="([^"]+)">([\s\S]*?)<\/li>/g)];
+    expect(cards.map((m) => m[1])).toEqual(plain(site.EXPRESS.map((x: { name: string }) => x.name)));
+    for (const [, name, body] of cards) {
+      expect(body.replace(/>[^<]*</g, '><').match(/<(div class="(?:box|row)"|h2|p data-[a-z]+)/g), name).toEqual(['<div class="box"', '<h2', '<p data-section', '<p data-stops', '<div class="row"']);
+    }
+    expect(cards.map((m) => srcs(m[2]))).toEqual([
+      ['meguri.jpg', 'logo-meguri.png', 'logo-meguseat.png'],
+      ['sumikaze.jpg', 'logo-sumikaze.png'],
+      ['logo-ayami.png', 'logo-ayami-plus.png'],
+      [],
     ]);
-    expect(articles.map((a) => a.name)).toEqual(plain(site.EXPRESS.map((x: { name: string }) => x.name)));
-    // 区間と停車駅は、書き写さない(データから入れる)
-    expect(trainsPage).toContain('<p data-section></p><p data-stops></p>');
-    expect(trainsPage).toContain('id="stop-tables"');
+    expect(trainsPage).toContain('<div class="box"><b>Nライナー</b></div>');
+    expect(trainsPage).toContain('id="express"');
+    expect(trainsPage).not.toMatch(/<h2[^>]*>特急<\/h2>/);
+    for (const href of ['#express', '#local', '#stops']) expect(trainsPage).toContain(`<a href="${href}">`);
+  });
+  it('特急の説明の2文は、ダイヤのデータから作る', () => {
+    const text = site.EXPRESS.map((x: object) => plain(site.expressText(x, site.expressStops(x, masters, trains))));
+    expect(text).toEqual([
+      ['東京と日立を結ぶ特急です。', '停車駅は東京・北千住・松戸・柏・土浦・ひたちなか海浜公園・日立です。'],
+      ['大宮と高根沢を結ぶ特急です。', '停車駅は大宮・古河・宇都宮・高根沢です。'],
+      ['埼千環状線を一周する特急です。', '停車駅は東京・北千住・松戸・柏・春日部・大宮・池袋・新宿・東京です。'],
+      ['神埼線で東京と横浜を結ぶ特急です。', '停車駅は東京・北千住・越谷レイクタウン・大宮・ひばりヶ丘・調布・溝の口・新横浜・横浜です。'],
+    ]);
+  });
+  it('路線の順は、どこでも 神埼高速線→神埼線→埼千環状線→土浦線→高宮線', () => {
+    expect(plain(site.LINES.map((l: { name: string }) => l.name))).toEqual(['神埼高速線', '神埼線', '埼千環状線', '土浦線', '高宮線']);
+    expect(js).not.toContain('LOCAL_ORDER');
   });
   it('神埼バス: 写真と項目の表だけ。決まっていないことは載せない', () => {
     const main = /<main[\s\S]*<\/main>/.exec(read('public', 'official', 'bus.html'))![0];

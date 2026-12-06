@@ -13,8 +13,10 @@
 <header class="top">
   <div class="wrap">
     <a class="brand" href="index.html"><img src="img/shamon.png" alt="神埼鉄道グループ" width="600" height="301"></a>
-    <nav class="nav"><a href="lines.html">路線・駅</a><a href="trains.html">列車</a><a href="company.html">会社情報</a></nav>
+    <nav class="nav"><button type="button" aria-expanded="false" aria-controls="menu-lines">路線・駅</button><button type="button" aria-expanded="false" aria-controls="menu-trains">列車</button><a href="company.html">会社情報</a></nav>
   </div>
+  <div class="menu" id="menu-lines" hidden><ul class="wrap"><li><a href="lines.html">路線図</a></li><li><a href="lines.html#stations">駅一覧</a></li></ul></div>
+  <div class="menu" id="menu-trains" hidden><ul class="wrap"><li><a href="trains.html#express">特急</a></li><li><a href="trains.html#local">各線の列車</a></li><li><a href="trains.html#stops">種別と停車</a></li></ul></div>
 </header>
 <div class="hero"><img src="img/kanzaki-line.jpg" alt="神埼線" width="1195" height="896"></div>
 <div class="hero-cap"><div class="wrap"><h1>東京から大宮をまわって横浜へ。</h1><span>神埼線</span></div></div>
