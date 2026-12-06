@@ -90,3 +90,5 @@ export const deleteAccount = (email: string, password: string) =>
   callGas('deleteAccount', { email, password });
 
 export const LINE_OA_ADD_FRIEND_URL = 'https://lin.ee/TBKmXZ1';
+// 神埼鉄道グループの公式サイト(public/official/。GitHub Pages)。メニューの「公式サイト」から開く
+export const OFFICIAL_SITE_URL = 'https://nagaimo178.github.io/Nizaki-Railway/official/';
