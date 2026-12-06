@@ -368,8 +368,84 @@
     Array.prototype.forEach.call(document.body.children, function (c) { c.addEventListener('click', function () {}); });
   }
 
+  // ---------- トップの大きな画像(数秒ごとに横へ切り替わる) ----------
+  var SLIDE_MS = 5000;
+  // 画像 i の位置。いまの画像 cur を 0 として、右隣が 1、左隣が -1(n 枚を一周して、近い向きで数える)
+  function slideOffset(i, cur, n) {
+    var d = (i - cur + n) % n;
+    return d > n / 2 ? d - n : d;
+  }
+  function setupSlides() {
+    var root = byId('hero');
+    if (!root) return;
+    var slides = Array.prototype.slice.call(root.querySelectorAll('.slide'));
+    var caps = Array.prototype.slice.call(root.querySelectorAll('.cap'));
+    var pager = root.querySelector('.pager');
+    var box = byId('hero-dots');
+    var n = slides.length;
+    var cur = 0;
+    var timer = 0;
+    var holds = {}; // 止めている理由: hover(マウスを載せている)・touch(指を置いている)・focus(キーボードで操作中)・hidden(別のタブ)
+    var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+    var holding = function () { return reduce.matches || Object.keys(holds).some(function (k) { return holds[k]; }); };
+
+    var dots = slides.map(function (s, i) {
+      var b = el('button', { type: 'button', 'aria-label': (i + 1) + '枚目' });
+      b.addEventListener('click', function () { show(i); });
+      box.appendChild(b);
+      return b;
+    });
+    function schedule() {
+      clearTimeout(timer);
+      if (!holding()) timer = setTimeout(function () { show(cur + 1); }, SLIDE_MS);
+    }
+    function hold(reason, on) {
+      holds[reason] = on;
+      schedule();
+    }
+    function show(next, first) {
+      var prev = cur;
+      cur = (next + n) % n;
+      slides.forEach(function (s, i) {
+        var d = slideOffset(i, cur, n);
+        // 端から端へ回り込む画像は、動かさずに置き直す(横切るところを見せない)
+        var jump = !first && Math.abs(d - slideOffset(i, prev, n)) > 1;
+        if (jump) s.style.transition = 'none';
+        s.style.transform = 'translateX(' + d * 100 + '%)';
+        if (jump) {
+          void s.offsetWidth;
+          s.style.transition = '';
+        }
+        s.setAttribute('aria-hidden', i === cur ? 'false' : 'true');
+        s.querySelector('a').setAttribute('tabindex', i === cur ? '0' : '-1');
+        caps[i].className = i === cur ? 'cap on' : 'cap';
+        if (i === cur) dots[i].setAttribute('aria-current', 'true');
+        else dots[i].removeAttribute('aria-current');
+      });
+      schedule();
+    }
+
+    Array.prototype.forEach.call(pager.querySelectorAll('[data-step]'), function (b) {
+      b.addEventListener('click', function () { show(cur + Number(b.getAttribute('data-step'))); });
+    });
+    root.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') hold('hover', true); });
+    root.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') hold('hover', false); });
+    root.addEventListener('touchstart', function () { hold('touch', true); }, { passive: true });
+    root.addEventListener('touchend', function () { hold('touch', false); });
+    root.addEventListener('touchcancel', function () { hold('touch', false); });
+    root.addEventListener('focusin', function (e) { if (e.target.matches(':focus-visible')) hold('focus', true); });
+    root.addEventListener('focusout', function (e) { if (!root.contains(e.relatedTarget)) hold('focus', false); });
+    document.addEventListener('visibilitychange', function () { hold('hidden', document.hidden); });
+    if (reduce.addEventListener) reduce.addEventListener('change', schedule);
+
+    holds.hidden = document.hidden;
+    pager.hidden = false;
+    show(0, true);
+  }
+
   function start() {
     setupMenu();
+    setupSlides();
     loadStatus();
     if (byId('linelist')) loadMasters().then(renderLines).catch(function () { showError('linelist'); });
     if (byId('km-table')) loadMasters().then(renderKm).catch(function () { showError('km-table'); });
@@ -387,7 +463,7 @@
   }
 
   // テストと、画面の確認(運行情報の3つの印を出してみる)に使う
-  window.NizakiSite = { LINES: LINES, LOOP_KM: LOOP_KM, EXPRESS: EXPRESS, displayType: displayType, expressStops: expressStops, expressText: expressText, stopPattern: stopPattern, lineKm: lineKm, statusOf: statusOf, renderStatus: renderStatus, stationInfo: stationInfo, otherLinesOf: otherLinesOf, stationHref: stationHref };
+  window.NizakiSite = { LINES: LINES, LOOP_KM: LOOP_KM, EXPRESS: EXPRESS, displayType: displayType, expressStops: expressStops, expressText: expressText, stopPattern: stopPattern, lineKm: lineKm, statusOf: statusOf, renderStatus: renderStatus, stationInfo: stationInfo, otherLinesOf: otherLinesOf, stationHref: stationHref, slideOffset: slideOffset };
 
   if (typeof document !== 'undefined' && document.getElementById) start();
 })();

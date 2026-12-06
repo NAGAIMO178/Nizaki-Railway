@@ -27,12 +27,31 @@ ul { list-style: none; }
 .menu li:last-child a { border-bottom: 0; }
 .menu a::after { content: "›"; color: var(--blue); }
 
-/* トップの写真(1枚) */
-.hero img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: 35% 65%; }
+/* トップの大きな画像: 4枚が数秒ごとに横へ切り替わる。比率は 16:9 にそろえる(スタンプラリーの文字が切れない。写真は空と地面だけが切れる) */
+.slides { max-width: 1040px; margin: 0 auto; }
+.view { position: relative; overflow: hidden; aspect-ratio: 16 / 9; background: #eef1f6; }
+.track { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform: translateX(100%); transition: transform .5s ease; }
+.slide:first-child { transform: none; } /* 動かない環境では、1枚目だけが見える */
+.slide a, .slide img { display: block; width: 100%; height: 100%; }
+.slide img { object-fit: cover; object-position: 50% 80%; }
 .hero-cap { border-bottom: 1px solid var(--line); }
-.hero-cap .wrap { display: flex; flex-direction: column-reverse; padding-top: 12px; padding-bottom: 14px; }
-.hero-cap h1 { font-size: 18px; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; letter-spacing: .04em; }
-.hero-cap span { font-size: 12px; color: var(--sub); }
+.hero-cap .wrap { display: grid; gap: 8px 16px; padding-top: 12px; padding-bottom: 12px; }
+/* 4つの一言と名前を同じ場所に重ね、いちばん高いものに合わせる(切り替えても、下の内容が動かない) */
+.caps { display: grid; }
+.cap { grid-area: 1 / 1; display: flex; flex-direction: column-reverse; visibility: hidden; }
+.cap.on { visibility: visible; }
+.cap h1 { font-size: 18px; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; letter-spacing: .04em; }
+.cap span { font-size: 12px; color: var(--sub); }
+.pager { display: flex; align-items: center; }
+.pager[hidden] { display: none; }
+.pager > button { width: 36px; height: 36px; flex: none; font: inherit; font-size: 20px; font-weight: 700; line-height: 1; color: var(--navy); background: #fff; border: 1px solid var(--line); cursor: pointer; }
+.dots { display: flex; }
+.dots button { position: relative; width: 28px; height: 36px; background: none; border: 0; cursor: pointer; }
+.dots button::before { content: ""; position: absolute; left: 9px; top: 13px; width: 10px; height: 10px; background: var(--line); }
+.dots button[aria-current="true"]::before { background: var(--navy); }
+.pager button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .slide { transition: none; } }
 
 h2 { font-size: 18px; padding: 32px 0 10px; border-bottom: 2px solid var(--navy); }
 h3 { font-size: 17px; }
@@ -160,6 +179,13 @@ h3.sub { font-size: 14px; padding-top: 16px; }
 .stop-table tbody th { text-align: left; font-weight: 700; padding-right: 4px; }
 .stop-table td i { display: inline-block; width: 10px; height: 10px; background: var(--c); }
 
+/* スタンプラリーのページ(画像・題名・内容の表・戻り道) */
+.rally img { display: block; width: 100%; aspect-ratio: 16 / 9; margin-top: 16px; }
+.rally .kicker { margin-top: 14px; padding-left: 10px; border-left: 4px solid var(--blue); font-size: 12px; font-weight: 700; color: var(--sub); }
+.rally h1 { margin-top: 4px; font-size: 22px; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; letter-spacing: .04em; line-height: 1.5; }
+.rally .rows { margin-top: 32px; }
+.rally p:not(.kicker) { padding-top: 12px; }
+
 /* 会社情報 */
 .facts { width: 100%; border-collapse: collapse; font-size: 14px; }
 .facts th, .facts td { border-bottom: 1px solid var(--line); padding: 12px 8px 12px 0; text-align: left; vertical-align: top; }
@@ -180,9 +206,10 @@ h3.sub { font-size: 14px; padding-top: 16px; }
   .menu { border-bottom: 0; border-top: 1px solid var(--line); }
   .menu ul { display: flex; justify-content: flex-end; gap: 0 40px; }
   .menu a { gap: 12px; border-bottom: 0; }
-  .hero img { aspect-ratio: auto; height: 540px; }
-  .hero-cap .wrap { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 12px; }
-  .hero-cap h1 { font-size: 28px; }
+  .slides { padding: 0 16px; }
+  .hero-cap .wrap { grid-template-columns: 1fr auto; align-items: center; }
+  .rally h1 { font-size: 30px; }
+  .cap h1 { font-size: 28px; }
   .status b { font-size: 13px; }
   .status i { font-size: 30px; }
   .pair { grid-template-columns: 1fr 1fr; align-items: start; }

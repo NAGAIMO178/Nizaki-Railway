@@ -10,7 +10,7 @@ import { buildPickerData } from '../src/utils/stationPicker';
 const root = path.resolve(__dirname, '..');
 const read = (...p: string[]) => fs.readFileSync(path.join(root, ...p), 'utf-8');
 const json = (f: string) => JSON.parse(read('public', 'data', 'dia-2', f));
-const PAGES = ['index.html', 'lines.html', 'station.html', 'trains.html', 'bus.html', 'company.html'];
+const PAGES = ['index.html', 'lines.html', 'station.html', 'trains.html', 'bus.html', 'rally.html', 'company.html'];
 const css = read('public', 'official', 'site.css');
 const js = read('public', 'official', 'site.js');
 
@@ -36,7 +36,7 @@ describe('地面にくっついた見た目', () => {
 });
 
 describe('ページ', () => {
-  it('6ページ。断り「神埼鉄道は架空の鉄道です」は、各ページの下の帯の1回だけ', () => {
+  it('7ページ。断り「神埼鉄道は架空の鉄道です」は、各ページの下の帯の1回だけ', () => {
     for (const p of PAGES) {
       const html = read('public', 'official', p);
       expect(html.match(/架空/g), p).toHaveLength(1);
@@ -74,7 +74,10 @@ describe('ページ', () => {
         const [file, hash] = href.split('#');
         const target = file || p;
         expect(PAGES, `${p}: ${href}`).toContain(target);
-        if (hash) expect(read('public', 'official', target), `${p}: ${href}`).toContain(`id="${hash}"`);
+        // line-Y などは、路線・駅ページが、データから作る
+        const made = /^line-([A-Z]+)$/.exec(hash ?? '');
+        if (made) expect(site.LINES.map((l: { code: string }) => l.code), `${p}: ${href}`).toContain(made[1]);
+        else if (hash) expect(read('public', 'official', target), `${p}: ${href}`).toContain(`id="${hash}"`);
       }
     }
   });
@@ -101,18 +104,18 @@ describe('画面の並び', () => {
   const trainsPage = read('public', 'official', 'trains.html');
   const srcs = (html: string) => [...html.matchAll(/src="img\/([^"]+)"/g)].map((m) => m[1]);
 
-  it('トップ: 神埼線の写真1枚 → 運行情報 → 電車 → バス → アプリ → お知らせ → ロゴ5つ', () => {
+  it('トップ: 大きな画像4枚 → 運行情報 → 電車 → バス → アプリ → お知らせ → ロゴ5つ', () => {
     expect([...top.matchAll(/<h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[1])).toEqual(['運行情報', '電車', 'バス', 'アプリ', 'お知らせ', '列車']);
     expect(srcs(top)).toEqual([
-      'shamon.png', 'kanzaki-line.jpg', 'sumikaze.jpg', 'bus-erga-ev.jpg',
+      'shamon.png', 'kanzaki-line.jpg', 'meguri.jpg', 'sumikaze.jpg', 'banner-stamp-rally.webp',
+      'sumikaze.jpg', 'bus-erga-ev.jpg',
       'logo-meguri.png', 'logo-ayami.png', 'logo-sumikaze.png', 'logo-meguseat.png', 'logo-ayami-plus.png',
     ]);
     expect(top).toContain('<a href="bus.html">神埼バス エルガEV</a>');
     expect(top).not.toContain('もっと知る');
-    expect(js).not.toMatch(/setTimeout|setInterval/); // 写真は、自動で切り替えない
   });
   it('列車: 特急4つは同じ並び(枠・名前・説明2つ・ロゴの段)。あやみは枠にロゴ、Nライナーは名前だけ', () => {
-    const cards = [...trainsPage.matchAll(/<li data-express="([^"]+)">([\s\S]*?)<\/li>/g)];
+    const cards = [...trainsPage.matchAll(/<li data-express="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)];
     expect(cards.map((m) => m[1])).toEqual(plain(site.EXPRESS.map((x: { name: string }) => x.name)));
     for (const [, name, body] of cards) {
       expect(body.replace(/>[^<]*</g, '><').match(/<(div class="(?:box|row)"|h2|p data-[a-z]+)/g), name).toEqual(['<div class="box"', '<h2', '<p data-section', '<p data-stops', '<div class="row"']);
@@ -159,6 +162,119 @@ describe('画面の並び', () => {
   });
   it('会社情報の事業に、バスがある', () => {
     expect(read('public', 'official', 'company.html')).toContain('<td>鉄道<br>バス<br>車内デリバリー<br>N-POINT</td>');
+  });
+});
+
+describe('トップの大きな画像', () => {
+  const top = read('public', 'official', 'index.html');
+  const hero = /<section class="hero"[\s\S]*?<\/section>/.exec(top)![0];
+  const slides = [...hero.matchAll(/<li class="slide"[^>]*><a href="([^"]+)"><img src="img\/([^"]+)" alt="([^"]+)" width="(\d+)" height="(\d+)"><\/a><\/li>/g)];
+  const caps = [...hero.matchAll(/<div class="cap[^"]*"><h1>([^<]+)<\/h1><span>([^<]+)<\/span><\/div>/g)];
+
+  it('4枚: 神埼線・特急めぐり・特急すみかぜ・スタンプラリー。押すと、それぞれの紹介へ', () => {
+    expect(slides.map((m) => [m[2], m[1]])).toEqual([
+      ['kanzaki-line.jpg', 'lines.html#line-Y'],
+      ['meguri.jpg', 'trains.html#meguri'],
+      ['sumikaze.jpg', 'trains.html#sumikaze'],
+      ['banner-stamp-rally.webp', 'rally.html'],
+    ]);
+    const trainsPage = read('public', 'official', 'trains.html');
+    expect(trainsPage).toContain('<li data-express="特急めぐり" id="meguri">');
+    expect(trainsPage).toContain('<li data-express="特急すみかぜ" id="sumikaze">');
+    expect(slides[3][3]).toBe('神埼公式企画 デジタルスタンプラリー 東の都の雅石 〜坂東平野 判じ物絵図〜');
+  });
+  it('画像の下の一言と名前は、画像と同じ順', () => {
+    expect(caps.map((m) => [m[1], m[2]])).toEqual([
+      ['東京から大宮をまわって横浜へ。', '神埼線'],
+      ['東京から日立へ。', '特急めぐり'],
+      ['大宮から高根沢へ。', '特急すみかぜ'],
+      ['デジタルスタンプラリー 東の都の雅石', '神埼公式企画'],
+    ]);
+    expect(hero.match(/<div class="cap on">/g)).toHaveLength(1);
+  });
+  it('比率は 16:9 にそろえる。スタンプラリーの画像は 16:9 で、切り抜かない', () => {
+    expect(css).toMatch(/\.view \{[^}]*aspect-ratio: 16 \/ 9;/);
+    expect(css).toMatch(/\.view \{[^}]*overflow: hidden;/);
+    expect(css).toMatch(/\.slide img \{[^}]*object-fit: cover;/);
+    const webp = fs.readFileSync(path.join(root, 'public', 'official', 'img', 'banner-stamp-rally.webp'));
+    expect(webp.subarray(8, 12).toString()).toBe('WEBP');
+    expect(slides[3].slice(4, 6)).toEqual(['1280', '720']);
+    expect(1280 / 720).toBeCloseTo(16 / 9);
+    // 写真(1195×896)は、高さの 75% が見える。見える範囲に、3枚の列車(上端〜下端、画像の高さの割合)が入る
+    const y = Number(/\.slide img \{[^}]*object-position: 50% (\d+)%/.exec(css)![1]) / 100;
+    const shown = (9 / 16) / (896 / 1195);
+    const top = (1 - shown) * y;
+    for (const [name, from, to] of [['神埼線', 230, 760], ['めぐり', 185, 845], ['すみかぜ', 230, 730]] as const) {
+      expect(from / 896, name).toBeGreaterThanOrEqual(top);
+      expect(to / 896, name).toBeLessThanOrEqual(top + shown);
+    }
+  });
+  it('位置: 回り込む画像は動かさずに置き直す。4枚で、いまの画像・左右の隣・右の外側', () => {
+    expect([0, 1, 2, 3].map((i) => site.slideOffset(i, 0, 4))).toEqual([0, 1, 2, -1]);
+    expect([0, 1, 2, 3].map((i) => site.slideOffset(i, 3, 4))).toEqual([1, 2, -1, 0]);
+    expect(js).toContain("Math.abs(d - slideOffset(i, prev, n)) > 1");
+  });
+  it('自動で切り替える。止まる: マウスを載せる・指を置く・キーボード操作・別のタブ・「動きを減らす」。切り替えは数秒ごと', () => {
+    expect(js).toContain('var SLIDE_MS = 5000;');
+    for (const reason of ["hold('hover'", "hold('touch'", "hold('focus'", "hold('hidden'"]) expect(js).toContain(reason);
+    expect(js).toContain("(prefers-reduced-motion: reduce)");
+    expect(js).toMatch(/holding = function \(\) \{ return reduce\.matches \|\|/);
+    expect(js).toContain("e.target.matches(':focus-visible')");
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.slide \{ transition: none; \} \}/);
+    expect(js).not.toMatch(/setInterval/);
+  });
+  it('左右のボタンと、今どれかの印(四角)。動かない環境では、ボタンを出さず1枚目だけ見える', () => {
+    expect(hero).toContain('<div class="pager" hidden>');
+    expect(hero).toContain('data-step="-1" aria-label="前の画像"');
+    expect(hero).toContain('data-step="1" aria-label="次の画像"');
+    expect(css).toMatch(/\.slide:first-child \{ transform: none; \}/);
+    expect(css).toMatch(/\.dots button::before \{[^}]*width: 10px; height: 10px;/);
+  });
+});
+
+describe('スタンプラリーのページ', () => {
+  const html = read('public', 'official', 'rally.html');
+  const main = /<main[\s\S]*<\/main>/.exec(html)![0];
+  const text = (v: string) => v.replace(/<[^>]+>/g, '').replace(/\s+/g, '');
+  const events = read('src', 'components', 'EventsTab.tsx');
+
+  it('上に画像、「神埼公式企画」、題名。画像の題名は、アプリのバナーと同じ', () => {
+    expect(main.indexOf('banner-stamp-rally.webp')).toBeLessThan(main.indexOf('class="kicker"'));
+    expect(main.indexOf('class="kicker"')).toBeLessThan(main.indexOf('<h1>'));
+    expect(main).toContain('<p class="kicker">神埼公式企画</p>');
+    expect(main).toContain('<h1>デジタルスタンプラリー 東の都の雅石 〜坂東平野 判じ物絵図〜</h1>');
+    expect(read('src', 'components', 'DigitalStampRallyBanner.tsx')).toContain('alt="神埼公式企画 デジタルスタンプラリー 東の都の雅石 〜坂東平野 判じ物絵図〜"');
+    expect(main).toContain('alt="神埼公式企画 デジタルスタンプラリー 東の都の雅石 〜坂東平野 判じ物絵図〜"');
+  });
+  it('中身の文章は、アプリ(EventsTab.tsx・FooterNav.tsx)に書いてあるものだけ', () => {
+    const app = text(events);
+    const sentence = (v: string) => text(v);
+    expect(app).toContain(sentence('神埼鉄道ミステリートレイン 〜斬丸と三つの雅石〜'));
+    expect(main).toContain('<h2 id="h-event">神埼鉄道ミステリートレイン 〜斬丸と三つの雅石〜</h2>');
+    // 説明: アプリの説明文の前半(「黒電話の着信から始まる本格和風ミステリー。怪盗に奪われた3つの雅石を集め」)
+    expect(events).toContain('黒電話の着信から始まる本格和風ミステリー。怪盗に奪われた3つの雅石を集め');
+    expect(main).toContain('<p>黒電話の着信から始まる本格和風ミステリー。怪盗に奪われた3つの雅石を集めます。</p>');
+    // 構成・難易度・特典
+    expect(events).toContain('二段階構成');
+    expect(events).toContain('difficulty={4}');
+    expect(events).toContain("items={['特典: S級探偵認定証 ＆ LINE限定コード']}");
+    expect(main).toContain('<tr><th scope="row">構成</th><td>二段階構成</td></tr>');
+    expect(main).toContain('<tr><th scope="row">難易度</th><td>★★★★☆</td></tr>');
+    expect(main).toContain('<tr><th scope="row">特典</th><td>S級探偵認定証 ＆ LINE限定コード</td></tr>');
+    // 参加方法: アプリの画面名どおり(下のメニュー「イベント」・見出し「参加可能イベント」・ボタン「捜査を開始する」・ログインの案内)
+    expect(read('src', 'components', 'FooterNav.tsx')).toContain("label: 'イベント'");
+    expect(events).toContain("'参加可能イベント'");
+    expect(events).toContain("'捜査を開始する'");
+    expect(events).toContain('NIZAKI IDログインが必要です');
+    expect(main).toContain('神埼線アプリの「イベント」を開き、「参加可能イベント」の「神埼鉄道ミステリートレイン 〜斬丸と三つの雅石〜」で「捜査を開始する」を押します。NIZAKI IDログインが必要です');
+  });
+  it('書かない: 謎の答え・アジト・どの駅かが分かる内容、開催期間・賞品・参加条件', () => {
+    for (const name of new Set(stationNames)) expect(main, name).not.toContain(name);
+    expect(main).not.toMatch(/アジト|三角|幾何|暗号|開催期間|期間|賞品|応募|抽選|締切|参加条件|無料|有料/);
+  });
+  it('アプリのトップと、公式サイトのトップへ戻れる', () => {
+    expect(main).toContain('<a href="../">神埼線アプリを開く</a>');
+    expect(main).toContain('<a href="index.html">トップへ戻る</a>');
   });
 });
 
