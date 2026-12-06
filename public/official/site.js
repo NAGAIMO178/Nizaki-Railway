@@ -39,6 +39,17 @@
     return name.replace(/\((越谷経由|柏経由|東京直通|松戸-土浦|土浦-日立)\)$/, '');
   }
 
+  // 縦書きで、英字(Nライナーの N)が横に倒れて別の字に見えないよう、英字の部分を分ける
+  function splitLatin(name) {
+    return name.split(/([A-Za-z]+)/).filter(Boolean).map(function (t) { return { t: t, latin: /^[A-Za-z]+$/.test(t) }; });
+  }
+
+  // 表の下の注。事実はダイヤのデータ(種別名の「(東京直通)」と、その列車の走る区間)。テストで確かめる
+  var STOP_NOTES = {
+    SC: '通勤特快・特別快速は土浦線へ直通し、東京〜茨城空港を走ります',
+    TC: '通勤特快と、特別快速の一部は、東京から直通し、東京〜茨城空港を走ります'
+  };
+
   // 列車の行の、停車駅の番号
   function stopIdx(row) {
     var out = [];
@@ -309,7 +320,9 @@
       var pattern = stopPattern(m, trains[line.code]);
       var colorOf = function (type) { var t = TYPES.filter(function (x) { return x[0] === type; })[0]; return t ? t[1] : '#64748b'; };
       var head = el('tr', {}, [el('th', { scope: 'col' })].concat(pattern.map(function (p) {
-        return el('th', { scope: 'col', color: colorOf(p.type) }, [el('span', { text: p.type })]);
+        return el('th', { scope: 'col', color: colorOf(p.type) }, [el('span', {}, splitLatin(p.type).map(function (x) {
+          return x.latin ? el('span', { class: 'latin', text: x.t }) : document.createTextNode(x.t);
+        }))]);
       })));
       var body = m.stations.map(function (s, i) {
         return el('tr', {}, [el('th', { scope: 'row', text: s[0] })].concat(pattern.map(function (p) {
@@ -319,7 +332,7 @@
       tables.appendChild(el('div', { id: 'stops-' + line.code, class: 'stop-line', color: line.color }, [
         el('div', { class: 'line-title' }, [el('h3', { text: line.name })]),
         el('table', { class: 'stop-table' }, [el('thead', {}, [head]), el('tbody', {}, body)])
-      ]));
+      ].concat(STOP_NOTES[line.code] ? [el('p', { class: 'stop-note', text: STOP_NOTES[line.code] })] : [])));
     });
     scrollToHash();
   }
@@ -463,7 +476,7 @@
   }
 
   // テストと、画面の確認(運行情報の3つの印を出してみる)に使う
-  window.NizakiSite = { LINES: LINES, LOOP_KM: LOOP_KM, EXPRESS: EXPRESS, displayType: displayType, expressStops: expressStops, expressText: expressText, stopPattern: stopPattern, lineKm: lineKm, statusOf: statusOf, renderStatus: renderStatus, stationInfo: stationInfo, otherLinesOf: otherLinesOf, stationHref: stationHref, slideOffset: slideOffset };
+  window.NizakiSite = { LINES: LINES, LOOP_KM: LOOP_KM, EXPRESS: EXPRESS, displayType: displayType, expressStops: expressStops, expressText: expressText, stopPattern: stopPattern, lineKm: lineKm, statusOf: statusOf, renderStatus: renderStatus, stationInfo: stationInfo, otherLinesOf: otherLinesOf, stationHref: stationHref, slideOffset: slideOffset, splitLatin: splitLatin, STOP_NOTES: STOP_NOTES };
 
   if (typeof document !== 'undefined' && document.getElementById) start();
 })();

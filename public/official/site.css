@@ -173,9 +173,11 @@ h3.sub { font-size: 14px; padding-top: 16px; }
 .stop-line { max-width: 640px; margin: 0 auto; }
 .stop-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
 .stop-table th, .stop-table td { border-bottom: 1px solid var(--line); text-align: center; padding: 6px 0; }
-.stop-table thead th { width: 40px; vertical-align: bottom; font-size: 11px; padding-bottom: 8px; }
+.stop-table thead th { width: 40px; height: 11em; vertical-align: top; font-size: 11px; padding-bottom: 8px; } /* 色の棒は上にそろえ、名前は下へ伸ばす。見出しの高さは、どの表も同じ(いちばん長い名前が入る高さ) */
 .stop-table thead th:first-child { width: auto; }
-.stop-table thead th span { writing-mode: vertical-rl; letter-spacing: .06em; display: inline-block; border-top: 4px solid var(--c); padding-top: 4px; }
+.stop-table thead th > span { writing-mode: vertical-rl; white-space: nowrap; letter-spacing: .06em; display: inline-block; border-top: 4px solid var(--c); padding-top: 4px; }
+.stop-table thead th .latin { text-orientation: upright; } /* 英字は、倒さずに立てて積む(N が Z に見えない) */
+.stop-note { font-size: 12px; color: var(--sub); padding-top: 8px; }
 .stop-table tbody th { text-align: left; font-weight: 700; padding-right: 4px; }
 .stop-table td i { display: inline-block; width: 10px; height: 10px; background: var(--c); }
 

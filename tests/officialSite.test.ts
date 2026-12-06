@@ -24,6 +24,7 @@ const site = (ctx.window as any).NizakiSite;
 const masters = { ...json('master.json'), ...json('master-tk.json') };
 const trains = Object.fromEntries(Object.keys(masters).map((c) => [c, json(`${c}_trains.json`)]));
 const plain = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+const displayOf = (n: string): string => site.displayType(n);
 
 describe('地面にくっついた見た目', () => {
   it('影・角丸・ぼかし・グラデーション・固定して付いてくるメニューが無い', () => {
@@ -331,6 +332,57 @@ describe('ダイヤのデータから読む', () => {
       TC: ['各停', '区間快速', '快速', '通勤特快', '特別快速', '特急めぐり'],
       TK: ['各停', '快速', '特急すみかぜ'],
     });
+  });
+  it('種別と停車: 縦書きの見出しは、英字(Nライナーの N)だけを立てて積む。ほかの種別名は変わらない', () => {
+    expect(plain(site.splitLatin('特急Nライナー'))).toEqual([{ t: '特急', latin: false }, { t: 'N', latin: true }, { t: 'ライナー', latin: false }]);
+    const names: string[] = [...new Set(Object.keys(masters).flatMap((c) => site.stopPattern(masters[c], trains[c]).map((p: { type: string }) => p.type)))];
+    for (const n of names) {
+      const parts = plain(site.splitLatin(n)) as { t: string; latin: boolean }[];
+      expect(parts.map((x) => x.t).join(''), n).toBe(n);
+      expect(parts.some((x) => x.latin), n).toBe(n === '特急Nライナー');
+    }
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(rules).toMatch(/\.stop-table thead th \.latin \{ text-orientation: upright; \}/);
+    expect(rules).toMatch(/\.stop-table thead th > span \{[^}]*writing-mode: vertical-rl;[^}]*white-space: nowrap;/);
+  });
+  it('種別と停車: 見出しは、色の棒を上にそろえ、高さは固定(どの表も同じ)。いちばん長い名前が入る', () => {
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const head = /\.stop-table thead th \{([^}]*)\}/.exec(rules)![1];
+    expect(head).toMatch(/vertical-align: top;/);
+    const em = Number(/(?:^|[ ;])height: ([\d.]+)em;/.exec(head)![1]);
+    const longest = Math.max(...Object.keys(masters).flatMap((c) => site.stopPattern(masters[c], trains[c]).map((p: { type: string }) => p.type.length)));
+    // 縦書きは、1字が 11px(font-size) + 字間 .06em。棒と余白で 16px。見出しの固定の高さに入ること
+    expect((em * 11) >= longest * 11 * 1.06 + 16 + 8).toBe(true);
+  });
+  it('種別と停車: 表の下の注は、ダイヤのデータどおり(通勤特快・特別快速の東京直通)。注があるのは埼千環状線と土浦線だけ', () => {
+    expect(Object.keys(site.STOP_NOTES).sort()).toEqual(['SC', 'TC']);
+    const through = (c: string) => {
+      const m = masters[c];
+      const rows = trains[c].filter((r: unknown[]) => /(通勤特快|特別快速)\(東京直通\)$/.test(m.types[r[1] as number][0]));
+      const ends = new Set(rows.map((r: unknown[]) => `${r[8]}→${r[7]}`));
+      return { rows, ends: [...ends].sort() };
+    };
+    const sc = through('SC');
+    const tc = through('TC');
+    // 埼千環状線の内は、東京〜松戸。土浦線へ直通して、土浦線では松戸〜茨城空港(つなげると 東京〜茨城空港)
+    const stNames = (c: string, rows: unknown[][]) => rows.flatMap((r) => { const f = r[5] as number[]; return [masters[c].stations[f[0]][0], masters[c].stations[f[f.length - 3]][0]]; });
+    expect(new Set(stNames('SC', sc.rows)).has('東京')).toBe(true);
+    expect(new Set(stNames('SC', sc.rows)).has('松戸')).toBe(true);
+    expect(new Set(stNames('TC', tc.rows))).toEqual(new Set(['松戸', '茨城空港']));
+    // 直通する種別名は、通勤特快と特別快速の2つだけ。土浦線の「特別快速」(括弧なし)は、直通ではない別の列車
+    const raw = (c: string) => [...new Set<string>(masters[c].types.map((t: string[]) => t[0]))].filter((n) => /東京直通/.test(n)).map((n) => n.replace(/^[A-Z]+-/, '')).sort();
+    expect(raw('SC').map((n) => n.replace(/\(東京直通\).*/, ''))).toEqual(['特別快速', '通勤特快']);
+    expect(raw('TC').map((n) => n.replace(/\(東京直通\).*/, ''))).toEqual(['特別快速', '通勤特快']);
+    const tcPlain = trains.TC.filter((r: unknown[]) => masters.TC.types[r[1] as number][0] === '特別快速');
+    expect(tcPlain.length).toBeGreaterThan(0);
+    // 土浦線の通勤特快は全部が直通。土浦線の特別快速は、直通と、そうでないものが同じ列にまとまる
+    const tcAllTsukin = trains.TC.filter((r: unknown[]) => displayOf(masters.TC.types[r[1] as number][0]) === '通勤特快');
+    expect(tcAllTsukin.every((r: unknown[]) => /東京直通/.test(masters.TC.types[r[1] as number][0]))).toBe(true);
+    // 注の文面: 区間はデータの端の駅名(東京・茨城空港)
+    expect(site.STOP_NOTES.SC).toBe('通勤特快・特別快速は土浦線へ直通し、東京〜茨城空港を走ります');
+    expect(site.STOP_NOTES.TC).toBe('通勤特快と、特別快速の一部は、東京から直通し、東京〜茨城空港を走ります');
+    expect(masters.TC.stations.some((s: [string, number]) => s[0] === '茨城空港')).toBe(true);
+    expect(masters.SC.stations.some((s: [string, number]) => s[0] === '東京')).toBe(true);
   });
 });
 
