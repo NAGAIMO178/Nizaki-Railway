@@ -354,6 +354,29 @@ describe('ダイヤのデータから読む', () => {
     // 縦書きは、1字が 11px(font-size) + 字間 .06em。棒と余白で 16px。見出しの固定の高さに入ること
     expect((em * 11) >= longest * 11 * 1.06 + 16 + 8).toBe(true);
   });
+  it('種別と停車: 広い画面では、駅一覧と同じ2列(.two を使い回す)。路線の並びも同じ。狭い画面は1列のまま', () => {
+    const trainsPage = read('public', 'official', 'trains.html');
+    const linesPage = read('public', 'official', 'lines.html');
+    expect(trainsPage).toContain('<div class="two" id="stop-tables"></div>');
+    expect(linesPage).toContain('<div class="two" id="stationlists"></div>');
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const wide = rules.slice(rules.indexOf('@media (min-width: 768px)'));
+    expect(wide).toMatch(/\.two \{ display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; align-items: start; \}/);
+    expect(rules.slice(0, rules.indexOf('@media (min-width: 768px)'))).not.toMatch(/\.two \{/); // 狭い画面は1列
+    expect(wide).toMatch(/\.stop-line \{ max-width: none; margin: 0; \}/); // 2列の枠の幅いっぱい(中央寄せで細くしない)
+    // 路線の並び: どちらも、路線を同じ順(LINES)で出す。左右の並びは、grid が決める
+    expect(js.match(/LINES\.filter\(function \(l\) \{ return masters\[l\.code\]; \}\)/g)!.length).toBeGreaterThanOrEqual(2);
+  });
+  it('種別と停車: 2列の1路線の幅(768px で約340px)でも、種別の列が6つで、いちばん長い駅名が1行で入る', () => {
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const col = Number(/@media \(min-width: 768px\)[\s\S]*\.stop-table thead th \{ width: (\d+)px; \}/.exec(rules)![1]);
+    const most = Math.max(...Object.keys(masters).map((c) => site.stopPattern(masters[c], trains[c]).length));
+    const longest = Math.max(...Object.values<{ stations: [string, number][] }>(masters).flatMap((m) => m.stations.map((x) => [...x[0].replace(/（.*?）/g, '')].length)));
+    const cell = (768 - 32 - 40) / 2; // 768px の1路線の幅(左右の余白 16px ずつ・間 40px)
+    expect(most).toBe(6);
+    expect(longest).toBe(9);
+    expect(cell - most * col).toBeGreaterThanOrEqual(longest * 14 + 4); // 駅名は 14px(広い画面)
+  });
   it('種別と停車: 表の下の注は、ダイヤのデータどおり(通勤特快・特別快速の東京直通)。注があるのは埼千環状線と土浦線だけ', () => {
     expect(Object.keys(site.STOP_NOTES).sort()).toEqual(['SC', 'TC']);
     const through = (c: string) => {

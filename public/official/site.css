@@ -225,5 +225,6 @@ h3.sub { font-size: 14px; padding-top: 16px; }
   .linelist b { font-size: 17px; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; align-items: start; }
   .stop-table { font-size: 14px; }
-  .stop-table thead th { width: 80px; }
+  .stop-line { max-width: none; margin: 0; } /* 2列(.two)のときは、枠の幅いっぱい。駅一覧と同じ幅 */
+  .stop-table thead th { width: 32px; } /* 2列にすると、1路線は、768px で約350px・1024px で約470px。種別の列が6つ(環状線・土浦線)でも、いちばん長い駅名(9字)が1行で入る幅 */
 }
