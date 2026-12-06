@@ -243,16 +243,49 @@ describe('路線図', () => {
     }
     for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) expect(Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1])).toBeGreaterThanOrEqual(48);
   });
-  it('拡大は1〜6倍で、図の外へは出ない', () => {
-    const full = plain(map.BOX);
-    expect(plain(map.zoomAt(full, 0.5, 0.5, 0.5))).toEqual(full);
-    expect(plain(map.panBy(full, 0.3, 0.3))).toEqual(full); // 全体が見えているときは、動かない(ページのスクロールになる)
-    const two = map.zoomAt(full, 2, 0.5, 0.5);
-    expect([two.w, two.h, two.x, two.y]).toEqual([405, 1160, 60 + 202.5, 30 + 580]);
-    expect(map.zoomAt(full, 100, 0, 0).w).toBe(full.w / map.MAX_ZOOM);
-    const moved = map.panBy(two, 10, 10);
-    expect([moved.x, moved.y]).toEqual([full.x, full.y]);
+  // 枠の縦横比(高さ ÷ 幅): スマホは縦長、パソコンは横長
+  const ASPECTS = [1.42, 0.75];
+  const full = plain(map.BOX);
+  const holds = (v: { x: number; y: number; w: number; h: number }, r: typeof full) =>
+    v.x <= r.x + 1e-6 && v.y <= r.y + 1e-6 && v.x + v.w >= r.x + r.w - 1e-6 && v.y + v.h >= r.y + r.h - 1e-6;
+  it('高さを決めた枠で、開いたときは大宮〜東京の環。駅名が読める大きさ', () => {
+    expect(css).toMatch(/\.map \{[^}]*height: 60svh;[^}]*overflow: hidden;/);
+    expect(css).not.toMatch(/\.map \{[^}]*aspect-ratio/);
+    for (const [fw, aspect] of [[343, 1.42], [640, 0.75]]) {
+      const home = map.fit(map.HOME, aspect);
+      expect(home.h / home.w).toBeCloseTo(aspect);
+      for (const name of ['大宮', '東京', '柏', '北千住', '新宿']) {
+        const [x, y] = map.POS[name];
+        expect(x > home.x && x < home.x + home.w && y > home.y && y < home.y + home.h, name).toBe(true);
+      }
+      expect(24 * (fw / home.w)).toBeGreaterThanOrEqual(10); // 駅名の文字(px)
+    }
+  });
+  it('縮小で全体が入り、拡大は図の幅の1/6まで。図の外へは出ない', () => {
+    for (const aspect of ASPECTS) {
+      const home = map.fit(map.HOME, aspect);
+      const all = map.zoomAt(home, 0.01, 0.5, 0.5);
+      expect(holds(all, full)).toBe(true);
+      expect(Math.min(all.w - full.w, all.h - full.h)).toBeCloseTo(0);
+      expect(plain(map.panBy(all, 0.3, 0.3))).toEqual(plain(all)); // 全体が見えているときは、動かない(ページのスクロールになる)
+      const near = map.zoomAt(home, 100, 0, 0);
+      expect(near.w).toBe(full.w / map.MAX_ZOOM);
+      const moved = map.panBy(near, 100, 100);
+      expect([moved.x, moved.y]).toEqual([full.x, full.y]);
+      const other = map.panBy(near, -100, -100);
+      expect(other.x + other.w).toBeCloseTo(full.x + full.w);
+      expect(other.y + other.h).toBeCloseTo(full.y + full.h);
+    }
     expect(css).toContain('touch-action: pan-x pan-y');
+  });
+  it('マウスのホイールは、ページのスクロールのまま。トラックパッドの2本指だけ、図を動かす', () => {
+    const e = (deltaX: number, deltaY: number, wheelDeltaY?: number, deltaMode = 0) => map.isMouseWheel({ deltaX, deltaY, wheelDeltaY, deltaMode });
+    expect(e(0, 100, -120)).toBe(true); // Windows の Chrome
+    expect(e(0, 4.000244, -120)).toBe(true); // Mac の Chrome
+    expect(e(0, 3, undefined, 1)).toBe(true); // Firefox
+    expect(e(0, 3, -9)).toBe(false); // トラックパッド
+    expect(e(2, 40, -120)).toBe(false);
+    expect(e(0, 2)).toBe(false);
   });
   it('路線・駅ページの一番上に置く。拡大の「＋」「−」がある。路線図の画像は使わない', () => {
     const html = read('public', 'official', 'lines.html');

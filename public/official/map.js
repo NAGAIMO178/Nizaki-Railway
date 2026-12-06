@@ -1,12 +1,15 @@
 // 路線図(5路線を1枚にまとめた簡単な図)。地図どおりの形ではなく、乗り換え駅と、環状線が分かることを優先した略図。
 // 駅の位置は、下の表で決める。駅名と並び順は、ダイヤのデータと同じ(テストで確かめる)。
-// 2本指(スマホの指・パソコンのトラックパッド)で拡大と移動。マウスは「＋」「−」とドラッグ。図の外では、何もしない。
+// 高さを決めた枠の中で、図を動かす。2本指(スマホの指・パソコンのトラックパッド)で拡大と移動。マウスは「＋」「−」とドラッグ。
+// 1本指と、マウスのホイールは、ページのスクロール。図の外では、何もしない。
 (function () {
   'use strict';
 
   // 図の範囲(SVG の viewBox)と、いちばん大きくできる倍率
   var BOX = { x: 60, y: 30, w: 810, h: 2320 };
   var MAX_ZOOM = 6;
+  // 開いたときに見せる範囲: 大宮〜東京の環(全体を枠に収めると、駅名が読めない大きさになる。全体は「−」で見る)
+  var HOME = { x: 60, y: 940, w: 810, h: 1020 };
 
   // 駅の位置 [x, y, 名前を置く側]。側: r=右 l=左 a=上 b=下 al=左上
   var POS = {
@@ -46,25 +49,43 @@
   var LABEL = { r: [20, 8, 'start'], l: [-20, 8, 'end'], a: [0, -22, 'middle'], b: [0, 36, 'middle'], al: [-16, -18, 'end'] };
 
   // ---------- 拡大と移動(画面を持たない) ----------
+  // view は、枠の中に見えている範囲。縦横比(h / w)は、枠に合わせる
+  // 幅の下限は図の幅の 1/MAX_ZOOM。上限は、図の全体が枠に収まる幅
+  function limitW(w, aspect) {
+    return Math.min(Math.max(BOX.w, BOX.h / aspect), Math.max(BOX.w / MAX_ZOOM, w));
+  }
+  // 図より広く見ているときは真ん中に置き、狭いときは、図の外へ出さない
+  function place(pos, size, start, length) {
+    return size >= length ? start - (size - length) / 2 : Math.min(start + length - size, Math.max(start, pos));
+  }
   function clamp(v) {
-    var w = Math.min(BOX.w, Math.max(BOX.w / MAX_ZOOM, v.w));
-    var h = w * BOX.h / BOX.w;
-    return {
-      x: Math.min(BOX.x + BOX.w - w, Math.max(BOX.x, v.x)),
-      y: Math.min(BOX.y + BOX.h - h, Math.max(BOX.y, v.y)),
-      w: w,
-      h: h
-    };
+    var aspect = v.h / v.w;
+    var w = limitW(v.w, aspect);
+    var h = w * aspect;
+    return { x: place(v.x, w, BOX.x, BOX.w), y: place(v.y, h, BOX.y, BOX.h), w: w, h: h };
+  }
+  // region の全部が入る、縦横比 aspect の見え方
+  function fit(region, aspect) {
+    var w = Math.max(region.w, region.h / aspect);
+    var h = w * aspect;
+    return clamp({ x: region.x + (region.w - w) / 2, y: region.y + (region.h - h) / 2, w: w, h: h });
   }
   // factor 倍に拡大。(fx, fy) は、動かさない点(枠の中の割合 0〜1)
   function zoomAt(view, factor, fx, fy) {
-    var w = Math.min(BOX.w, Math.max(BOX.w / MAX_ZOOM, view.w / factor));
-    var h = w * BOX.h / BOX.w;
+    var aspect = view.h / view.w;
+    var w = limitW(view.w / factor, aspect);
+    var h = w * aspect;
     return clamp({ x: view.x + (view.w - w) * fx, y: view.y + (view.h - h) * fy, w: w, h: h });
   }
   // 指を (dx, dy)(枠の幅・高さに対する割合)だけ動かしたぶん、図を動かす
   function panBy(view, dx, dy) {
     return clamp({ x: view.x - dx * view.w, y: view.y - dy * view.h, w: view.w, h: view.h });
+  }
+  // マウスのホイールの1段か。ブラウザは区別を教えないので、見分けの目安:
+  // 行単位で届く(Firefox)か、縦だけで 120 の倍数(Chrome・Safari)。トラックパッドは、細かい値が続けて届く
+  function isMouseWheel(e) {
+    if (e.deltaMode !== 0) return true;
+    return e.deltaX === 0 && !!e.wheelDeltaY && e.wheelDeltaY % 120 === 0;
   }
 
   // ---------- 画面 ----------
@@ -108,7 +129,12 @@
   }
 
   function setup(frame, picture, buttons) {
-    var view = { x: BOX.x, y: BOX.y, w: BOX.w, h: BOX.h };
+    function aspect() {
+      var r = picture.getBoundingClientRect();
+      return r.width && r.height ? r.height / r.width : BOX.h / BOX.w;
+    }
+    var view = fit(HOME, aspect());
+    var wheel = { at: -1000, inside: false, trackpad: false };
     var dragged = false; // 指やマウスを動かしたあとは、駅を開かない
     var pinch = null;
     var mouse = null;
@@ -119,6 +145,12 @@
       picture.setAttribute('viewBox', [view.x, view.y, view.w, view.h].join(' '));
       return moved;
     }
+    apply(view);
+    // 画面の向きや大きさが変わったら、幅と真ん中を保って、枠の形に合わせ直す
+    window.addEventListener('resize', function () {
+      var a = aspect();
+      apply(clamp({ x: view.x, y: view.y + (view.h - view.w * a) / 2, w: view.w, h: view.w * a }));
+    });
     function drag(dx, dy) {
       var r = picture.getBoundingClientRect();
       return apply(panBy(view, dx / r.width, dy / r.height));
@@ -154,13 +186,21 @@
     frame.addEventListener('touchcancel', end);
 
     // トラックパッドの2本指(wheel)。つまむ動きは ctrlKey つきで届く。
-    // 図が動かないとき(全体が見えている・端まで来た)は、止めずに、ページのスクロールにする
+    // ページのスクロールにする(止めない)もの: マウスのホイール、図の外で始まった動きの続き、図が動かないとき(端まで来た)
+    window.addEventListener('wheel', function (e) {
+      if (e.timeStamp - wheel.at > 200) {
+        wheel.inside = frame.contains(e.target);
+        wheel.trackpad = false;
+      }
+      wheel.at = e.timeStamp;
+    }, { capture: true, passive: true });
     frame.addEventListener('wheel', function (e) {
+      if (!isMouseWheel(e)) wheel.trackpad = true;
       var unit = e.deltaMode === 1 ? 16 : 1;
       if (e.ctrlKey) {
         e.preventDefault();
         zoom(Math.exp(-e.deltaY * unit / 100), e.clientX, e.clientY);
-      } else if (drag(-e.deltaX * unit, -e.deltaY * unit)) {
+      } else if (wheel.inside && wheel.trackpad && drag(-e.deltaX * unit, -e.deltaY * unit)) {
         e.preventDefault();
       }
     }, { passive: false });
@@ -196,6 +236,17 @@
       dragged = false;
     }, true);
 
+    // キーボードで、枠の外にある駅へ移ったときは、その駅を真ん中に出す
+    frame.addEventListener('focusin', function (e) {
+      if (!e.target.matches(':focus-visible')) return;
+      var dot = e.target.querySelector('.dot');
+      if (!dot) return;
+      var x = +dot.getAttribute('x') + dot.getAttribute('width') / 2;
+      var y = +dot.getAttribute('y') + dot.getAttribute('height') / 2;
+      if (x > view.x && x < view.x + view.w && y > view.y && y < view.y + view.h) return;
+      apply(clamp({ x: x - view.w / 2, y: y - view.h / 2, w: view.w, h: view.h }));
+    });
+
     // 「＋」「−」: 図の、いま画面に見えている部分の真ん中を中心に
     buttons.forEach(function (b) {
       b.addEventListener('click', function () {
@@ -213,5 +264,5 @@
     setup(frame, picture, Array.prototype.slice.call(frame.querySelectorAll('[data-zoom]')));
   }
 
-  window.NizakiMap = { BOX: BOX, MAX_ZOOM: MAX_ZOOM, POS: POS, PATHS: PATHS, LABEL: LABEL, zoomAt: zoomAt, panBy: panBy, render: render };
+  window.NizakiMap = { BOX: BOX, HOME: HOME, MAX_ZOOM: MAX_ZOOM, POS: POS, PATHS: PATHS, LABEL: LABEL, fit: fit, zoomAt: zoomAt, panBy: panBy, isMouseWheel: isMouseWheel, render: render };
 })();
