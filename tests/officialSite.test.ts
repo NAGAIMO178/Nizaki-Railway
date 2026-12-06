@@ -3,11 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { OTHER_LINES_DATABASE } from '../src/components/LocationStationDetailCard';
+import { normalizeStationName } from '../src/utils/diaTimetable';
+import { buildPickerData } from '../src/utils/stationPicker';
 
 const root = path.resolve(__dirname, '..');
 const read = (...p: string[]) => fs.readFileSync(path.join(root, ...p), 'utf-8');
 const json = (f: string) => JSON.parse(read('public', 'data', 'dia-2', f));
-const PAGES = ['index.html', 'lines.html', 'trains.html', 'bus.html', 'company.html'];
+const PAGES = ['index.html', 'lines.html', 'station.html', 'trains.html', 'bus.html', 'company.html'];
 const css = read('public', 'official', 'site.css');
 const js = read('public', 'official', 'site.js');
 
@@ -33,7 +36,7 @@ describe('地面にくっついた見た目', () => {
 });
 
 describe('ページ', () => {
-  it('5ページ。断り「神埼鉄道は架空の鉄道です」は、各ページの下の帯の1回だけ', () => {
+  it('6ページ。断り「神埼鉄道は架空の鉄道です」は、各ページの下の帯の1回だけ', () => {
     for (const p of PAGES) {
       const html = read('public', 'official', p);
       expect(html.match(/架空/g), p).toHaveLength(1);
@@ -212,5 +215,92 @@ describe('ダイヤのデータから読む', () => {
       TC: ['各停', '区間快速', '快速', '通勤特快', '特別快速', '特急めぐり'],
       TK: ['各停', '快速', '特急すみかぜ'],
     });
+  });
+});
+
+// 路線図(map.js)も、ブラウザの代わりで読み込む
+vm.runInContext(read('public', 'official', 'map.js'), ctx);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const map = (ctx.window as any).NizakiMap;
+const stationNames: string[] = [...new Set(Object.values<{ stations: [string, number][] }>(masters).flatMap((m) => m.stations.map((s) => s[0])))];
+
+describe('路線図', () => {
+  it('駅名は、ダイヤのデータと過不足なく一致する', () => {
+    expect(Object.keys(map.POS).sort()).toEqual([...stationNames].sort());
+  });
+  it('5路線の線は、ダイヤの駅の順に通る。埼千環状線は、閉じた環', () => {
+    expect(map.PATHS.map((p: { code: string }) => p.code).sort()).toEqual(Object.keys(masters).sort());
+    for (const p of map.PATHS) {
+      expect(plain(p.path.filter((s: unknown) => typeof s === 'string')), p.code).toEqual(masters[p.code].stations.map((s: [string, number]) => s[0]));
+      expect(!!p.loop, p.code).toBe(!!masters[p.code].loop);
+    }
+  });
+  it('駅は重ならず、図の中にある', () => {
+    const pts = Object.values<[number, number, string]>(map.POS);
+    for (const [x, y, side] of pts) {
+      expect(x > map.BOX.x && x < map.BOX.x + map.BOX.w && y > map.BOX.y && y < map.BOX.y + map.BOX.h).toBe(true);
+      expect(Object.keys(map.LABEL)).toContain(side);
+    }
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) expect(Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1])).toBeGreaterThanOrEqual(48);
+  });
+  it('拡大は1〜6倍で、図の外へは出ない', () => {
+    const full = plain(map.BOX);
+    expect(plain(map.zoomAt(full, 0.5, 0.5, 0.5))).toEqual(full);
+    expect(plain(map.panBy(full, 0.3, 0.3))).toEqual(full); // 全体が見えているときは、動かない(ページのスクロールになる)
+    const two = map.zoomAt(full, 2, 0.5, 0.5);
+    expect([two.w, two.h, two.x, two.y]).toEqual([405, 1160, 60 + 202.5, 30 + 580]);
+    expect(map.zoomAt(full, 100, 0, 0).w).toBe(full.w / map.MAX_ZOOM);
+    const moved = map.panBy(two, 10, 10);
+    expect([moved.x, moved.y]).toEqual([full.x, full.y]);
+    expect(css).toContain('touch-action: pan-x pan-y');
+  });
+  it('路線・駅ページの一番上に置く。拡大の「＋」「−」がある。路線図の画像は使わない', () => {
+    const html = read('public', 'official', 'lines.html');
+    expect(html.indexOf('id="map"')).toBeLessThan(html.indexOf('id="linelist"'));
+    expect(html).toContain('data-zoom="in" aria-label="拡大">＋<');
+    expect(html).toContain('data-zoom="out" aria-label="縮小">−<');
+    expect(html.indexOf('map.js')).toBeLessThan(html.indexOf('site.js'));
+    expect(read('public', 'official', 'map.js')).not.toMatch(/素材|\.webp|\.png|innerHTML/);
+  });
+});
+
+describe('駅のページ', () => {
+  const others = JSON.parse(read('public', 'official', 'other-lines.json'));
+  const info = (name: string) => plain(site.stationInfo(name, masters, trains));
+
+  it('他社線と改札の案内は、アプリの OTHER_LINES_DATABASE と同じ(違えば、アプリの内容から other-lines.json を作り直す)', () => {
+    const app = Object.fromEntries(Object.entries(OTHER_LINES_DATABASE).map(([k, v]) => [k, v.map((l) => (l.gateNotice ? { name: l.name, gate: l.gateNotice } : { name: l.name }))]));
+    expect(others).toEqual(app);
+    // どの駅の分も、駅のページから引ける
+    for (const key of Object.keys(others)) {
+      const name = normalizeStationName(key);
+      expect(stationNames, key).toContain(name);
+      expect(plain(site.otherLinesOf(name, others)), key).toEqual(others[key]);
+    }
+    expect(plain(site.otherLinesOf('羽貫', others))).toEqual([]);
+  });
+  it('駅番号は、アプリと同じ', () => {
+    const lines = Object.entries<{ name: string; stations: [string, number][] }>(masters).map(([code, m]) => ({ code, name: m.name, stations: m.stations.map((s) => s[0]) }));
+    const app = buildPickerData(lines as never, stationNames).all;
+    for (const s of app) {
+      expect(info(s.name).lines.map((l: { number: string }) => l.number).sort(), s.name).toEqual(s.lines.map((l) => l.stationCode).sort());
+    }
+  });
+  it('通っている路線・停まる種別・となりの駅(環状線は、つながる)', () => {
+    const rows = (name: string) => info(name).lines.map((x: { line: { name: string }; number: string; types: string[]; prev: string; next: string }) => [x.line.name, x.number, x.types.join('・'), x.prev, x.next]);
+    expect(rows('大宮')).toEqual([
+      ['神埼線', 'Y12', '各停・急行・特急Nライナー', '丸山', '朝霞台'],
+      ['埼千環状線', 'SC11', '各停・急行・特急あやみ', '大宮公園', 'さいたま新都心'],
+      ['高宮線', 'TK01', '各停・快速・特急すみかぜ', '', '羽貫'],
+    ]);
+    expect(rows('東京')[2].slice(3)).toEqual(['新宿', '南千住']);
+    expect(rows('日立')).toEqual([['土浦線', 'TC22', '各停・区間快速・快速・特急めぐり', '会瀬', '']]);
+  });
+  it('無い駅の名前では、駅一覧へのリンクを出す。設備・時刻表は載せない', () => {
+    expect(site.stationInfo('どこでもない', masters, trains)).toBeNull();
+    expect(site.stationInfo('', masters, trains)).toBeNull();
+    expect(js).toContain("el('a', { href: 'lines.html#stations', text: '駅一覧' })");
+    expect(js).not.toMatch(/窓口|ロッカー|エレベーター|時刻表を/);
+    expect(site.stationHref('大宮')).toBe('station.html?name=%E5%A4%A7%E5%AE%AE');
   });
 });

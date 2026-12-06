@@ -105,6 +105,35 @@ footer p { border-top: 1px solid rgba(255,255,255,.2); padding-top: 10px; paddin
 .linelist small { grid-column: 2; font-size: 12px; color: var(--sub); }
 .linelist em { grid-column: 3; grid-row: 1 / span 2; font-style: normal; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
+/* 路線図(枠の中の図。1本指はページのスクロール、2本指は図の拡大と移動) */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 0; font-size: 13px; font-weight: 700; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend li::before { content: ""; width: 14px; height: 5px; background: var(--c); }
+.map { position: relative; max-width: 640px; margin: 0 auto 8px; border: 1px solid var(--line); aspect-ratio: 810 / 2320; touch-action: pan-x pan-y; cursor: grab; -webkit-user-select: none; user-select: none; }
+.map svg { display: block; width: 100%; height: 100%; }
+.map .zoom { position: absolute; left: 0; top: 0; display: grid; }
+.map .zoom button { width: 36px; height: 36px; font: inherit; font-size: 18px; font-weight: 700; color: var(--navy); background: #fff; border: 1px solid var(--line); border-width: 0 1px 1px 0; cursor: pointer; }
+.map .hit { fill: transparent; }
+.map .dot { fill: #fff; stroke-width: 4; }
+.map .hub .dot { stroke-width: 6; }
+.map text { font-size: 24px; font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 5; }
+.map a:focus-visible text { fill: var(--blue); text-decoration: underline; }
+
+/* 駅のページ */
+.station-name { font-size: 26px; border: 0; padding-bottom: 4px; }
+.numbers { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 8px; }
+.numbers li { border: 3px solid var(--c); padding: 0 8px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.neighbors { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.neighbors a { font-weight: 700; color: var(--blue); }
+.neighbors a.prev::before { content: "‹ "; }
+.neighbors .next { text-align: right; }
+.neighbors a.next::after { content: " ›"; }
+h3.sub { font-size: 14px; padding-top: 16px; }
+.transfers li { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.transfers li.own { border-left: 5px solid var(--c); padding-left: 8px; font-weight: 700; }
+.transfers b { display: block; }
+.transfers small { display: block; font-size: 12px; color: var(--sub); }
+
 /* 駅の並び(縦の線) */
 .stations { padding: 4px 0 8px; position: relative; }
 .stations li { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 8px; min-height: 36px; border-bottom: 1px solid var(--line); }
@@ -113,6 +142,7 @@ footer p { border-top: 1px solid rgba(255,255,255,.2); padding-top: 10px; paddin
 .stations .rail::after { content: ""; position: absolute; left: 15px; top: 50%; margin-top: -6px; width: 12px; height: 12px; background: #fff; border: 3px solid var(--c); }
 .stations li:first-child .rail::before { top: 50%; }
 .stations li:last-child .rail::before { bottom: 50%; }
+.stations a { align-self: stretch; display: flex; align-items: center; }
 .stations .km { font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
 /* 環状線: 最後の駅から、最初の駅へ、左を回ってつながる */
 .stations.loop::before { content: ""; position: absolute; left: 4px; top: 22px; bottom: 26px; width: 17px; border: 6px solid var(--c); border-right: 0; }
