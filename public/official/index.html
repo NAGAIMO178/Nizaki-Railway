@@ -18,8 +18,23 @@
   <div class="menu" id="menu-lines" hidden><ul class="wrap"><li><a href="lines.html">路線図</a></li><li><a href="lines.html#stations">駅一覧</a></li></ul></div>
   <div class="menu" id="menu-trains" hidden><ul class="wrap"><li><a href="trains.html#express">特急</a></li><li><a href="trains.html#local">各線の列車</a></li><li><a href="trains.html#stops">種別と停車</a></li></ul></div>
 </header>
-<div class="hero"><img src="img/kanzaki-line.jpg" alt="神埼線" width="1195" height="896"></div>
-<div class="hero-cap"><div class="wrap"><h1>東京から大宮をまわって横浜へ。</h1><span>神埼線</span></div></div>
+<section class="hero" id="hero" aria-roledescription="carousel" aria-label="ピックアップ">
+  <div class="slides"><div class="view"><ul class="track">
+    <li class="slide" aria-roledescription="slide"><a href="lines.html#line-Y"><img src="img/kanzaki-line.jpg" alt="神埼線" width="1195" height="896"></a></li>
+    <li class="slide" aria-roledescription="slide"><a href="trains.html#meguri"><img src="img/meguri.jpg" alt="特急めぐり" width="1195" height="896"></a></li>
+    <li class="slide" aria-roledescription="slide"><a href="trains.html#sumikaze"><img src="img/sumikaze.jpg" alt="特急すみかぜ" width="1195" height="896"></a></li>
+    <li class="slide" aria-roledescription="slide"><a href="rally.html"><img src="img/banner-stamp-rally.webp" alt="神埼公式企画 デジタルスタンプラリー 東の都の雅石 〜坂東平野 判じ物絵図〜" width="1280" height="720"></a></li>
+  </ul></div></div>
+  <div class="hero-cap"><div class="wrap">
+    <div class="caps">
+      <div class="cap on"><h1>東京から大宮をまわって横浜へ。</h1><span>神埼線</span></div>
+      <div class="cap"><h1>東京から日立へ。</h1><span>特急めぐり</span></div>
+      <div class="cap"><h1>大宮から高根沢へ。</h1><span>特急すみかぜ</span></div>
+      <div class="cap"><h1>デジタルスタンプラリー 東の都の雅石</h1><span>神埼公式企画</span></div>
+    </div>
+    <div class="pager" hidden><button type="button" data-step="-1" aria-label="前の画像">‹</button><span class="dots" id="hero-dots"></span><button type="button" data-step="1" aria-label="次の画像">›</button></div>
+  </div></div>
+</section>
 
 <main class="wrap">
   <section aria-labelledby="h-status">
