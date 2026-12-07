@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FEEDBACK_REPLY_MAX, normalizeFeedbackRows } from '../src/components/AdminFeedbackPanel';
+import { FEEDBACK_REPLY_MAX, normalizeFeedbackRows, visibleFeedbackRows } from '../src/components/AdminFeedbackPanel';
 
 const read = (f: string) => fs.readFileSync(path.resolve(__dirname, '..', f), 'utf-8');
 
@@ -24,6 +24,37 @@ describe('一覧の整え(normalizeFeedbackRows)', () => {
   });
 });
 
+describe('対応済は、一覧に出さない', () => {
+  const rows = normalizeFeedbackRows([
+    { id: 'f000000000003', status: '未対応' },
+    { id: 'f000000000002', status: '対応済' },
+    { id: 'f000000000001', status: '未対応' },
+  ]);
+  const src = read('src/components/AdminFeedbackPanel.tsx');
+
+  it('はじめは対応済を除く。切り替えると全部。並び順は変えない。元の一覧は消さない', () => {
+    expect(visibleFeedbackRows(rows, false).map((r) => r.id)).toEqual(['f000000000003', 'f000000000001']);
+    expect(visibleFeedbackRows(rows, true).map((r) => r.id)).toEqual(['f000000000003', 'f000000000002', 'f000000000001']);
+    expect(rows).toHaveLength(3);
+    expect(visibleFeedbackRows(rows.filter((r) => r.status === '対応済'), false)).toEqual([]);
+  });
+  it('件数は、出している件数。切り替えは対応済があるときだけ。全部が対応済なら「未対応はありません」', () => {
+    expect(src).toContain('ご意見({shown.length})');
+    expect(src).toContain('{doneCount > 0 && (');
+    expect(src).toContain('対応済も表示({doneCount})');
+    expect(src).toContain("{rows.length === 0 ? 'まだありません' : '未対応はありません'}");
+    expect(src).toContain('useState(false);\n  const doneCount');
+  });
+  it('状態の切り替えも返信も、サーバーが成功を返したときだけ反映する(失敗の文と、その行は残る)', () => {
+    // onOk は、act の success の分岐の中だけで呼ぶ
+    expect(src).toMatch(/if \(res\.status === 'success'\) \{\s*onOk\?\.\(\);/);
+    expect(src.match(/onOk\?\.\(\)/g)).toHaveLength(1);
+    expect(src).toContain("markStatus(r.id, '対応済');");
+    expect(src).toContain('() => markStatus(r.id, status)');
+    expect(src.match(/markStatus\(r\.id/g)).toHaveLength(2);
+  });
+});
+
 describe('つなぎ込み', () => {
   const src = read('src/components/AdminFeedbackPanel.tsx');
   it('管理者コンソールに「ご意見」のタブ(通知のタブと同じ作り)', () => {
@@ -37,7 +68,8 @@ describe('つなぎ込み', () => {
     expect(src).toContain('adminToken: getAdminToken()');
     expect(FEEDBACK_REPLY_MAX).toBe(1000);
     expect(src).toContain('{ id: r.id, text }');
-    expect(src).toContain("status: r.status === '対応済' ? '未対応' : '対応済'");
+    expect(src).toContain("const status = r.status === '対応済' ? '未対応' : '対応済';");
+    expect(src).toContain("{ id: r.id, status }");
   });
   it('返信の欄と「LINEで返信」は、返信先ありの意見だけ。利用環境は、折りたたみ。サーバーの失敗の文は、そのまま出す', () => {
     expect(src).toContain('{r.canReply && (');
