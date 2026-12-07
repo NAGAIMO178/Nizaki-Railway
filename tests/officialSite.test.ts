@@ -115,6 +115,20 @@ describe('画面の並び', () => {
     expect(top).toContain('<a href="bus.html">神埼バス エルガEV</a>');
     expect(top).not.toContain('もっと知る');
   });
+  it('お知らせ: 新しい順。スタンプラリーの行だけ、押すと rally.html へ', () => {
+    const rows = [.../<ul class="news">([\s\S]*?)<\/ul>/.exec(top)![1].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => {
+      const [, date, shown, title] = /<time datetime="([^"]+)">([^<]+)<\/time><span>([^<]+)<\/span>/.exec(m[1])!;
+      expect(shown).toBe(date.replaceAll('-', '.'));
+      return [date, title, /^<a href="([^"]+)">/.exec(m[1])?.[1] ?? null];
+    });
+    expect(rows).toEqual([
+      ['2026-12-06', 'デジタルスタンプラリーのページを公開しました', 'rally.html'],
+      ['2026-12-06', '公式サイトを公開しました', null],
+      ['2026-11-20', '高宮線が開業しました', null],
+      ['2026-11-01', '神埼線アプリが新しくなりました', null],
+    ]);
+    expect(read('public', 'official', 'site.css')).toContain('.news a::after { content: "›"; color: var(--blue); margin-left: auto; }');
+  });
   it('列車: 特急4つは同じ並び(枠・名前・説明2つ・ロゴの段)。あやみは枠にロゴ、Nライナーは名前だけ', () => {
     const cards = [...trainsPage.matchAll(/<li data-express="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)];
     expect(cards.map((m) => m[1])).toEqual(plain(site.EXPRESS.map((x: { name: string }) => x.name)));
