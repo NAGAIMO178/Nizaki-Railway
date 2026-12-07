@@ -381,6 +381,31 @@
     Array.prototype.forEach.call(document.body.children, function (c) { c.addEventListener('click', function () {}); });
   }
 
+  // ---------- トップの下の方のカード(はみ出すときだけ、矢印を出す。自動では動かさない) ----------
+  function setupCards() {
+    var list = byId('cardlist');
+    if (!list) return;
+    var pager = byId('card-pager');
+    var buttons = Array.prototype.slice.call(pager.querySelectorAll('[data-step]'));
+    var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+    function update() {
+      var max = list.scrollWidth - list.clientWidth;
+      pager.hidden = max <= 1;
+      buttons.forEach(function (b) {
+        b.disabled = b.getAttribute('data-step') === '-1' ? list.scrollLeft <= 1 : list.scrollLeft >= max - 1;
+      });
+    }
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var step = list.children[1].offsetLeft - list.children[0].offsetLeft;
+        list.scrollBy({ left: step * Number(b.getAttribute('data-step')), behavior: reduce.matches ? 'auto' : 'smooth' });
+      });
+    });
+    list.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    update();
+  }
+
   // ---------- トップの大きな画像(数秒ごとに横へ切り替わる) ----------
   var SLIDE_MS = 5000;
   // 画像 i の位置。いまの画像 cur を 0 として、右隣が 1、左隣が -1(n 枚を一周して、近い向きで数える)
@@ -459,6 +484,7 @@
   function start() {
     setupMenu();
     setupSlides();
+    setupCards();
     loadStatus();
     if (byId('linelist')) loadMasters().then(renderLines).catch(function () { showError('linelist'); });
     if (byId('km-table')) loadMasters().then(renderKm).catch(function () { showError('km-table'); });

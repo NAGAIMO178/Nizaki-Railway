@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { LINE_BUBBLE_PATH } from '../src/components/LineIcon';
 import { OTHER_LINES_DATABASE } from '../src/components/LocationStationDetailCard';
 import { normalizeStationName } from '../src/utils/diaTimetable';
 import { buildPickerData } from '../src/utils/stationPicker';
@@ -10,7 +11,7 @@ import { buildPickerData } from '../src/utils/stationPicker';
 const root = path.resolve(__dirname, '..');
 const read = (...p: string[]) => fs.readFileSync(path.join(root, ...p), 'utf-8');
 const json = (f: string) => JSON.parse(read('public', 'data', 'dia-2', f));
-const PAGES = ['index.html', 'lines.html', 'station.html', 'trains.html', 'bus.html', 'rally.html', 'company.html'];
+const PAGES = ['index.html', 'lines.html', 'station.html', 'trains.html', 'bus.html', 'rally.html', 'company.html', 'app.html'];
 const css = read('public', 'official', 'site.css');
 const js = read('public', 'official', 'site.js');
 
@@ -37,7 +38,7 @@ describe('地面にくっついた見た目', () => {
 });
 
 describe('ページ', () => {
-  it('7ページ。断り「神埼鉄道は架空の鉄道です」は、各ページの下の帯の1回だけ', () => {
+  it('8ページ。断り「神埼鉄道は架空の鉄道です」は、各ページの下の帯の1回だけ', () => {
     for (const p of PAGES) {
       const html = read('public', 'official', p);
       expect(html.match(/架空/g), p).toHaveLength(1);
@@ -111,6 +112,7 @@ describe('画面の並び', () => {
       'shamon.png', 'kanzaki-line.jpg', 'meguri.jpg', 'sumikaze.jpg', 'banner-stamp-rally.webp',
       'sumikaze.jpg', 'bus-erga-ev.jpg',
       'logo-meguri.png', 'logo-ayami.png', 'logo-sumikaze.png', 'logo-meguseat.png', 'logo-ayami-plus.png',
+      'card-app.jpg', 'card-rally.jpg', 'line-icon.svg',
     ]);
     expect(top).toContain('<a href="bus.html">神埼バス エルガEV</a>');
     expect(top).not.toContain('もっと知る');
@@ -244,6 +246,57 @@ describe('トップの大きな画像', () => {
     expect(hero).toContain('data-step="1" aria-label="次の画像"');
     expect(css).toMatch(/\.slide:first-child \{ transform: none; \}/);
     expect(css).toMatch(/\.dots button::before \{[^}]*width: 10px; height: 10px;/);
+  });
+});
+
+describe('神埼線アプリの紹介ページと、トップの下の方のカード', () => {
+  const top = read('public', 'official', 'index.html');
+  const page = read('public', 'official', 'app.html');
+  const cards = /<section class="cards"[\s\S]*?<\/section>/.exec(top)![0];
+  const srcsOf = (html: string) => [...html.matchAll(/src="img\/([^"]+)"/g)].map((m) => m[1]);
+
+  it('紹介ページ: 機能ごとに見出し・説明・画面の写真。「神埼線アプリを開く」は上と下', () => {
+    const features = [...page.matchAll(/<li><div><h3>([^<]+)<\/h3><p>([^<]+)<\/p><\/div><img src="img\/([^"]+)" alt="[^"]+" width="750" height="1624"><\/li>/g)];
+    expect(features.map((m) => [m[1], m[3]])).toEqual([
+      ['運行情報と次の電車', 'app-home.jpg'],
+      ['列車走行位置', 'app-location.jpg'],
+      ['時刻表', 'app-timetable.jpg'],
+      ['経路検索', 'app-search.jpg'],
+      ['特急券の予約', 'app-reserve.jpg'],
+    ]);
+    for (const [, title, text] of features) expect(text.split('。').filter(Boolean).length, title).toBeLessThanOrEqual(2);
+    const buttons = [...page.matchAll(/<div class="rows one"><a href="\.\.\/">神埼線アプリを開く<\/a><\/div>/g)];
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].index).toBeLessThan(page.indexOf('class="features"'));
+    expect(buttons[1].index).toBeGreaterThan(page.indexOf('class="features"'));
+  });
+  it('カードは3枚: アプリ・スタンプラリー・公式LINE(新しいタブ)。列車のロゴの下、下の帯の上', () => {
+    expect([...cards.matchAll(/<li><a href="([^"]+)"[^>]*>.*?<b>([^<]+)<\/b><\/a><\/li>/g)].map((m) => [m[2], m[1]])).toEqual([
+      ['神埼線アプリ', 'app.html'],
+      ['デジタルスタンプラリー', 'rally.html'],
+      ['公式LINE', 'https://lin.ee/TBKmXZ1'],
+    ]);
+    expect(cards).toContain('<a href="https://lin.ee/TBKmXZ1" target="_blank" rel="noopener noreferrer"><span class="mark">');
+    expect(top.indexOf('class="logos"')).toBeLessThan(top.indexOf('class="cards"'));
+    expect(top.indexOf('class="cards"')).toBeLessThan(top.indexOf('<footer>'));
+  });
+  it('カードの画像は、ほかの場所の写真・バナーを使い回さない', () => {
+    const others = new Set([...PAGES.filter((p) => p !== 'index.html').flatMap((p) => srcsOf(read('public', 'official', p))), ...srcsOf(top.replace(cards, ''))]);
+    for (const src of srcsOf(cards)) expect(others.has(src), src).toBe(false);
+  });
+  it('LINE の印は、アプリの LineIcon と同じ形', () => {
+    const svg = read('public', 'official', 'img', 'line-icon.svg');
+    expect(svg).toContain(`d="${LINE_BUBBLE_PATH}"`);
+    expect(svg).toContain('<rect width="24" height="24" rx="5.5" fill="#06C755"/>');
+    expect(svg).toContain('<g transform="translate(4 4.34) scale(0.667)">');
+  });
+  it('矢印は、はみ出して送れるときだけ。自動では動かさない。指でも送れる', () => {
+    expect(cards).toContain('<div class="pager" id="card-pager" hidden>');
+    const fn = /function setupCards\(\)[\s\S]*?\n  \}\n/.exec(js)![0];
+    expect(fn).toContain('pager.hidden = max <= 1;');
+    expect(fn).not.toMatch(/setTimeout|setInterval/);
+    expect(css).toMatch(/\.cardlist \{[^}]*overflow-x: auto;/);
+    expect(css).toContain('.cardlist li { flex-basis: calc((100% - 48px) / 3); }'); // 広い画面は3枚とも見える
   });
 });
 

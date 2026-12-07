@@ -87,6 +87,26 @@ h3 { font-size: 17px; }
 .logos a { height: 128px; padding: 14px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: center; min-width: 0; }
 .logos img { max-height: 100%; max-width: 100%; object-fit: contain; }
 
+/* トップの下の方のカード: 横に並べ、はみ出すときは、指か矢印で送る(自動では動かない) */
+.cards { margin-top: 32px; }
+.cardlist { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.cardlist::-webkit-scrollbar { display: none; }
+.cardlist li { flex: 0 0 78%; scroll-snap-align: start; border: 1px solid var(--line); }
+.cardlist a { display: block; height: 100%; }
+.cardlist a > img, .cardlist .mark { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.cardlist .mark { display: flex; align-items: center; justify-content: center; background: #f4f3f8; }
+.cardlist .mark img { width: 88px; }
+.cardlist b { display: flex; justify-content: space-between; gap: 8px; padding: 13px 14px; font-size: 14px; border-top: 1px solid var(--line); }
+.cardlist b::after { content: "›"; color: var(--blue); }
+.cards .pager { gap: 8px; padding-top: 12px; }
+.pager > button:disabled { color: var(--line); cursor: default; }
+
+/* 神埼線アプリの紹介ページ: 見出し・説明と、画面の写真。狭い画面は縦、広い画面は左に写真 */
+.features li { display: grid; justify-items: center; gap: 14px; padding: 24px 0 28px; border-bottom: 1px solid var(--line); }
+.features div { justify-self: stretch; }
+.features p { padding-top: 6px; }
+.features img { width: 240px; border: 1px solid var(--line); }
+
 /* 下の帯 */
 footer { background: var(--navy); color: #fff; margin-top: 48px; font-size: 12px; }
 footer ul { display: flex; flex-wrap: wrap; gap: 4px 20px; padding-top: 18px; padding-bottom: 12px; }
@@ -217,6 +237,10 @@ h3.sub { font-size: 14px; padding-top: 16px; }
   .status b { font-size: 13px; }
   .status i { font-size: 30px; }
   .pair { grid-template-columns: 1fr 1fr; align-items: start; }
+  .cardlist { gap: 24px; }
+  .cardlist li { flex-basis: calc((100% - 48px) / 3); }
+  .features li { grid-template-columns: 260px 1fr; gap: 40px; align-items: center; padding: 32px 0; }
+  .features img { order: -1; width: 260px; }
   .logos { grid-template-columns: repeat(5, 1fr); }
   .logos a { height: 180px; padding: 20px; }
   .xcards { grid-template-columns: 1fr 1fr; }
