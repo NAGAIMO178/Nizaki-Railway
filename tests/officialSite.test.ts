@@ -7,6 +7,7 @@ import { LINE_BUBBLE_PATH } from '../src/components/LineIcon';
 import { OTHER_LINES_DATABASE } from '../src/components/LocationStationDetailCard';
 import { normalizeStationName } from '../src/utils/diaTimetable';
 import { buildPickerData } from '../src/utils/stationPicker';
+import { raster, readQr } from './helpers/raster';
 
 const root = path.resolve(__dirname, '..');
 const read = (...p: string[]) => fs.readFileSync(path.join(root, ...p), 'utf-8');
@@ -255,20 +256,58 @@ describe('神埼線アプリの紹介ページと、トップの下の方のカ�
   const cards = /<section class="cards"[\s\S]*?<\/section>/.exec(top)![0];
   const srcsOf = (html: string) => [...html.matchAll(/src="img\/([^"]+)"/g)].map((m) => m[1]);
 
-  it('紹介ページ: 機能ごとに見出し・説明・画面の写真。「神埼線アプリを開く」は上と下', () => {
-    const features = [...page.matchAll(/<li><div><h3>([^<]+)<\/h3><p>([^<]+)<\/p><\/div><img src="img\/([^"]+)" alt="[^"]+" width="750" height="1624"><\/li>/g)];
-    expect(features.map((m) => [m[1], m[3]])).toEqual([
-      ['運行情報と次の電車', 'app-home.jpg'],
-      ['列車走行位置', 'app-location.jpg'],
-      ['時刻表', 'app-timetable.jpg'],
-      ['経路検索', 'app-search.jpg'],
-      ['特急券の予約', 'app-reserve.jpg'],
+  it('紹介ページ: 最初の画面 → アプリとは → 機能 → N-POINT → 開く。「神埼線アプリを開く」は最初と最後', () => {
+    expect(page).toContain('<h1>次の電車も、<br>走っている位置も。</h1>');
+    expect([...page.matchAll(/<p class="eyebrow">([^<]+)<\/p>\s*<h2>([^<]+)<\/h2>/g)].map((m) => [m[1], m[2]])).toEqual([
+      ['ABOUT', '神埼線アプリとは'],
+      ['FEATURES', '安心して移動できる機能'],
+      ['N-POINT', 'ためて、使える。'],
+      ['START', 'いますぐ開く'],
     ]);
-    for (const [, title, text] of features) expect(text.split('。').filter(Boolean).length, title).toBeLessThanOrEqual(2);
-    const buttons = [...page.matchAll(/<div class="rows one"><a href="\.\.\/">神埼線アプリを開く<\/a><\/div>/g)];
+    const buttons = [...page.matchAll(/<a class="btn" href="\.\.\/">神埼線アプリを開く<\/a>/g)];
     expect(buttons).toHaveLength(2);
-    expect(buttons[0].index).toBeLessThan(page.indexOf('class="features"'));
-    expect(buttons[1].index).toBeGreaterThan(page.indexOf('class="features"'));
+    expect(buttons[0].index).toBeLessThan(page.indexOf('ABOUT'));
+    expect(buttons[1].index).toBeGreaterThan(page.indexOf('START'));
+  });
+  it('紹介ページの機能: 大きく見せるのはホーム。下に6つ(印・見出し・説明・画面)', () => {
+    expect(page).toMatch(/<div class="big">\s*<div class="crop"><img class="shot" src="img\/app-home\.jpg"/);
+    const six = [...page.matchAll(/<div class="crop(?: whole)?"><img class="shot" src="img\/([^"]+)" alt="" width="\d+" height="\d+"><\/div><p class="tag">([^<]+)<\/p><h3>([^<]+)<\/h3>/g)];
+    expect(six.map((m) => [m[3], m[2], m[1]])).toEqual([
+      ['列車走行位置', '#調べる', 'app-location.jpg'],
+      ['時刻表', '#調べる', 'app-timetable.jpg'],
+      ['経路検索', '#調べる', 'app-search.jpg'],
+      ['特急券の予約', '#乗る', 'app-reserve.jpg'],
+      ['路線図', '#調べる', 'app-map.jpg'],
+      ['イベント', '#楽しむ', 'app-event.jpg'],
+    ]);
+  });
+  it('紹介ページの写真は、同じ物を2か所に使わない(ページの中でも、ほかのページとも)', () => {
+    const main = /<main[\s\S]*<\/main>/.exec(page)![0];
+    const used = srcsOf(main);
+    expect(used).toHaveLength(9); // 最初の画面1・大きな機能1・6つ・QR
+    expect(new Set(used).size).toBe(used.length);
+    const others = new Set(PAGES.filter((p) => p !== 'app.html').flatMap((p) => srcsOf(read('public', 'official', p))));
+    for (const src of used) expect(others.has(src), src).toBe(false);
+  });
+  it('紹介ページ: 写真の枠の高さは決め打ち。画面の外の場所を読みに行かない(アイコンは相対の場所)', () => {
+    expect(css).toMatch(/\.appintro \.crop \{[^}]*height: 280px; overflow: hidden;/);
+    expect(css).toContain('.appintro .grid .crop { height: 220px; }');
+    expect(css).toContain('.appintro .ahero .phone { width: 240px; margin: 0 auto; height: 380px; overflow: hidden; }');
+    expect(page).not.toMatch(/src="https?:/);
+    expect(page.match(/src="\.\.\/icon\.png"/g)).toHaveLength(2);
+    expect(page).not.toMatch(/class="map["\s]/); // .map は路線図の枠の名前
+  });
+  it('QR は、公開しているアプリの場所。出すのは広い画面だけ', () => {
+    const svg = read('public', 'official', 'img', 'app-qr.svg');
+    const size = Number(/viewBox="0 0 (\d+) \1"/.exec(svg)![1]);
+    const dots = [...svg.matchAll(/M(\d+) (\d+)h1v1h-1z/g)];
+    const scale = 4;
+    const r = raster(size * scale, size * scale);
+    for (const [, x, y] of dots) r.fill(Number(x) * scale, Number(y) * scale, scale, scale);
+    expect(readQr(r)).toBe('https://nagaimo178.github.io/Nizaki-Railway/');
+    expect(page).toContain('<img class="qr" src="img/app-qr.svg" alt="神埼線アプリのQRコード"');
+    expect(css).toContain('.appintro .get .qr { width: 140px; margin: 24px auto 0; display: none; }');
+    expect(css).toMatch(/@media \(min-width: 768px\) \{[\s\S]*\.appintro \.get \.qr \{ display: block; \}/);
   });
   it('カードは3枚: アプリ・スタンプラリー・公式LINE(新しいタブ)。列車のロゴの下、下の帯の上', () => {
     expect([...cards.matchAll(/<li><a href="([^"]+)"[^>]*>.*?<b>([^<]+)<\/b><\/a><\/li>/g)].map((m) => [m[2], m[1]])).toEqual([

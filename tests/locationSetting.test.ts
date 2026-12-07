@@ -66,6 +66,20 @@ describe('表示(状態ごと)', () => {
     expect(i).toBeGreaterThan(src.indexOf('3. Web Push API'));
     expect(i).toBeLessThan(src.indexOf('管理者用設定・システム診断を開くボタン'));
   });
+
+  it('設定の「5. 規約」: 位置情報の下で、会員規約とプライバシーポリシーを開く。ログインの有無で隠さない', () => {
+    const src = read('src', 'components', 'SettingsTab.tsx');
+    const i = src.indexOf('5. 規約</h3>');
+    expect(i).toBeGreaterThan(src.indexOf('<LocationSetting />'));
+    expect(i).toBeLessThan(src.indexOf('管理者用設定・システム診断を開くボタン'));
+    const block = src.slice(src.indexOf('SECTION 5'), src.indexOf('管理者用設定・システム診断を開くボタン'));
+    expect(block).toContain('onClick={() => setIsPolicyOpen(true)}');
+    expect(block).toContain('<span>プライバシーポリシー・会員規約</span>');
+    expect(block).toContain('<PrivacyPolicyModal isOpen={isPolicyOpen} onClose={() => setIsPolicyOpen(false)} />');
+    expect(block).not.toMatch(/isLoggedIn|isLaunched/);
+    // ボタンの文字は、開く画面の題名と同じ
+    expect(read('src', 'components', 'PrivacyPolicyModal.tsx')).toContain('<span>プライバシーポリシー・会員規約</span>');
+  });
 });
 
 describe('状態を調べる(permissions)', () => {

@@ -101,11 +101,41 @@ h3 { font-size: 17px; }
 .cards .pager { gap: 8px; padding-top: 12px; }
 .pager > button:disabled { color: var(--line); cursor: default; }
 
-/* 神埼線アプリの紹介ページ: 見出し・説明と、画面の写真。狭い画面は縦、広い画面は左に写真 */
-.features li { display: grid; justify-items: center; gap: 14px; padding: 24px 0 28px; border-bottom: 1px solid var(--line); }
-.features div { justify-self: stretch; }
-.features p { padding-top: 6px; }
-.features img { width: 240px; border: 1px solid var(--line); }
+/* 神埼線アプリの紹介ページ(app.html): 最初の画面 → アプリとは → 機能 → N-POINT → 開く。写真の枠は高さを決めて、上から見せる */
+.appintro .soft { background: #f4f5f7; }
+.appintro .sec { padding: 56px 0; }
+.appintro .eyebrow { text-align: center; font-size: 12px; font-weight: 700; color: var(--blue); letter-spacing: .12em; }
+.appintro .sec > .wrap > h2 { text-align: center; border: 0; padding: 4px 0 28px; font-size: 22px; line-height: 1.5; }
+.appintro .shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: #fff; }
+.appintro .ahero { padding: 40px 0 0; }
+.appintro .ahero .wrap { display: grid; gap: 28px; }
+.appintro .ahero h1 { font-size: 30px; line-height: 1.45; font-weight: 800; }
+.appintro .ahero p { color: var(--sub); padding-top: 12px; }
+.appintro .btn { display: inline-block; background: var(--navy); color: #fff; font-weight: 700; padding: 14px 36px; margin-top: 22px; }
+.appintro .ahero .phone { width: 240px; margin: 0 auto; height: 380px; overflow: hidden; }
+.appintro .about { background: #fff; display: grid; gap: 20px; padding: 28px; justify-items: center; }
+.appintro .about img { width: 96px; height: 96px; }
+.appintro .about h3 { font-size: 19px; line-height: 1.6; }
+.appintro .about p { color: var(--sub); font-size: 14px; padding-top: 8px; }
+.appintro .big { display: grid; gap: 24px; align-items: center; }
+.appintro .crop { background: #f4f5f7; height: 280px; overflow: hidden; display: flex; justify-content: center; align-items: flex-start; padding-top: 24px; }
+.appintro .crop img { width: 64%; max-width: 280px; }
+.appintro .big h3 { font-size: 22px; line-height: 1.55; }
+.appintro .big p { color: var(--sub); font-size: 14px; padding-top: 10px; }
+.appintro .grid { display: grid; gap: 32px 24px; padding-top: 40px; }
+.appintro .grid .crop { height: 220px; }
+.appintro .grid .crop.whole { padding-top: 0; align-items: center; }
+.appintro .grid .crop.whole img { width: 84%; max-width: 320px; }
+.appintro .tag { font-size: 11px; color: var(--sub); padding-top: 12px; }
+.appintro .grid h3 { font-size: 17px; padding-top: 2px; }
+.appintro .grid p { font-size: 13px; color: var(--sub); padding-top: 6px; }
+.appintro .point { display: grid; gap: 16px; }
+.appintro .point > div { background: #fff; display: grid; grid-template-columns: 112px 1fr; gap: 20px; align-items: center; padding: 24px; }
+.appintro .point b { font-size: 26px; color: var(--navy); text-align: center; border-right: 1px solid var(--line); padding-right: 8px; }
+.appintro .point p { font-size: 14px; }
+.appintro .get { text-align: center; }
+.appintro .get img.icon { width: 96px; height: 96px; margin: 0 auto; }
+.appintro .get .qr { width: 140px; margin: 24px auto 0; display: none; }
 
 /* 下の帯 */
 footer { background: var(--navy); color: #fff; margin-top: 48px; font-size: 12px; }
@@ -239,8 +269,16 @@ h3.sub { font-size: 14px; padding-top: 16px; }
   .pair { grid-template-columns: 1fr 1fr; align-items: start; }
   .cardlist { gap: 24px; }
   .cardlist li { flex-basis: calc((100% - 48px) / 3); }
-  .features li { grid-template-columns: 260px 1fr; gap: 40px; align-items: center; padding: 32px 0; }
-  .features img { order: -1; width: 260px; }
+  .appintro .ahero { padding-top: 56px; }
+  .appintro .ahero .wrap { grid-template-columns: 1fr 360px; align-items: center; }
+  .appintro .ahero h1 { font-size: min(42px, 4.6vw); } /* 768px 付近で、見出しの最後の1〜2字だけが次の行に落ちない大きさ */
+  .appintro .ahero .phone { width: 300px; height: 480px; }
+  .appintro .about { grid-template-columns: 96px 1fr; justify-items: start; align-items: center; max-width: 760px; margin: 0 auto; padding: 36px; }
+  .appintro .big { grid-template-columns: 1fr 1fr; gap: 40px; }
+  .appintro .big .crop { height: 340px; }
+  .appintro .grid { grid-template-columns: repeat(3, 1fr); }
+  .appintro .point { grid-template-columns: 1fr 1fr; }
+  .appintro .get .qr { display: block; }
   .logos { grid-template-columns: repeat(5, 1fr); }
   .logos a { height: 180px; padding: 20px; }
   .xcards { grid-template-columns: 1fr 1fr; }

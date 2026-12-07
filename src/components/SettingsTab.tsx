@@ -25,6 +25,7 @@ import { UserAvatar } from './UserAvatar';
 import { MyStationRegisterCard, RegisterableStation } from './MyStationRegisterCard';
 import { LazyOnOpen } from './LazyOnOpen';
 import { LocationSetting } from './LocationSetting';
+import { PrivacyPolicyModal } from './PrivacyPolicyModal';
 import {
   isNotificationSupported,
   getNotificationPermissionState,
@@ -79,6 +80,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
   // 4. Admin Console Modal State
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
+  const [isPolicyOpen, setIsPolicyOpen] = useState(false);
 
   useEffect(() => {
     setPermissionState(getNotificationPermissionState());
@@ -473,6 +475,28 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
       {/* SECTION 4: 位置情報(最寄り駅に使う。許可の状態と、許可するボタン) */}
       <LocationSetting />
+
+      {/* SECTION 5: 規約(ログインしていなくても読める) */}
+      <section className="space-y-2">
+        <div className="flex items-center gap-2 px-1">
+          <div className="w-5 h-5 rounded-md bg-[#EFE8FA] flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#5B21B6]" />
+          </div>
+          <h3 className="text-xs font-black text-[#221C35]">5. 規約</h3>
+        </div>
+
+        <div className="bg-white rounded-2xl p-4 border border-[#E6E2EE] shadow-xs">
+          <button
+            type="button"
+            onClick={() => setIsPolicyOpen(true)}
+            className="w-full px-3 py-2 bg-[#5B21B6] hover:bg-[#4C1D95] text-white font-bold text-xs rounded-lg flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-[#FBBF24]" />
+            <span>プライバシーポリシー・会員規約</span>
+          </button>
+        </div>
+      </section>
+      <PrivacyPolicyModal isOpen={isPolicyOpen} onClose={() => setIsPolicyOpen(false)} />
 
       {/* 管理者用設定・システム診断を開くボタン (公開後は出さない。入口は、下のバージョン表示のタップだけ) */}
       {!isLaunched() && (
