@@ -79,6 +79,8 @@ h3 { font-size: 17px; }
 /* お知らせ */
 .news li { display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .news time { color: var(--sub); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.news a { flex: 1; display: flex; gap: 14px; margin: -12px 0; padding: 12px 0; } /* 行の上下の余白まで押せる */
+.news a::after { content: "›"; color: var(--blue); margin-left: auto; }
 
 /* 列車のロゴ */
 .logos { display: grid; grid-template-columns: repeat(3, 1fr); border-left: 1px solid var(--line); }
