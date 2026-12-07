@@ -87,15 +87,16 @@ h3 { font-size: 17px; }
 .logos a { height: 128px; padding: 14px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: center; min-width: 0; }
 .logos img { max-height: 100%; max-width: 100%; object-fit: contain; }
 
-/* トップの下の方のカード: 横に並べ、はみ出すときは、指か矢印で送る(自動では動かない) */
+/* トップの下の方のカード: 横に並べ、はみ出すときは、指か矢印で送る(自動では動かない)。
+   3枚とも同じグレーの枠の中央に置く(アイコン・バナー・LINE の印)。バナーは切らずに収める */
 .cards { margin-top: 32px; }
 .cardlist { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .cardlist::-webkit-scrollbar { display: none; }
 .cardlist li { flex: 0 0 78%; scroll-snap-align: start; border: 1px solid var(--line); }
 .cardlist a { display: block; height: 100%; }
-.cardlist a > img, .cardlist .mark { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
-.cardlist .mark { display: flex; align-items: center; justify-content: center; background: #f4f3f8; }
+.cardlist .mark { width: 100%; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; background: #f4f3f8; }
 .cardlist .mark img { width: 88px; }
+.cardlist .mark img.banner { width: 88%; }
 .cardlist b { display: flex; justify-content: space-between; gap: 8px; padding: 13px 14px; font-size: 14px; border-top: 1px solid var(--line); }
 .cardlist b::after { content: "›"; color: var(--blue); }
 .cards .pager { gap: 8px; padding-top: 12px; }

@@ -1,4 +1,5 @@
 // 公式サイト(public/official/): 見た目の決まり(影・角丸・浮いたカード・固定メニューなし)、画面の並び、リンクと画像、断りは1回、運行情報の読み方、ダイヤのデータの読み方。
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -27,6 +28,20 @@ const masters = { ...json('master.json'), ...json('master-tk.json') };
 const trains = Object.fromEntries(Object.keys(masters).map((c) => [c, json(`${c}_trains.json`)]));
 const plain = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 const displayOf = (n: string): string => site.displayType(n);
+
+describe('CSS と JS の版番号', () => {
+  // 更新した直後に、新しい HTML と古い CSS が組み合わさらないように、読み込みに中身の値を付ける。
+  // site.css・site.js を直したら、全ページの ?v= を、ここで出る値に書き換える
+  const hashOf = (file: string) => createHash('sha256').update(fs.readFileSync(path.join(root, 'public', 'official', file))).digest('hex').slice(0, 8);
+  it('全ページの site.css・site.js の ?v= は、いまのファイルの中身の値', () => {
+    const all = fs.readdirSync(path.join(root, 'public', 'official')).filter((f) => f.endsWith('.html'));
+    expect(all.sort()).toEqual([...PAGES].sort());
+    for (const p of all) {
+      const html = read('public', 'official', p);
+      expect([...html.matchAll(/(?:href|src)="(site\.(?:css|js)[^"]*)"/g)].map((m) => m[1]), p).toEqual([`site.css?v=${hashOf('site.css')}`, `site.js?v=${hashOf('site.js')}`]);
+    }
+  });
+});
 
 describe('地面にくっついた見た目', () => {
   it('影・角丸・ぼかし・グラデーション・固定して付いてくるメニューが無い', () => {
@@ -96,7 +111,7 @@ describe('上の帯のメニュー', () => {
         ['menu-trains', ['特急 trains.html#express', '各線の列車 trains.html#local', '種別と停車 trains.html#stops']],
       ]);
       for (const id of ['menu-lines', 'menu-trains']) expect(html, p).toContain(`<button type="button" aria-expanded="false" aria-controls="${id}"`);
-      expect(html, p).toContain('<script src="site.js"></script>');
+      expect(html, p).toMatch(/<script src="site\.js\?v=[0-9a-f]{8}"><\/script>/);
     }
     expect(js).toContain("e.key === 'Escape'");
   });
@@ -113,7 +128,7 @@ describe('画面の並び', () => {
       'shamon.png', 'kanzaki-line.jpg', 'meguri.jpg', 'sumikaze.jpg', 'banner-stamp-rally.webp',
       'sumikaze.jpg', 'bus-erga-ev.jpg',
       'logo-meguri.png', 'logo-ayami.png', 'logo-sumikaze.png', 'logo-meguseat.png', 'logo-ayami-plus.png',
-      'card-app.jpg', 'card-rally.jpg', 'line-icon.svg',
+      'banner-stamp-rally.webp', 'line-icon.svg',
     ]);
     expect(top).toContain('<a href="bus.html">神埼バス エルガEV</a>');
     expect(top).not.toContain('もっと知る');
@@ -319,9 +334,16 @@ describe('神埼線アプリの紹介ページと、トップの下の方のカ�
     expect(top.indexOf('class="logos"')).toBeLessThan(top.indexOf('class="cards"'));
     expect(top.indexOf('class="cards"')).toBeLessThan(top.indexOf('<footer>'));
   });
-  it('カードの画像は、ほかの場所の写真・バナーを使い回さない', () => {
-    const others = new Set([...PAGES.filter((p) => p !== 'index.html').flatMap((p) => srcsOf(read('public', 'official', p))), ...srcsOf(top.replace(cards, ''))]);
-    for (const src of srcsOf(cards)) expect(others.has(src), src).toBe(false);
+  it('カードの絵: アプリのアイコン・スタンプラリーのバナー(上の大きな画像と同じ)・LINE の印。3枚とも同じ枠の中央', () => {
+    expect([...cards.matchAll(/<span class="mark"><img(?: class="banner")? src="([^"]+)"/g)].map((m) => m[1])).toEqual([
+      '../icon.png',
+      'img/banner-stamp-rally.webp',
+      'img/line-icon.svg',
+    ]);
+    expect(css).toMatch(/\.cardlist \.mark \{[^}]*aspect-ratio: 4 \/ 3;[^}]*align-items: center; justify-content: center;[^}]*background: #f4f3f8;/);
+    expect(css).toContain('.cardlist .mark img { width: 88px; }');
+    expect(css).toContain('.cardlist .mark img.banner { width: 88%; }'); // 16:9 は 4:3 の枠に切れずに入る
+    expect(css).not.toMatch(/\.cardlist[^{]*\{[^}]*object-fit: cover/);
   });
   it('LINE の印は、アプリの LineIcon と同じ形', () => {
     const svg = read('public', 'official', 'img', 'line-icon.svg');
