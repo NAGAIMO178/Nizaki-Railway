@@ -43,6 +43,9 @@ export const normalizeFeedbackRows = (raw: unknown): FeedbackRow[] => {
     }));
 };
 
+// 一覧に出すもの。はじめは「対応済」を出さない(記録は、サーバーに残る)
+export const visibleFeedbackRows = (rows: FeedbackRow[], showDone: boolean): FeedbackRow[] => (showDone ? rows : rows.filter((r) => r.status !== '対応済'));
+
 // 描きなおしのたびに別の関数にならないよう、外に1つだけ置く(中に書くと、一覧の読み込みが、止まらなくなる)
 const defaultCall: Call = (a, p) => callGas(a, p) as Promise<GasLike>;
 
@@ -51,6 +54,17 @@ export const AdminFeedbackPanel: React.FC<{ call?: Call }> = ({ call = defaultCa
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [replyText, setReplyText] = useState<Record<string, string>>({});
+  const [showDone, setShowDone] = useState(false);
+  const doneCount = rows.filter((r) => r.status === '対応済').length;
+  const shown = visibleFeedbackRows(rows, showDone);
+
+  // 対応済が0件になると切り替えが消えるので、元(出さない)に戻す
+  useEffect(() => {
+    if (doneCount === 0) setShowDone(false);
+  }, [doneCount]);
+
+  // サーバーが受け付けたら、読み直しを待たずに、一覧に反映する
+  const markStatus = (id: string, status: string) => setRows((list) => list.map((r) => (r.id === id ? { ...r, status } : r)));
 
   const load = useCallback(async () => {
     try {
@@ -94,26 +108,42 @@ export const AdminFeedbackPanel: React.FC<{ call?: Call }> = ({ call = defaultCa
       setMessage('返信の文を入れてください。');
       return;
     }
-    void act('adminReplyFeedback', { id: r.id, text }, () => setReplyText((t) => ({ ...t, [r.id]: '' })));
+    void act('adminReplyFeedback', { id: r.id, text }, () => {
+      setReplyText((t) => ({ ...t, [r.id]: '' }));
+      markStatus(r.id, '対応済');
+    });
+  };
+
+  const toggleStatus = (r: FeedbackRow) => {
+    const status = r.status === '対応済' ? '未対応' : '対応済';
+    void act('adminSetFeedbackStatus', { id: r.id, status }, () => markStatus(r.id, status));
   };
 
   return (
     <div className="space-y-2.5 text-slate-200">
       <div className="flex items-center justify-between">
-        <div className="text-[11px] font-bold text-slate-400">ご意見({rows.length})</div>
-        <button type="button" onClick={() => void load()} className="text-[11px] font-bold text-sky-300 hover:text-sky-200 cursor-pointer">
-          読み直す
-        </button>
+        <div className="text-[11px] font-bold text-slate-400">ご意見({shown.length})</div>
+        <div className="flex items-center gap-3">
+          {doneCount > 0 && (
+            <label className="flex items-center gap-1 text-[11px] font-bold text-slate-400 cursor-pointer">
+              <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} className="cursor-pointer" />
+              対応済も表示({doneCount})
+            </label>
+          )}
+          <button type="button" onClick={() => void load()} className="text-[11px] font-bold text-sky-300 hover:text-sky-200 cursor-pointer">
+            読み直す
+          </button>
+        </div>
       </div>
       {message && (
         <div role="status" className="text-[11px] text-amber-300">
           {message}
         </div>
       )}
-      {rows.length === 0 ? (
-        <div className="text-[11px] text-slate-500 py-3">まだありません</div>
+      {shown.length === 0 ? (
+        <div className="text-[11px] text-slate-500 py-3">{rows.length === 0 ? 'まだありません' : '未対応はありません'}</div>
       ) : (
-        rows.map((r) => (
+        shown.map((r) => (
           <div key={r.id} className="p-2.5 bg-slate-800 rounded-lg border border-slate-700 space-y-1.5">
             <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
               <span className="font-mono text-slate-400">{r.receivedAt}</span>
@@ -148,7 +178,7 @@ export const AdminFeedbackPanel: React.FC<{ call?: Call }> = ({ call = defaultCa
             <div>
               <button
                 type="button"
-                onClick={() => void act('adminSetFeedbackStatus', { id: r.id, status: r.status === '対応済' ? '未対応' : '対応済' })}
+                onClick={() => toggleStatus(r)}
                 disabled={busy}
                 className="text-[11px] font-bold text-sky-300 hover:text-sky-200 cursor-pointer disabled:opacity-50"
               >
