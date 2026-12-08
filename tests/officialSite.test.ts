@@ -209,15 +209,14 @@ describe('画面の並び', () => {
     for (const p of PAGES) expect(read('public', 'official', p), p).not.toContain('めぐしーと');
     expect(js).not.toContain('めぐしーと');
   });
-  it('流れる写真: 触れても止めない。「動きを減らす」の人には流さない。写しは、読み上げと Tab の対象にしない', () => {
+  it('流れる写真: 触れても止めない。写しは、読み上げと Tab の対象にしない', () => {
     const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
     expect(rules).toContain('.mq { display: flex; width: max-content; animation: flow linear infinite; }');
     expect(rules).toContain('.mq.right { animation-direction: reverse; }');
     expect(rules).not.toMatch(/animation-play-state/);
-    expect(rules).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.mq \{ animation: none; \}\s*\.mq \.copy \{ display: none; \}/);
     expect(rules).toMatch(/\.mq \.veil \{ display: none; \}\s*@media \(hover: hover\) \{\s*\.mq \.veil \{ display: flex;/); // hover の無い画面は、名前を重ねない
     const fn = /function buildFlow\(track\)[\s\S]*?\n  \}\n/.exec(js)![0];
-    for (const attr of ["'aria-hidden', 'true'", "'tabindex', '-1'", "'class', 'copy'"]) expect(fn).toContain(`a.setAttribute(${attr});`);
+    for (const attr of ["'aria-hidden', 'true'", "'tabindex', '-1'"]) expect(fn).toContain(`a.setAttribute(${attr});`);
   });
   it('列車ごとのページのボタン: 時刻表と予約はアプリ、運行情報はトップの運行情報', () => {
     expect(js).toContain("var acts = [['時刻表', '../'], ['運行情報', 'index.html#h-status']].concat(express ? [['アプリで予約', '../']] : []);");
@@ -294,13 +293,10 @@ describe('トップの大きな画像', () => {
     expect([0, 1, 2, 3].map((i) => site.slideOffset(i, 3, 4))).toEqual([1, 2, -1, 0]);
     expect(js).toContain("Math.abs(d - slideOffset(i, prev, n)) > 1");
   });
-  it('自動で切り替える。止まる: マウスを載せる・指を置く・キーボード操作・別のタブ・「動きを減らす」。切り替えは数秒ごと', () => {
+  it('自動で切り替える。止まる: マウスを載せる・指を置く・キーボード操作・別のタブ。切り替えは数秒ごと', () => {
     expect(js).toContain('var SLIDE_MS = 5000;');
     for (const reason of ["hold('hover'", "hold('touch'", "hold('focus'", "hold('hidden'"]) expect(js).toContain(reason);
-    expect(js).toContain("(prefers-reduced-motion: reduce)");
-    expect(js).toMatch(/holding = function \(\) \{ return reduce\.matches \|\|/);
     expect(js).toContain("e.target.matches(':focus-visible')");
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.slide \{ transition: none; \} \}/);
     expect(js).not.toMatch(/setInterval/);
   });
   it('左右のボタンと、今どれかの印(四角)。動かない環境では、ボタンを出さず1枚目だけ見える', () => {
@@ -347,8 +343,13 @@ describe('同じページの中の移動と、列車のロゴ', () => {
     expect(press('#stations')).toEqual(smooth);
     expect(press('#stations', { hash: '#stations' })).toEqual(smooth.filter((x) => !x.startsWith('push'))); // 同じ場所を押し直しても、履歴は増やさない
   });
-  it('「動きを減らす」の人は、一瞬', () => {
-    expect(press('#stations', { reduce: true })).toContain('scroll auto');
+  it('端末の「動きを減らす」の設定でも、滑らかに送る', () => {
+    expect(press('#stations', { reduce: true })).toContain('scroll smooth');
+  });
+  it('端末の「動きを減らす」で変わる動きは、下のカードの左右ボタンだけ(流れる写真・大きな画像・ページ内の移動は、設定に関係なく動く)', () => {
+    expect(css).not.toMatch(/prefers-reduced-motion/);
+    expect(js.match(/prefers-reduced-motion/g)).toHaveLength(1);
+    expect(/function setupCards\(\)[\s\S]*?\n  \}\n/.exec(js)![0]).toContain('prefers-reduced-motion');
   });
   it('ほかのページ・行き先が無い・新しいタブ・左以外のボタンは、ブラウザに任せる', () => {
     expect(press('trains.html#stations')).toEqual([]);
