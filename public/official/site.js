@@ -407,7 +407,6 @@
         var a = el('a', { href: trainHref(key), 'aria-label': trainName(key) }, [face(key, '')]);
         if (TRAINS[key].photo) a.appendChild(el('span', { class: 'veil', 'aria-hidden': 'true', text: trainName(key) }));
         if (n > 0) {
-          a.setAttribute('class', 'copy');
           a.setAttribute('aria-hidden', 'true');
           a.setAttribute('tabindex', '-1');
         }
@@ -540,8 +539,7 @@
     var cur = 0;
     var timer = 0;
     var holds = {}; // 止めている理由: hover(マウスを載せている)・touch(指を置いている)・focus(キーボードで操作中)・hidden(別のタブ)
-    var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
-    var holding = function () { return reduce.matches || Object.keys(holds).some(function (k) { return holds[k]; }); };
+    var holding = function () { return Object.keys(holds).some(function (k) { return holds[k]; }); }; // 端末の「動きを減らす」では止めない
 
     var dots = slides.map(function (s, i) {
       var b = el('button', { type: 'button', 'aria-label': (i + 1) + '枚目' });
@@ -590,7 +588,6 @@
     root.addEventListener('focusin', function (e) { if (e.target.matches(':focus-visible')) hold('focus', true); });
     root.addEventListener('focusout', function (e) { if (!root.contains(e.relatedTarget)) hold('focus', false); });
     document.addEventListener('visibilitychange', function () { hold('hidden', document.hidden); });
-    if (reduce.addEventListener) reduce.addEventListener('change', schedule);
 
     holds.hidden = document.hidden;
     pager.hidden = false;
@@ -598,7 +595,7 @@
   }
 
   // 同じページの中の移動は、滑らかに送る。ほかのページから #… で来たとき(読み込み時の移動と scrollToHash)は、
-  // 一瞬のまま(CSS の scroll-behavior は使わない)。「動きを減らす」の人も一瞬。
+  // 一瞬のまま(CSS の scroll-behavior は使わない)。端末の「動きを減らす」の設定でも、滑らかに送る。
   // メニューの中のリンクは、setupMenu が先に一覧を閉じてから、ここに来る(閉じたあとの位置へ送る)
   function setupJump() {
     document.addEventListener('click', function (e) {
@@ -611,8 +608,7 @@
       if (!target) return;
       e.preventDefault();
       if (location.hash !== to.hash) history.pushState(null, '', to.hash);
-      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+      target.scrollIntoView({ behavior: 'smooth' });
       // 次の Tab が、移った先から始まるようにする(ブラウザの #… の移動と同じ)
       if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
       target.focus({ preventScroll: true });
