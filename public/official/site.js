@@ -38,8 +38,8 @@
     },
     ayami: { name: '特急あやみ', logo: 'img/logo-ayami.png', logos: [['img/logo-ayami-plus.png', 'あやみ+']], seats: [['自由席', 750], ['普通車指定席', 1150], ['あやみ+', 2200]] },
     nliner: { name: '特急Nライナー', seats: [['普通指定席', 1250]] },
-    y: { code: 'Y', photo: 'img/kanzaki-line.jpg' },
     ni: { code: 'NI' },
+    y: { code: 'Y', photo: 'img/kanzaki-line.jpg' },
     sc: { code: 'SC' },
     tc: { code: 'TC' },
     tk: { code: 'TK' }
@@ -380,17 +380,18 @@
 
   // ---------- 列車の一覧と、列車ごとのページ ----------
   var trainHref = function (key) { return 'train.html?t=' + key; };
-  // 写真があれば写真。無ければ、ロゴか名前の空き枠(各線は、路線の色の帯を上に引く)
-  function face(key, alt) {
+  // 写真があれば写真。無ければ、ロゴか名前の空き枠(各線は、路線の色の帯を上に引く)。
+  // noName: 下に名前を出すタイルでは、枠の中に名前を入れない
+  function face(key, alt, noName) {
     var t = TRAINS[key];
     if (t.photo) return el('span', { class: 'face' }, [el('img', { src: t.photo, alt: alt })]);
     var box = el('span', t.code ? { class: 'face empty line', color: lineOf(t.code).color } : { class: 'face empty' });
     if (t.logo) box.appendChild(el('img', { src: t.logo, alt: '' }));
-    box.appendChild(el('b', { text: trainName(key) }));
+    if (!noName) box.appendChild(el('b', { text: trainName(key) }));
     return box;
   }
   function tile(key) {
-    var picture = face(key, '');
+    var picture = face(key, '', true);
     picture.setAttribute('aria-hidden', 'true'); // 名前は、下の文字で読む
     return el('li', {}, [el('a', { href: trainHref(key) }, [picture, el('span', { class: 'mcap', text: trainName(key) })])]);
   }

@@ -155,9 +155,20 @@ describe('画面の並び', () => {
       [' right', 'y,sumikaze,ni,sc'],
     ]);
     expect([...main.matchAll(/<h2 class="group" id="([^"]+)">([^<]+)<\/h2>/g)].map((m) => [m[1], m[2]])).toEqual([['express', '特急'], ['local', '各線の列車'], ['stops', '種別と停車']]);
-    expect([...main.matchAll(/data-tiles="([^"]+)"/g)].map((m) => m[1])).toEqual(['meguri,sumikaze,ayami,nliner', 'y,ni,sc,tc,tk']);
+    expect([...main.matchAll(/data-tiles="([^"]+)"/g)].map((m) => m[1])).toEqual(['meguri,sumikaze,ayami,nliner', 'ni,y,sc,tc,tk']);
     expect(js).toContain("el('div', { id: 'stops-' + line.code"); // #stops-路線
     expect(main).not.toMatch(/準備中|未定|class="todo"/);
+  });
+  it('各線の列車の並びは、一覧も、列車ページの「ほかの路線の列車」も、路線の順(神埼高速線が先)', () => {
+    const order = plain(site.LINES.map((l: { code: string }) => l.code.toLowerCase()));
+    expect(/data-tiles="(ni[^"]*)"/.exec(trainsPage)![1].split(',')).toEqual(order);
+    expect(Object.keys(site.TRAINS).filter((k) => site.TRAINS[k].code)).toEqual(order); // ほかの路線の列車は、TRAINS の順
+  });
+  it('空き枠の名前は、下に名前があるタイルでは入れない(流れる写真と、列車ページの大きな枠には入れる)', () => {
+    expect(js).toContain("var picture = face(key, '', true);");
+    expect(js).toContain("if (!noName) box.appendChild(el('b', { text: trainName(key) }));");
+    expect(js).toContain("[face(key, '')]);"); // 流れる写真
+    expect(js).toContain('[face(key, name)]'); // 列車ページ
   });
   it('列車ごとのページの区間・停車駅・所要時間・種別は、ダイヤのデータから作る', () => {
     const rows = (key: string) => plain(site.trainRows(key, masters, trains));
