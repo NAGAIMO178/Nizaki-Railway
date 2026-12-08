@@ -7,7 +7,7 @@
 <title>列車 | 神埼鉄道グループ</title>
 <link rel="icon" type="image/png" href="../icon.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
-<link rel="stylesheet" href="site.css?v=1fa6ebf7">
+<link rel="stylesheet" href="site.css?v=4c2b044f">
 </head>
 <body>
 <header class="top">
@@ -18,53 +18,20 @@
   <div class="menu" id="menu-lines" hidden><ul class="wrap"><li><a href="lines.html">路線図</a></li><li><a href="lines.html#stations">駅一覧</a></li></ul></div>
   <div class="menu" id="menu-trains" hidden><ul class="wrap"><li><a href="trains.html#express">特急</a></li><li><a href="trains.html#local">各線の列車</a></li><li><a href="trains.html#stops">種別と停車</a></li></ul></div>
 </header>
-<main class="wrap">
-  <nav class="jump" aria-label="分類">
-    <a href="#express">特急</a>
-    <a href="#local">各線の列車</a>
-    <a href="#stops">種別と停車</a>
-  </nav>
-  <ul class="xcards" id="express" aria-label="特急">
-    <li data-express="特急めぐり" id="meguri">
-      <div class="box"><img class="photo-in" src="img/meguri.jpg" alt="特急めぐり" width="1195" height="896"></div>
-      <h2>特急めぐり</h2>
-      <p data-section></p>
-      <p data-stops></p>
-      <div class="row"><img src="img/logo-meguri.png" alt="めぐりのロゴ"><img src="img/logo-meguseat.png" alt="めぐしーと"></div>
-    </li>
-    <li data-express="特急すみかぜ" id="sumikaze">
-      <div class="box"><img class="photo-in" src="img/sumikaze.jpg" alt="特急すみかぜ" width="1195" height="896"></div>
-      <h2>特急すみかぜ</h2>
-      <p data-section></p>
-      <p data-stops></p>
-      <div class="row"><img src="img/logo-sumikaze.png" alt="すみかぜのロゴ"></div>
-    </li>
-    <li data-express="特急あやみ">
-      <div class="box"><img class="logo-in" src="img/logo-ayami.png" alt="あやみのロゴ"></div>
-      <h2>特急あやみ</h2>
-      <p data-section></p>
-      <p data-stops></p>
-      <div class="row"><img src="img/logo-ayami-plus.png" alt="あやみ+"></div>
-    </li>
-    <li data-express="特急Nライナー">
-      <div class="box"><b>Nライナー</b></div>
-      <h2>特急Nライナー</h2>
-      <p data-section></p>
-      <p data-stops></p>
-      <div class="row"></div>
-    </li>
-  </ul>
-  <section aria-labelledby="local">
-    <h2 id="local">各線の列車</h2>
-    <div class="local">
-      <img src="img/kanzaki-line.jpg" alt="神埼線の車両" width="1195" height="896">
-      <ul id="line-types"></ul>
-    </div>
-  </section>
-  <section aria-labelledby="stops">
-    <h2 id="stops">種別と停車</h2>
+<main>
+  <div class="flows">
+    <div class="flow"><div class="mq" data-keys="meguri,ayami,tc,nliner,tk"></div></div>
+    <div class="flow"><div class="mq right" data-keys="y,sumikaze,ni,sc"></div></div>
+  </div>
+  <div class="wrap">
+    <h1 class="title">神埼の列車</h1>
+    <h2 class="group" id="express">特急</h2>
+    <ul class="tiles" data-tiles="meguri,sumikaze,ayami,nliner"></ul>
+    <h2 class="group" id="local">各線の列車</h2>
+    <ul class="tiles" data-tiles="y,ni,sc,tc,tk"></ul>
+    <h2 class="group" id="stops">種別と停車</h2>
     <div class="two" id="stop-tables"></div>
-  </section>
+  </div>
 </main>
 <footer>
   <div class="wrap">
@@ -80,6 +47,6 @@
     <p>神埼鉄道は架空の鉄道です</p>
   </div>
 </footer>
-<script src="site.js?v=31477d05"></script>
+<script src="site.js?v=283d4d0e"></script>
 </body>
 </html>
