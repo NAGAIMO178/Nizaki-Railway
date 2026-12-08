@@ -8,8 +8,8 @@
 
   // 路線の並び・色・運行情報の印。色は、アプリの路線色と同じ
   var LINES = [
-    { code: 'NI', keys: ['kanzaki_kosoku'], name: '神埼高速線', color: '#3b82f6' },
     { code: 'Y', keys: ['kanzaki'], name: '神埼線', color: '#8b5cf6' },
+    { code: 'NI', keys: ['kanzaki_kosoku'], name: '神埼高速線', color: '#3b82f6' },
     { code: 'SC', keys: ['saichi', 'saichi_loop'], name: '埼千環状線', color: '#ec4899' },
     { code: 'TC', keys: ['tsuchiura'], name: '土浦線', color: '#10b981' },
     { code: 'TK', keys: ['takamiya'], name: '高宮線', color: '#ea580c' }
@@ -38,8 +38,8 @@
     },
     ayami: { name: '特急あやみ', logo: 'img/logo-ayami.png', logos: [['img/logo-ayami-plus.png', 'あやみ+']], seats: [['自由席', 750], ['普通車指定席', 1150], ['あやみ+', 2200]] },
     nliner: { name: '特急Nライナー', seats: [['普通指定席', 1250]] },
-    ni: { code: 'NI' },
     y: { code: 'Y', photo: 'img/kanzaki-line.jpg' },
+    ni: { code: 'NI' },
     sc: { code: 'SC' },
     tc: { code: 'TC' },
     tk: { code: 'TK' }

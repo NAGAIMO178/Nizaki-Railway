@@ -155,13 +155,13 @@ describe('画面の並び', () => {
       [' right', 'y,sumikaze,ni,sc'],
     ]);
     expect([...main.matchAll(/<h2 class="group" id="([^"]+)">([^<]+)<\/h2>/g)].map((m) => [m[1], m[2]])).toEqual([['express', '特急'], ['local', '各線の列車'], ['stops', '種別と停車']]);
-    expect([...main.matchAll(/data-tiles="([^"]+)"/g)].map((m) => m[1])).toEqual(['meguri,sumikaze,ayami,nliner', 'ni,y,sc,tc,tk']);
+    expect([...main.matchAll(/data-tiles="([^"]+)"/g)].map((m) => m[1])).toEqual(['meguri,sumikaze,ayami,nliner', 'y,ni,sc,tc,tk']);
     expect(js).toContain("el('div', { id: 'stops-' + line.code"); // #stops-路線
     expect(main).not.toMatch(/準備中|未定|class="todo"/);
   });
-  it('各線の列車の並びは、一覧も、列車ページの「ほかの路線の列車」も、路線の順(神埼高速線が先)', () => {
+  it('各線の列車の並びは、一覧も、列車ページの「ほかの路線の列車」も、路線の順(神埼線が先)', () => {
     const order = plain(site.LINES.map((l: { code: string }) => l.code.toLowerCase()));
-    expect(/data-tiles="(ni[^"]*)"/.exec(trainsPage)![1].split(',')).toEqual(order);
+    expect(/data-tiles="(y,[^"]*)"/.exec(trainsPage)![1].split(',')).toEqual(order);
     expect(Object.keys(site.TRAINS).filter((k) => site.TRAINS[k].code)).toEqual(order); // ほかの路線の列車は、TRAINS の順
   });
   it('空き枠の名前は、下に名前があるタイルでは入れない(流れる写真と、列車ページの大きな枠には入れる)', () => {
@@ -223,8 +223,8 @@ describe('画面の並び', () => {
     expect(js).toContain("var acts = [['時刻表', '../'], ['運行情報', 'index.html#h-status']].concat(express ? [['アプリで予約', '../']] : []);");
     expect(read('public', 'official', 'index.html')).toContain('id="h-status"');
   });
-  it('路線の順は、どこでも 神埼高速線→神埼線→埼千環状線→土浦線→高宮線', () => {
-    expect(plain(site.LINES.map((l: { name: string }) => l.name))).toEqual(['神埼高速線', '神埼線', '埼千環状線', '土浦線', '高宮線']);
+  it('路線の順は、どこでも 神埼線→神埼高速線→埼千環状線→土浦線→高宮線', () => {
+    expect(plain(site.LINES.map((l: { name: string }) => l.name))).toEqual(['神埼線', '神埼高速線', '埼千環状線', '土浦線', '高宮線']);
     expect(js).not.toContain('LOCAL_ORDER');
   });
   it('神埼バス: 写真と項目の表だけ。決まっていないことは載せない', () => {
@@ -525,7 +525,7 @@ describe('運行情報', () => {
   const keys = (code: string) => site.LINES.find((l: { code: string }) => l.code === code).keys;
   it('路線の印: Y=kanzaki・NI=kanzaki_kosoku・SC=saichi(saichi_loop も)・TC=tsuchiura・TK=takamiya', () => {
     expect(plain(site.LINES.map((l: { code: string; keys: string[] }) => [l.code, l.keys]))).toEqual([
-      ['NI', ['kanzaki_kosoku']], ['Y', ['kanzaki']], ['SC', ['saichi', 'saichi_loop']], ['TC', ['tsuchiura']], ['TK', ['takamiya']],
+      ['Y', ['kanzaki']], ['NI', ['kanzaki_kosoku']], ['SC', ['saichi', 'saichi_loop']], ['TC', ['tsuchiura']], ['TK', ['takamiya']],
     ]);
   });
   it('平常 ○ / 遅延・一部運休 ! / 運転見合わせ ×。自動解除を過ぎたものは平常', () => {
