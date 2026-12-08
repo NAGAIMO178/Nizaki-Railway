@@ -8,12 +8,13 @@ import { LINE_BUBBLE_PATH } from '../src/components/LineIcon';
 import { OTHER_LINES_DATABASE } from '../src/components/LocationStationDetailCard';
 import { normalizeStationName } from '../src/utils/diaTimetable';
 import { buildPickerData } from '../src/utils/stationPicker';
+import { SUMIKAZE, SUMIKAZE_TOTAL_SEATS } from '../src/utils/sumikaze';
 import { raster, readQr } from './helpers/raster';
 
 const root = path.resolve(__dirname, '..');
 const read = (...p: string[]) => fs.readFileSync(path.join(root, ...p), 'utf-8');
 const json = (f: string) => JSON.parse(read('public', 'data', 'dia-2', f));
-const PAGES = ['index.html', 'lines.html', 'station.html', 'trains.html', 'bus.html', 'rally.html', 'company.html', 'app.html'];
+const PAGES = ['index.html', 'lines.html', 'station.html', 'trains.html', 'bus.html', 'rally.html', 'company.html', 'app.html', 'train.html'];
 const css = read('public', 'official', 'site.css');
 const js = read('public', 'official', 'site.js');
 
@@ -54,7 +55,7 @@ describe('地面にくっついた見た目', () => {
 });
 
 describe('ページ', () => {
-  it('8ページ。断り「神埼鉄道は架空の鉄道です」は、各ページの下の帯の1回だけ', () => {
+  it('9ページ。断り「神埼鉄道は架空の鉄道です」は、各ページの下の帯の1回だけ', () => {
     for (const p of PAGES) {
       const html = read('public', 'official', p);
       expect(html.match(/架空/g), p).toHaveLength(1);
@@ -90,7 +91,7 @@ describe('ページ', () => {
       for (const [, href] of read('public', 'official', p).matchAll(/<a [^>]*href="([^"]+)"/g)) {
         if (href === '../' || href.startsWith('https://')) continue;
         const [file, hash] = href.split('#');
-        const target = file || p;
+        const target = file.split('?')[0] || p; // train.html?t=… は、train.html
         expect(PAGES, `${p}: ${href}`).toContain(target);
         // line-Y などは、路線・駅ページが、データから作る
         const made = /^line-([A-Z]+)$/.exec(hash ?? '');
@@ -147,34 +148,83 @@ describe('画面の並び', () => {
     ]);
     expect(read('public', 'official', 'site.css')).toContain('.news a::after { content: "›"; color: var(--blue); margin-left: auto; }');
   });
-  it('列車: 特急4つは同じ並び(枠・名前・説明2つ・ロゴの段)。あやみは枠にロゴ、Nライナーは名前だけ', () => {
-    const cards = [...trainsPage.matchAll(/<li data-express="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)];
-    expect(cards.map((m) => m[1])).toEqual(plain(site.EXPRESS.map((x: { name: string }) => x.name)));
-    for (const [, name, body] of cards) {
-      expect(body.replace(/>[^<]*</g, '><').match(/<(div class="(?:box|row)"|h2|p data-[a-z]+)/g), name).toEqual(['<div class="box"', '<h2', '<p data-section', '<p data-stops', '<div class="row"']);
-    }
-    expect(cards.map((m) => srcs(m[2]))).toEqual([
-      ['meguri.jpg', 'logo-meguri.png', 'logo-meguseat.png'],
-      ['sumikaze.jpg', 'logo-sumikaze.png'],
-      ['logo-ayami.png', 'logo-ayami-plus.png'],
-      [],
+  it('列車の一覧: 流れる写真2段 → 特急4つ → 各線の列車5つ → 種別と停車。メニューの行き先(#express・#local・#stops)がある', () => {
+    const main = /<main[\s\S]*<\/main>/.exec(trainsPage)![0];
+    expect([...main.matchAll(/class="mq( right)?" data-keys="([^"]+)"/g)].map((m) => [m[1] ?? '', m[2]])).toEqual([
+      ['', 'meguri,ayami,tc,nliner,tk'],
+      [' right', 'y,sumikaze,ni,sc'],
     ]);
-    expect(trainsPage).toContain('<div class="box"><b>Nライナー</b></div>');
-    expect(trainsPage).toContain('id="express"');
-    expect(trainsPage).not.toMatch(/<h2[^>]*>特急<\/h2>/);
-    for (const href of ['#express', '#local', '#stops']) expect(trainsPage).toContain(`<a href="${href}">`);
+    expect([...main.matchAll(/<h2 class="group" id="([^"]+)">([^<]+)<\/h2>/g)].map((m) => [m[1], m[2]])).toEqual([['express', '特急'], ['local', '各線の列車'], ['stops', '種別と停車']]);
+    expect([...main.matchAll(/data-tiles="([^"]+)"/g)].map((m) => m[1])).toEqual(['meguri,sumikaze,ayami,nliner', 'y,ni,sc,tc,tk']);
+    expect(js).toContain("el('div', { id: 'stops-' + line.code"); // #stops-路線
+    expect(main).not.toMatch(/準備中|未定|class="todo"/);
   });
-  it('特急の説明の2文は、ダイヤのデータから作る', () => {
-    const text = site.EXPRESS.map((x: object) => plain(site.expressText(x, site.expressStops(x, masters, trains))));
-    expect(text).toEqual([
-      ['東京と日立を結ぶ特急です。', '停車駅は東京・北千住・松戸・柏・土浦・ひたちなか海浜公園・日立です。'],
-      ['大宮と高根沢を結ぶ特急です。', '停車駅は大宮・古河・宇都宮・高根沢です。'],
-      ['埼千環状線を一周する特急です。', '停車駅は東京・北千住・松戸・柏・春日部・大宮・池袋・新宿・東京です。'],
-      ['神埼線で東京と横浜を結ぶ特急です。', '停車駅は東京・北千住・越谷レイクタウン・大宮・ひばりヶ丘・調布・溝の口・新横浜・横浜です。'],
+  it('各線の列車の並びは、一覧も、列車ページの「ほかの路線の列車」も、路線の順(神埼線が先)', () => {
+    const order = plain(site.LINES.map((l: { code: string }) => l.code.toLowerCase()));
+    expect(/data-tiles="(y,[^"]*)"/.exec(trainsPage)![1].split(',')).toEqual(order);
+    expect(Object.keys(site.TRAINS).filter((k) => site.TRAINS[k].code)).toEqual(order); // ほかの路線の列車は、TRAINS の順
+  });
+  it('空き枠の名前は、下に名前があるタイルでは入れない(流れる写真と、列車ページの大きな枠には入れる)', () => {
+    expect(js).toContain("var picture = face(key, '', true);");
+    expect(js).toContain("if (!noName) box.appendChild(el('b', { text: trainName(key) }));");
+    expect(js).toContain("[face(key, '')]);"); // 流れる写真
+    expect(js).toContain('[face(key, name)]'); // 列車ページ
+  });
+  it('列車ごとのページの区間・停車駅・所要時間・種別は、ダイヤのデータから作る', () => {
+    const rows = (key: string) => plain(site.trainRows(key, masters, trains));
+    expect(rows('meguri')).toEqual([['運行区間', '東京〜日立'], ['所要時間', '約1時間15分'], ['停車駅', '東京・北千住・松戸・柏・土浦・ひたちなか海浜公園・日立']]);
+    expect(rows('sumikaze')).toEqual([['運行区間', '大宮〜高根沢'], ['所要時間', '約1時間2分'], ['停車駅', '大宮・古河・宇都宮・高根沢'], ['車両', '6両・368席(全席指定)']]);
+    expect(rows('ayami')).toEqual([['運行区間', '埼千環状線を一周'], ['所要時間', '一周 約1時間6分'], ['停車駅', '東京・北千住・松戸・柏・春日部・大宮・池袋・新宿・東京']]);
+    expect(rows('nliner')).toEqual([['運行区間', '東京〜横浜(神埼線)'], ['所要時間', '約1時間16分'], ['停車駅', '東京・北千住・越谷レイクタウン・大宮・ひばりヶ丘・調布・溝の口・新横浜・横浜']]);
+    expect(rows('y')).toEqual([['区間', '東京〜横浜'], ['種別', '各停・急行・特急Nライナー']]);
+    expect(rows('ni')).toEqual([['区間', '東京〜横浜'], ['種別', '普通・急行']]);
+    expect(rows('sc')).toEqual([['区間', '環状(東京から一周)'], ['種別', '各停・急行・通勤特快・特別快速・特急あやみ・特急めぐり']]);
+    expect(rows('tc')).toEqual([['区間', '松戸〜日立'], ['種別', '各停・区間快速・快速・通勤特快・特別快速・特急めぐり']]);
+    expect(rows('tk')).toEqual([['区間', '大宮〜高根沢'], ['種別', '各停・快速・特急すみかぜ']]);
+  });
+  it('特急料金と、すみかぜの車両は、アプリの予約画面の値と同じ', () => {
+    const app = read('src', 'components', 'ReservationTab.tsx');
+    const fee = (re: RegExp) => Number(re.exec(app)![1]);
+    const seats = (key: string) => plain(site.TRAINS[key].seats);
+    expect(seats('ayami')).toEqual([
+      ['自由席', fee(/seatType === 'standard'\) baseExpressFee = (\d+);/)],
+      ['普通車指定席', fee(/seatType === 'reserved'\) baseExpressFee = (\d+);/)],
+      ['あやみ+', fee(/seatType === 'green'\) baseExpressFee = (\d+);/)],
     ]);
+    expect(seats('nliner')).toEqual([['普通指定席', fee(/expressType === 'nliner'\) \{\s*baseExpressFee = (\d+);/)]]);
+    expect(seats('meguri')).toEqual([
+      ['普通指定席', fee(/else baseExpressFee = (\d+); \/\/ 普通指定席/)],
+      ['めぐシート', fee(/seatType === 'megu'\) baseExpressFee = (\d+);/)],
+    ]);
+    expect(seats('sumikaze')).toEqual([['普通車指定席', SUMIKAZE.fees.reserved], ['特別車', SUMIKAZE.fees.special]]);
+    expect(site.TRAINS.sumikaze.cars).toBe(`${SUMIKAZE.cars}両・${SUMIKAZE_TOTAL_SEATS}席(全席指定)`);
+    expect(Object.keys(site.TRAINS).filter((k) => site.TRAINS[k].cars)).toEqual(['sumikaze']);
   });
-  it('路線の順は、どこでも 神埼高速線→神埼線→埼千環状線→土浦線→高宮線', () => {
-    expect(plain(site.LINES.map((l: { name: string }) => l.name))).toEqual(['神埼高速線', '神埼線', '埼千環状線', '土浦線', '高宮線']);
+  it('列車の写真とロゴは、img/ にある。表記は「めぐシート」', () => {
+    const files = fs.readdirSync(path.join(root, 'public', 'official', 'img'));
+    const all = Object.values<{ photo?: string; logo?: string; logos?: [string, string][] }>(site.TRAINS)
+      .flatMap((t) => [t.photo, t.logo, ...(t.logos ?? []).map((l) => l[0])])
+      .filter(Boolean) as string[];
+    for (const src of all) expect(files, src).toContain(src.replace('img/', ''));
+    for (const p of PAGES) expect(read('public', 'official', p), p).not.toContain('めぐしーと');
+    expect(js).not.toContain('めぐしーと');
+  });
+  it('流れる写真: 触れても止めない。「動きを減らす」の人には流さない。写しは、読み上げと Tab の対象にしない', () => {
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(rules).toContain('.mq { display: flex; width: max-content; animation: flow linear infinite; }');
+    expect(rules).toContain('.mq.right { animation-direction: reverse; }');
+    expect(rules).not.toMatch(/animation-play-state/);
+    expect(rules).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.mq \{ animation: none; \}\s*\.mq \.copy \{ display: none; \}/);
+    expect(rules).toMatch(/\.mq \.veil \{ display: none; \}\s*@media \(hover: hover\) \{\s*\.mq \.veil \{ display: flex;/); // hover の無い画面は、名前を重ねない
+    const fn = /function buildFlow\(track\)[\s\S]*?\n  \}\n/.exec(js)![0];
+    for (const attr of ["'aria-hidden', 'true'", "'tabindex', '-1'", "'class', 'copy'"]) expect(fn).toContain(`a.setAttribute(${attr});`);
+  });
+  it('列車ごとのページのボタン: 時刻表と予約はアプリ、運行情報はトップの運行情報', () => {
+    expect(js).toContain("var acts = [['時刻表', '../'], ['運行情報', 'index.html#h-status']].concat(express ? [['アプリで予約', '../']] : []);");
+    expect(read('public', 'official', 'index.html')).toContain('id="h-status"');
+  });
+  it('路線の順は、どこでも 神埼線→神埼高速線→埼千環状線→土浦線→高宮線', () => {
+    expect(plain(site.LINES.map((l: { name: string }) => l.name))).toEqual(['神埼線', '神埼高速線', '埼千環状線', '土浦線', '高宮線']);
     expect(js).not.toContain('LOCAL_ORDER');
   });
   it('神埼バス: 写真と項目の表だけ。決まっていないことは載せない', () => {
@@ -207,13 +257,10 @@ describe('トップの大きな画像', () => {
   it('4枚: 神埼線・特急めぐり・特急すみかぜ・スタンプラリー。押すと、それぞれの紹介へ', () => {
     expect(slides.map((m) => [m[2], m[1]])).toEqual([
       ['kanzaki-line.jpg', 'lines.html#line-Y'],
-      ['meguri.jpg', 'trains.html#meguri'],
-      ['sumikaze.jpg', 'trains.html#sumikaze'],
+      ['meguri.jpg', 'train.html?t=meguri'],
+      ['sumikaze.jpg', 'train.html?t=sumikaze'],
       ['banner-stamp-rally.webp', 'rally.html'],
     ]);
-    const trainsPage = read('public', 'official', 'trains.html');
-    expect(trainsPage).toContain('<li data-express="特急めぐり" id="meguri">');
-    expect(trainsPage).toContain('<li data-express="特急すみかぜ" id="sumikaze">');
     expect(slides[3][3]).toBe('神埼公式企画 デジタルスタンプラリー 東の都の雅石 〜坂東平野 判じ物絵図〜');
   });
   it('画像の下の一言と名前は、画像と同じ順', () => {
@@ -262,6 +309,72 @@ describe('トップの大きな画像', () => {
     expect(hero).toContain('data-step="1" aria-label="次の画像"');
     expect(css).toMatch(/\.slide:first-child \{ transform: none; \}/);
     expect(css).toMatch(/\.dots button::before \{[^}]*width: 10px; height: 10px;/);
+  });
+});
+
+describe('同じページの中の移動と、列車のロゴ', () => {
+  // site.js を、偽の画面で動かして、押したときに何をするかを見る
+  const press = (href: string, { reduce = false, button = 0, target = '', hash = '' } = {}) => {
+    const done: string[] = [];
+    let onClick: (e: unknown) => void = () => {};
+    const section = {
+      hasAttribute: () => false,
+      setAttribute: (k: string, v: string) => done.push(`${k}=${v}`),
+      scrollIntoView: (o?: { behavior: string }) => done.push(`scroll ${o?.behavior}`),
+      focus: () => done.push('focus'),
+    };
+    const link = { getAttribute: (k: string) => (k === 'href' ? href : target || null) };
+    const page = {
+      window: { matchMedia: () => ({ matches: reduce }) } as Record<string, unknown>,
+      document: {
+        getElementById: (id: string) => (id === 'stations' ? section : null),
+        querySelectorAll: () => [],
+        addEventListener: (type: string, fn: (e: unknown) => void) => { if (type === 'click') onClick = fn; },
+      },
+      location: { href: `https://example.test/official/lines.html${hash}`, origin: 'https://example.test', pathname: '/official/lines.html', search: '', hash },
+      history: { pushState: (_s: unknown, _t: string, url: string) => done.push(`push ${url}`) },
+      URL,
+    };
+    vm.createContext(page);
+    vm.runInContext(js, page);
+    onClick({ button, target: { closest: () => link }, preventDefault: () => done.push('stop') });
+    return done;
+  };
+
+  it('同じページの #… は、滑らかに送る(住所の # も変え、次の Tab は移った先から)', () => {
+    const smooth = ['stop', 'push #stations', 'scroll smooth', 'tabindex=-1', 'focus'];
+    expect(press('lines.html#stations')).toEqual(smooth);
+    expect(press('#stations')).toEqual(smooth);
+    expect(press('#stations', { hash: '#stations' })).toEqual(smooth.filter((x) => !x.startsWith('push'))); // 同じ場所を押し直しても、履歴は増やさない
+  });
+  it('「動きを減らす」の人は、一瞬', () => {
+    expect(press('#stations', { reduce: true })).toContain('scroll auto');
+  });
+  it('ほかのページ・行き先が無い・新しいタブ・左以外のボタンは、ブラウザに任せる', () => {
+    expect(press('trains.html#stations')).toEqual([]);
+    expect(press('lines.html')).toEqual([]);
+    expect(press('#nothing')).toEqual([]);
+    expect(press('#stations', { target: '_blank' })).toEqual([]);
+    expect(press('#stations', { button: 1 })).toEqual([]);
+  });
+  it('読み込み時の移動は、一瞬のまま(CSS の scroll-behavior を使わず、scrollToHash は指定なしで移る)', () => {
+    expect(css).not.toMatch(/scroll-behavior/);
+    expect(js).toContain('if (target) target.scrollIntoView();');
+  });
+  it('トップの列車のロゴは、そのロゴの列車のページへ', () => {
+    const logos = /<div class="logos">[\s\S]*?<\/div>/.exec(read('public', 'official', 'index.html'))![0];
+    const links = [...logos.matchAll(/<a href="train\.html\?t=([^"]+)"><img src="img\/([^"]+)"/g)];
+    expect(links.map((m) => [m[2], m[1]])).toEqual([
+      ['logo-meguri.png', 'meguri'],
+      ['logo-ayami.png', 'ayami'],
+      ['logo-sumikaze.png', 'sumikaze'],
+      ['logo-meguseat.png', 'meguri'],
+      ['logo-ayami-plus.png', 'ayami'],
+    ]);
+    for (const [, key, img] of links) {
+      const t = site.TRAINS[key];
+      expect([t.logo, ...t.logos.map((l: [string, string]) => l[0])], img).toContain(`img/${img}`);
+    }
   });
 });
 
@@ -412,7 +525,7 @@ describe('運行情報', () => {
   const keys = (code: string) => site.LINES.find((l: { code: string }) => l.code === code).keys;
   it('路線の印: Y=kanzaki・NI=kanzaki_kosoku・SC=saichi(saichi_loop も)・TC=tsuchiura・TK=takamiya', () => {
     expect(plain(site.LINES.map((l: { code: string; keys: string[] }) => [l.code, l.keys]))).toEqual([
-      ['NI', ['kanzaki_kosoku']], ['Y', ['kanzaki']], ['SC', ['saichi', 'saichi_loop']], ['TC', ['tsuchiura']], ['TK', ['takamiya']],
+      ['Y', ['kanzaki']], ['NI', ['kanzaki_kosoku']], ['SC', ['saichi', 'saichi_loop']], ['TC', ['tsuchiura']], ['TK', ['takamiya']],
     ]);
   });
   it('平常 ○ / 遅延・一部運休 ! / 運転見合わせ ×。自動解除を過ぎたものは平常', () => {

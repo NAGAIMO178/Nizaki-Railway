@@ -8,8 +8,8 @@
 
   // 路線の並び・色・運行情報の印。色は、アプリの路線色と同じ
   var LINES = [
-    { code: 'NI', keys: ['kanzaki_kosoku'], name: '神埼高速線', color: '#3b82f6' },
     { code: 'Y', keys: ['kanzaki'], name: '神埼線', color: '#8b5cf6' },
+    { code: 'NI', keys: ['kanzaki_kosoku'], name: '神埼高速線', color: '#3b82f6' },
     { code: 'SC', keys: ['saichi', 'saichi_loop'], name: '埼千環状線', color: '#ec4899' },
     { code: 'TC', keys: ['tsuchiura'], name: '土浦線', color: '#10b981' },
     { code: 'TK', keys: ['takamiya'], name: '高宮線', color: '#ea580c' }
@@ -17,13 +17,33 @@
   // 埼千環状線の一周の営業キロ。ダイヤのデータに無いので、アプリ(src/utils/diaTimetable.ts の LOOP_LENGTH_KM)と同じ値(テストで、そろいを確かめる)
   var LOOP_KM = { SC: 108.1 };
 
-  // 特急(区間と停車駅は、ダイヤのデータから読む。写真とロゴは trains.html に置く)
+  // 特急(区間・停車駅・所要時間は、ダイヤのデータから読む)
   var EXPRESS = [
     { name: '特急めぐり', parts: [{ code: 'SC', type: '特急めぐり' }, { code: 'TC', type: '特急めぐり' }] },
     { name: '特急すみかぜ', parts: [{ code: 'TK', type: '特急すみかぜ' }] },
     { name: '特急あやみ', parts: [{ code: 'SC', type: '特急あやみ' }] },
     { name: '特急Nライナー', parts: [{ code: 'Y', type: '特急(Nライナー)' }], onLine: true } // onLine: 説明に路線名を入れる
   ];
+
+  // 列車の紹介(列車の一覧と、列車ごとのページ train.html?t=…)。code がある物は各線の列車、無い物は特急。
+  // 料金と、すみかぜの車両は、アプリの予約画面の値(テストで、そろいを確かめる)。写真が無い列車は、ロゴか名前の空き枠
+  var TRAINS = {
+    meguri: {
+      name: '特急めぐり', photo: 'img/meguri.jpg', logos: [['img/logo-meguri.png', 'めぐりのロゴ'], ['img/logo-meguseat.png', 'めぐシート']],
+      seats: [['普通指定席', 1250], ['めぐシート', 2050]], note: 'めぐシートは、座席まで届く車内デリバリーを使えます。'
+    },
+    sumikaze: {
+      name: '特急すみかぜ', photo: 'img/sumikaze.jpg', logos: [['img/logo-sumikaze.png', 'すみかぜのロゴ']],
+      cars: '6両・368席(全席指定)', seats: [['普通車指定席', 1250], ['特別車', 2200]]
+    },
+    ayami: { name: '特急あやみ', logo: 'img/logo-ayami.png', logos: [['img/logo-ayami-plus.png', 'あやみ+']], seats: [['自由席', 750], ['普通車指定席', 1150], ['あやみ+', 2200]] },
+    nliner: { name: '特急Nライナー', seats: [['普通指定席', 1250]] },
+    y: { code: 'Y', photo: 'img/kanzaki-line.jpg' },
+    ni: { code: 'NI' },
+    sc: { code: 'SC' },
+    tc: { code: 'TC' },
+    tk: { code: 'TK' }
+  };
 
   // 種別の色(アプリの trainTypeStyle.ts と同じ)と、表で並べる順
   var TYPES = [
@@ -57,14 +77,18 @@
     return out;
   }
 
-  // ある路線の、ある種別(データの種別名)の列車のうち、いちばん停車駅の多い行の、停車駅名(向きは、データの1つ目の方向)
-  function longestStops(master, rows, typeName) {
+  // ある路線の、ある種別(データの種別名)の列車のうち、いちばん停車駅の多い行(向きは、データの1つ目の方向)
+  function longestRow(master, rows, typeName) {
     var ti = master.types.map(function (t) { return t[0]; }).indexOf(typeName);
     var best = null;
     rows.forEach(function (r) {
       if (r[1] !== ti || r[2] !== master.dirs[0]) return;
       if (!best || stopIdx(r).length > stopIdx(best).length) best = r;
     });
+    return best;
+  }
+  function longestStops(master, rows, typeName) {
+    var best = longestRow(master, rows, typeName);
     return best ? stopIdx(best).map(function (i) { return master.stations[i][0]; }) : [];
   }
 
@@ -78,13 +102,19 @@
     return out;
   }
 
-  // 特急の説明の2文。区間と停車駅は、ダイヤのデータから作る
-  function expressText(express, stops) {
-    var line = LINES.filter(function (l) { return l.code === express.parts[0].code; })[0].name;
-    var loop = stops.length > 1 && stops[0] === stops[stops.length - 1];
-    var section = loop ? line + 'を一周する特急です。'
-      : (express.onLine ? line + 'で' : '') + stops[0] + 'と' + stops[stops.length - 1] + 'を結ぶ特急です。';
-    return [section, '停車駅は' + stops.join('・') + 'です。'];
+  // 特急の所要時間(分。端数は切り捨て)。路線をまたぐ特急は、同じ列車(番号が同じ行)をつなぐ。
+  // 行は [番号, 種別, 向き, 経路, 始発の時刻(秒), [駅, 着, 発, …(始発の時刻からの秒)]]
+  function expressMinutes(express, masters, trains) {
+    var first = express.parts[0];
+    var last = express.parts[express.parts.length - 1];
+    var from = longestRow(masters[first.code], trains[first.code], first.type);
+    var ti = masters[last.code].types.map(function (t) { return t[0]; }).indexOf(last.type);
+    var to = first === last ? from : trains[last.code].filter(function (r) { return r[0] === from[0] && r[1] === ti; })[0];
+    return Math.floor((to[4] + to[5][to[5].length - 2] - from[4] - from[5][2]) / 60);
+  }
+  function duration(minutes) {
+    var h = Math.floor(minutes / 60);
+    return '約' + (h ? h + '時間' : '') + (minutes % 60) + '分';
   }
 
   // 路線の種別と、停車駅(種別ごとに、その路線を走る列車が停まる駅をすべて)
@@ -99,6 +129,31 @@
     return Object.keys(byType)
       .sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); })
       .map(function (t) { return { type: t, stops: byType[t] }; });
+  }
+
+  function lineOf(code) { return LINES.filter(function (l) { return l.code === code; })[0]; }
+  function trainName(key) { return TRAINS[key].code ? lineOf(TRAINS[key].code).name : TRAINS[key].name; }
+
+  // 列車ごとのページの「基本情報」の行。区間・停車駅・所要時間・種別は、ダイヤのデータから作る
+  function trainRows(key, masters, trains) {
+    var t = TRAINS[key];
+    if (t.code) {
+      var m = masters[t.code];
+      var first = m.stations[0][0];
+      return [
+        ['区間', m.loop ? '環状(' + first + 'から一周)' : first + '〜' + m.stations[m.stations.length - 1][0]],
+        ['種別', stopPattern(m, trains[t.code]).map(function (p) { return p.type; }).join('・')]
+      ];
+    }
+    var express = EXPRESS.filter(function (x) { return x.name === t.name; })[0];
+    var stops = expressStops(express, masters, trains);
+    var line = lineOf(express.parts[0].code).name;
+    var loop = stops.length > 1 && stops[0] === stops[stops.length - 1];
+    return [
+      ['運行区間', loop ? line + 'を一周' : stops[0] + '〜' + stops[stops.length - 1] + (express.onLine ? '(' + line + ')' : '')],
+      ['所要時間', (loop ? '一周 ' : '') + duration(expressMinutes(express, masters, trains))],
+      ['停車駅', stops.join('・')]
+    ].concat(t.cars ? [['車両', t.cars]] : []);
   }
 
   // 路線の営業キロ(環状線は一周)
@@ -300,21 +355,7 @@
   }
 
   function renderTrains(masters, trains) {
-    EXPRESS.forEach(function (x) {
-      var box = document.querySelector('[data-express="' + x.name + '"]');
-      if (!box) return;
-      var text = expressText(x, expressStops(x, masters, trains));
-      box.querySelector('[data-section]').textContent = text[0];
-      box.querySelector('[data-stops]').textContent = text[1];
-    });
-
-    var list = byId('line-types');
     var tables = byId('stop-tables');
-    LINES.filter(function (l) { return masters[l.code]; }).forEach(function (line) {
-      var types = stopPattern(masters[line.code], trains[line.code]).map(function (p) { return p.type; });
-      list.appendChild(el('li', { color: line.color }, [el('a', { href: '#stops-' + line.code }, [el('b', { text: line.name }), el('span', { text: types.join('・') })])]));
-    });
-
     LINES.filter(function (l) { return masters[l.code]; }).forEach(function (line) {
       var m = masters[line.code];
       var pattern = stopPattern(m, trains[line.code]);
@@ -335,6 +376,81 @@
       ].concat(STOP_NOTES[line.code] ? [el('p', { class: 'stop-note', text: STOP_NOTES[line.code] })] : [])));
     });
     scrollToHash();
+  }
+
+  // ---------- 列車の一覧と、列車ごとのページ ----------
+  var trainHref = function (key) { return 'train.html?t=' + key; };
+  // 写真があれば写真。無ければ、ロゴか名前の空き枠(各線は、路線の色の帯を上に引く)。
+  // noName: 下に名前を出すタイルでは、枠の中に名前を入れない
+  function face(key, alt, noName) {
+    var t = TRAINS[key];
+    if (t.photo) return el('span', { class: 'face' }, [el('img', { src: t.photo, alt: alt })]);
+    var box = el('span', t.code ? { class: 'face empty line', color: lineOf(t.code).color } : { class: 'face empty' });
+    if (t.logo) box.appendChild(el('img', { src: t.logo, alt: '' }));
+    if (!noName) box.appendChild(el('b', { text: trainName(key) }));
+    return box;
+  }
+  function tile(key) {
+    var picture = face(key, '', true);
+    picture.setAttribute('aria-hidden', 'true'); // 名前は、下の文字で読む
+    return el('li', {}, [el('a', { href: trainHref(key) }, [picture, el('span', { class: 'mcap', text: trainName(key) })])]);
+  }
+  // 流れる写真の1段。1組を、段の半分が画面より広くなるまで並べ、同じものをもう半分並べて、切れ目なく流す。
+  // 2組目からは写し(読み上げと Tab の移動の対象にしない)
+  function buildFlow(track) {
+    var keys = track.getAttribute('data-keys').split(',');
+    var cell = window.matchMedia && window.matchMedia('(min-width: 768px)').matches ? 308 : 208; // 1枚の幅 + 間(site.css の .mq a)
+    var view = Math.max(window.innerWidth || 0, window.screen ? window.screen.width : 0); // 窓を後から広げても、途切れない
+    var times = Math.max(1, Math.ceil(view / (cell * keys.length)));
+    for (var n = 0; n < times * 2; n++) {
+      keys.forEach(function (key) {
+        var a = el('a', { href: trainHref(key), 'aria-label': trainName(key) }, [face(key, '')]);
+        if (TRAINS[key].photo) a.appendChild(el('span', { class: 'veil', 'aria-hidden': 'true', text: trainName(key) }));
+        if (n > 0) {
+          a.setAttribute('class', 'copy');
+          a.setAttribute('aria-hidden', 'true');
+          a.setAttribute('tabindex', '-1');
+        }
+        track.appendChild(a);
+      });
+    }
+    track.style.animationDuration = (keys.length * times * 8) + 's';
+  }
+  function setupTrainList() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tiles]'), function (list) {
+      list.getAttribute('data-tiles').split(',').forEach(function (key) { list.appendChild(tile(key)); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-keys]'), buildFlow);
+  }
+
+  var yen = function (n) { return String(n).replace(/\B(?=(\d{3})+$)/g, ',') + '円'; };
+  function factRow(head, text) { return el('tr', {}, [el('th', { scope: 'row', text: head }), el('td', { text: text })]); }
+  // 列車ごとのページ。知らない名前は、特急めぐり
+  function renderTrainPage(box, key) {
+    if (!Object.prototype.hasOwnProperty.call(TRAINS, key)) key = 'meguri';
+    var t = TRAINS[key];
+    var express = !t.code;
+    var name = trainName(key);
+    var add = function (node) { box.appendChild(node); };
+    var group = function (text) { add(el('h2', { class: 'group', text: text })); };
+    document.title = name + ' | 神埼鉄道グループ';
+    var facts = el('tbody');
+    add(el('h1', { class: 'title', text: express ? name : name + 'の列車' }));
+    group('基本情報');
+    add(el('div', { class: 'basic' }, [el('div', {}, [face(key, name)]), el('table', {}, [facts])]));
+    if (t.logos) add(el('div', { class: 'mlogos' }, t.logos.map(function (l) { return el('img', { src: l[0], alt: l[1] }); })));
+    var acts = [['時刻表', '../'], ['運行情報', 'index.html#h-status']].concat(express ? [['アプリで予約', '../']] : []);
+    add(el('div', { class: 'acts' }, acts.map(function (a) { return el('a', { href: a[1], text: a[0] }); })));
+    if (t.seats) {
+      group('座席と特急料金');
+      add(el('table', { class: 'fee' }, [el('tbody', {}, t.seats.map(function (s) { return factRow(s[0], yen(s[1])); }))]));
+      if (t.note) add(el('p', { class: 'small', text: t.note }));
+      add(el('p', { class: 'small', text: '乗車券の運賃が別にかかります。' }));
+    }
+    group(express ? 'ほかの特急' : 'ほかの路線の列車');
+    add(el('ul', { class: 'tiles' }, Object.keys(TRAINS).filter(function (k) { return k !== key && !TRAINS[k].code === express; }).map(tile)));
+    add(el('div', { class: 'center' }, [el('a', { class: 'back', href: 'trains.html', text: '‹ 列車一覧に戻る' })]));
+    return { key: key, facts: facts };
   }
 
   function renderKm(masters) {
@@ -481,10 +597,34 @@
     show(0, true);
   }
 
+  // 同じページの中の移動は、滑らかに送る。ほかのページから #… で来たとき(読み込み時の移動と scrollToHash)は、
+  // 一瞬のまま(CSS の scroll-behavior は使わない)。「動きを減らす」の人も一瞬。
+  // メニューの中のリンクは、setupMenu が先に一覧を閉じてから、ここに来る(閉じたあとの位置へ送る)
+  function setupJump() {
+    document.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var link = e.target.closest && e.target.closest('a[href]');
+      if (!link || link.getAttribute('target')) return;
+      var to = new URL(link.getAttribute('href'), location.href);
+      if (to.origin !== location.origin || to.pathname !== location.pathname || to.search !== location.search) return;
+      var target = to.hash && byId(to.hash.slice(1));
+      if (!target) return;
+      e.preventDefault();
+      if (location.hash !== to.hash) history.pushState(null, '', to.hash);
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+      // 次の Tab が、移った先から始まるようにする(ブラウザの #… の移動と同じ)
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+    });
+  }
+
   function start() {
     setupMenu();
+    setupJump();
     setupSlides();
     setupCards();
+    setupTrainList();
     loadStatus();
     if (byId('linelist')) loadMasters().then(renderLines).catch(function () { showError('linelist'); });
     if (byId('km-table')) loadMasters().then(renderKm).catch(function () { showError('km-table'); });
@@ -492,6 +632,12 @@
       loadAll()
         .then(function (d) { renderTrains(d.masters, d.trains); })
         .catch(function () { showError('stop-tables'); });
+    }
+    if (byId('train')) {
+      var page = renderTrainPage(byId('train'), new URLSearchParams(location.search).get('t'));
+      loadAll()
+        .then(function (d) { trainRows(page.key, d.masters, d.trains).forEach(function (r) { page.facts.appendChild(factRow(r[0], r[1])); }); })
+        .catch(function () { showError('train'); });
     }
     if (byId('station')) {
       var name = new URLSearchParams(location.search).get('name') || '';
@@ -502,7 +648,7 @@
   }
 
   // テストと、画面の確認(運行情報の3つの印を出してみる)に使う
-  window.NizakiSite = { LINES: LINES, LOOP_KM: LOOP_KM, EXPRESS: EXPRESS, displayType: displayType, expressStops: expressStops, expressText: expressText, stopPattern: stopPattern, lineKm: lineKm, statusOf: statusOf, renderStatus: renderStatus, stationInfo: stationInfo, otherLinesOf: otherLinesOf, stationHref: stationHref, slideOffset: slideOffset, splitLatin: splitLatin, STOP_NOTES: STOP_NOTES };
+  window.NizakiSite = { LINES: LINES, LOOP_KM: LOOP_KM, EXPRESS: EXPRESS, displayType: displayType, expressStops: expressStops, TRAINS: TRAINS, trainRows: trainRows, stopPattern: stopPattern, lineKm: lineKm, statusOf: statusOf, renderStatus: renderStatus, stationInfo: stationInfo, otherLinesOf: otherLinesOf, stationHref: stationHref, slideOffset: slideOffset, splitLatin: splitLatin, STOP_NOTES: STOP_NOTES };
 
   if (typeof document !== 'undefined' && document.getElementById) start();
 })();
