@@ -615,6 +615,66 @@
     root.addEventListener('focusout', function (e) { if (!root.contains(e.relatedTarget)) hold('focus', false); });
     document.addEventListener('visibilitychange', function () { hold('hidden', document.hidden); });
 
+    // 画像を指(マウスのドラッグも同じ)でなぞって切り替える。画像が指についてきて、離すと、一定以上動いていれば隣へ、足りなければ戻る。
+    // 縦のスクロールは奪わない(CSS の touch-action: pan-y)。なぞったあとの click は、画像のリンクに通さない
+    var view = root.querySelector('.view');
+    var drag = null; // { id, x, y, t, dx, on }: on は、横になぞり始めたあと
+    var suppress = false;
+    function place(dx) {
+      slides.forEach(function (s, i) {
+        s.style.transform = 'translateX(calc(' + slideOffset(i, cur, n) * 100 + '% + ' + dx + 'px))';
+      });
+    }
+    function endDrag(e, cancelled) {
+      var d = drag;
+      if (!d || e.pointerId !== d.id) return;
+      drag = null;
+      if (!d.on) return;
+      suppress = true;
+      setTimeout(function () { suppress = false; }, 50);
+      var dt = Math.max(1, Date.now() - d.t);
+      var far = Math.abs(d.dx) > Math.min(80, view.clientWidth * 0.2);
+      var fast = Math.abs(d.dx) > 24 && Math.abs(d.dx) / dt > 0.4;
+      slides.forEach(function (s) { s.style.transition = ''; });
+      void view.offsetWidth;
+      holds.drag = false;
+      show(cur + (!cancelled && (far || fast) ? (d.dx < 0 ? 1 : -1) : 0)); // show が、自動切り替えの数えなおしもする
+    }
+    if (view) {
+      view.addEventListener('pointerdown', function (e) {
+        if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        suppress = false;
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, on: false };
+      });
+      view.addEventListener('pointermove', function (e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        var dx = e.clientX - drag.x;
+        var dy = e.clientY - drag.y;
+        if (!drag.on) {
+          if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; } // 縦の動きは、ページのスクロールに任せる
+          if (Math.abs(dx) < 8) return;
+          drag.on = true;
+          drag.x = e.clientX; // ここから、画像がついてくる
+          dx = 0;
+          holds.drag = true;
+          clearTimeout(timer);
+          slides.forEach(function (s) { s.style.transition = 'none'; });
+          try { view.setPointerCapture(e.pointerId); } catch (err) { /* 取れなくても、画像の上では動く */ }
+        }
+        var w = view.clientWidth;
+        drag.dx = Math.max(-w, Math.min(w, dx));
+        place(drag.dx);
+      });
+      view.addEventListener('pointerup', function (e) { endDrag(e, false); });
+      view.addEventListener('pointercancel', function (e) { endDrag(e, true); });
+      view.addEventListener('dragstart', function (e) { e.preventDefault(); }); // 画像やリンクを、ブラウザの「ドラッグ」で持ち上げない
+      root.addEventListener('click', function (e) {
+        if (!suppress) return;
+        e.preventDefault();
+        e.stopPropagation();
+      }, true);
+    }
+
     holds.hidden = document.hidden;
     pager.hidden = false;
     show(0, true);

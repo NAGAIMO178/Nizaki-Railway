@@ -31,6 +31,8 @@ ul { list-style: none; }
 /* トップの大きな画像: 4枚が数秒ごとに横へ切り替わる。比率は 16:9 にそろえる(スタンプラリーの文字が切れない。写真は空と地面だけが切れる) */
 .slides { max-width: 1040px; margin: 0 auto; }
 .view { position: relative; overflow: hidden; aspect-ratio: 16 / 9; background: #eef1f6; }
+.view { touch-action: pan-y; user-select: none; -webkit-user-select: none; } /* 指で左右になぞれる(縦のスクロールはそのまま)。なぞって、画像を選んだり持ち上げたりしない */
+.view a, .view img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .track { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 .slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform: translateX(100%); transition: transform .5s ease; }
 .slide:first-child { transform: none; } /* 動かない環境では、1枚目だけが見える */
