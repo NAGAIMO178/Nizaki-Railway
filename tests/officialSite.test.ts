@@ -299,6 +299,18 @@ describe('トップの大きな画像', () => {
     expect(js).toContain("e.target.matches(':focus-visible')");
     expect(js).not.toMatch(/setInterval/);
   });
+  it('指・マウスのドラッグで切り替える。縦のスクロールは奪わない。なぞったあとは、リンクに飛ばない。選択・持ち上げをしない', () => {
+    const fn = /function setupSlides\(\)[\s\S]*?\n  \}\n/.exec(js)![0];
+    for (const ev of ["'pointerdown'", "'pointermove'", "'pointerup'", "'pointercancel'", "'dragstart'"]) expect(fn).toContain(ev);
+    expect(fn).toContain("show(cur + (!cancelled && (far || fast) ? (d.dx < 0 ? 1 : -1) : 0));"); // 左へなぞると次、右へなぞると前。足りなければ戻る
+    expect(fn).toContain("Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)"); // 縦の動きは手放す
+    expect(fn).toMatch(/addEventListener\('click', function \(e\) \{\s*if \(!suppress\) return;\s*e\.preventDefault\(\);[\s\S]*?\}, true\);/);
+    expect(fn).toContain("holds.drag = true;");
+    expect(fn).not.toMatch(/prefers-reduced-motion/); // 「動きを減らす」でも動く
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(rules).toMatch(/\.view \{ touch-action: pan-y; user-select: none;/);
+    expect(rules).toMatch(/\.view a, \.view img \{ -webkit-user-drag: none;/);
+  });
   it('左右のボタンと、今どれかの印(四角)。動かない環境では、ボタンを出さず1枚目だけ見える', () => {
     expect(hero).toContain('<div class="pager" hidden>');
     expect(hero).toContain('data-step="-1" aria-label="前の画像"');
