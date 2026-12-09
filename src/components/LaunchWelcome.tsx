@@ -121,6 +121,7 @@ interface LaunchWelcomeProps {
   isLoggedIn: boolean;
   onClaim: () => Promise<{ added: boolean; points: number } | null>;
   onStep: (step: WelcomeStep) => void; // 案内が説明している場所を、後ろで開く
+  onClosed?: () => void; // 案内や受け取りの画面を閉じた
   onLogin: () => void; // 案内の途中から、ログインの画面を開く
   loginOpen: boolean; // ログインの画面が開いているあいだは、案内のカードを隠す(案内の途中の状態は、そのまま)
   replayKey: number; // 増えるたびに、案内を、最初から見せる(メニューの「NIZAKI 2.0 のご案内」)
@@ -128,7 +129,7 @@ interface LaunchWelcomeProps {
 
 type Result = { kind: 'got'; points: number } | { kind: 'already' } | { kind: 'fail' };
 
-export const LaunchWelcome: React.FC<LaunchWelcomeProps> = ({ cloudOn, ready, error, claimedEvents, isLoggedIn, onClaim, onStep, onLogin, loginOpen, replayKey }) => {
+export const LaunchWelcome: React.FC<LaunchWelcomeProps> = ({ cloudOn, ready, error, claimedEvents, isLoggedIn, onClaim, onStep, onClosed, onLogin, loginOpen, replayKey }) => {
   const [tourSeen, setTourSeen] = useState(readTourSeen);
   const [bonusLater, setBonusLater] = useState(readBonusLater);
   const [index, setIndex] = useState(0);
@@ -208,6 +209,7 @@ export const LaunchWelcome: React.FC<LaunchWelcomeProps> = ({ cloudOn, ready, er
     setTourSeen(true);
     setReplaying(false);
     setIndex(0);
+    onClosed?.();
   };
   const close = () => {
     if (openedPlaceRef.current) {
@@ -222,6 +224,7 @@ export const LaunchWelcome: React.FC<LaunchWelcomeProps> = ({ cloudOn, ready, er
     }
     setReplaying(false);
     setResult(null);
+    onClosed?.();
   };
   const next = () => {
     if (index + 1 < total) setIndex(index + 1);
