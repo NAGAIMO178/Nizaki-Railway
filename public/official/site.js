@@ -30,14 +30,36 @@
   var TRAINS = {
     meguri: {
       name: '特急めぐり', photo: 'img/meguri.jpg', logos: [['img/logo-meguri.png', 'めぐりのロゴ'], ['img/logo-meguseat.png', 'めぐシート']],
-      seats: [['普通指定席', 1250], ['めぐシート', 2050]], note: 'めぐシートは、座席まで届く車内デリバリーを使えます。'
+      seats: [['普通指定席', 1250], ['めぐシート', 2050]], note: 'めぐシートは、座席まで届く車内デリバリーを使えます。',
+      specs: [['形式', 'N5000系'], ['最高速度', '140km/h'], ['デビュー', '5月30日']],
+      features: [
+        'ツーマン(手動運転)で運行します。',
+        '内装は、チャコールグレーとネイビーの「アーバン・スレート」です。',
+        '4号車にプレミアム座席「めぐシート」があります。',
+        '地磁気観測施設の近くの交直切り替えでは、バッテリー駆動に自動で切り替わります。車内の照明とWi-Fiは切れません。'
+      ]
     },
     sumikaze: {
       name: '特急すみかぜ', photo: 'img/sumikaze.jpg', logos: [['img/logo-sumikaze.png', 'すみかぜのロゴ']],
       cars: '6両・368席(全席指定)', seats: [['普通車指定席', 1250], ['特別車', 2200]]
     },
-    ayami: { name: '特急あやみ', logo: 'img/logo-ayami.png', logos: [['img/logo-ayami-plus.png', 'あやみ+']], seats: [['自由席', 750], ['普通車指定席', 1150], ['あやみ+', 2200]] },
-    nliner: { name: '特急Nライナー', seats: [['普通指定席', 1250]] },
+    ayami: {
+      name: '特急あやみ', logo: 'img/logo-ayami.png', logos: [['img/logo-ayami-plus.png', 'あやみ+']], seats: [['自由席', 750], ['普通車指定席', 1150], ['あやみ+', 2200]],
+      specs: [['形式', 'N6000系'], ['最高速度', '130km/h']],
+      features: [
+        'ツーマン(手動運転)で運行します。',
+        '「雅」と「桜」をテーマにしたデザインです。',
+        '1号車は特別車「あやみ+」です。調光ガラス「AYAMI Smart Window」を搭載し、クリア・スモーク・ナイトに切り替えられます。'
+      ]
+    },
+    nliner: {
+      name: '特急Nライナー', seats: [['普通指定席', 1250]],
+      specs: [['形式', 'N2000系'], ['最高速度', '125km/h(営業最高速度)']],
+      features: [
+        'ロングシートとクロスシートが自動で切り替わるL/C座席です。ライナーとして走るときは、全車座席指定のクロスシートになります。',
+        'ATOを搭載し、ワンマン運転に対応します。'
+      ]
+    },
     y: { code: 'Y', photo: 'img/kanzaki-line.jpg' },
     ni: { code: 'NI' },
     sc: { code: 'SC' },
@@ -153,7 +175,7 @@
       ['運行区間', loop ? line + 'を一周' : stops[0] + '〜' + stops[stops.length - 1] + (express.onLine ? '(' + line + ')' : '')],
       ['所要時間', (loop ? '一周 ' : '') + duration(expressMinutes(express, masters, trains))],
       ['停車駅', stops.join('・')]
-    ].concat(t.cars ? [['車両', t.cars]] : []);
+    ].concat(t.cars ? [['車両', t.cars]] : []).concat(t.specs || []);
   }
 
   // 路線の営業キロ(環状線は一周)
@@ -445,6 +467,10 @@
       add(el('table', { class: 'fee' }, [el('tbody', {}, t.seats.map(function (s) { return factRow(s[0], yen(s[1])); }))]));
       if (t.note) add(el('p', { class: 'small', text: t.note }));
       add(el('p', { class: 'small', text: '乗車券の運賃が別にかかります。' }));
+    }
+    if (t.features) {
+      group('車両の特徴');
+      add(el('ul', { class: 'feat' }, t.features.map(function (f) { return el('li', { text: f }); })));
     }
     group(express ? 'ほかの特急' : 'ほかの路線の列車');
     add(el('ul', { class: 'tiles' }, Object.keys(TRAINS).filter(function (k) { return k !== key && !TRAINS[k].code === express; }).map(tile)));
