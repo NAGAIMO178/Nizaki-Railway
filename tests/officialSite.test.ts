@@ -216,10 +216,11 @@ describe('画面の並び', () => {
     expect(site.TRAINS.sumikaze.cars).toBe(`${SUMIKAZE.cars}両・${SUMIKAZE_TOTAL_SEATS}席(全席指定)`);
     expect(Object.keys(site.TRAINS).filter((k) => site.TRAINS[k].cars)).toEqual(['sumikaze']);
   });
-  it('特急Nライナーの写真: 車両の前面が左寄りなので、この1枚だけ、切り抜きの位置を左に寄せる', () => {
+  it('特急Nライナーと神埼高速線の写真: 車両の前面が左寄りなので、この2枚だけ、切り抜きの位置を左に寄せる', () => {
     expect(site.TRAINS.nliner.photo).toBe('img/nliner.jpg');
-    expect(css).toContain('.face img[src="img/nliner.jpg"] { object-position: 10% 50%; }');
-    expect(css.match(/\.face img\[src=/g)).toHaveLength(1);
+    expect(site.TRAINS.ni.photo).toBe('img/kosoku-line.jpg');
+    expect(css).toContain('.face img[src="img/nliner.jpg"], .face img[src="img/kosoku-line.jpg"] { object-position: 10% 50%; }');
+    expect(css.match(/\.face img\[src=/g)).toHaveLength(2);
   });
   it('列車の写真とロゴは、img/ にある。表記は「めぐシート」', () => {
     const files = fs.readdirSync(path.join(root, 'public', 'official', 'img'));

@@ -61,7 +61,7 @@
       ]
     },
     y: { code: 'Y', photo: 'img/kanzaki-line.jpg' },
-    ni: { code: 'NI' },
+    ni: { code: 'NI', photo: 'img/kosoku-line.jpg' },
     sc: { code: 'SC' },
     tc: { code: 'TC' },
     tk: { code: 'TK' }
