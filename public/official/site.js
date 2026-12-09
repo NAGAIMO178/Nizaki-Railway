@@ -30,14 +30,36 @@
   var TRAINS = {
     meguri: {
       name: '特急めぐり', photo: 'img/meguri.jpg', logos: [['img/logo-meguri.png', 'めぐりのロゴ'], ['img/logo-meguseat.png', 'めぐシート']],
-      seats: [['普通指定席', 1250], ['めぐシート', 2050]], note: 'めぐシートは、座席まで届く車内デリバリーを使えます。'
+      seats: [['普通指定席', 1250], ['めぐシート', 2050]], note: 'めぐシートは、座席まで届く車内デリバリーを使えます。',
+      specs: [['形式', 'N5000系'], ['最高速度', '140km/h(土浦線)'], ['デビュー', '5月30日']],
+      features: [
+        'ツーマン(手動運転)で運行します。',
+        '内装は、チャコールグレーとネイビーの「アーバン・スレート」です。',
+        '4号車にプレミアム座席「めぐシート」があります。',
+        '地磁気観測施設の近くの交直切り替えでは、バッテリー駆動に自動で切り替わります。車内の照明とWi-Fiは切れません。'
+      ]
     },
     sumikaze: {
       name: '特急すみかぜ', photo: 'img/sumikaze.jpg', logos: [['img/logo-sumikaze.png', 'すみかぜのロゴ']],
       cars: '6両・368席(全席指定)', seats: [['普通車指定席', 1250], ['特別車', 2200]]
     },
-    ayami: { name: '特急あやみ', logo: 'img/logo-ayami.png', logos: [['img/logo-ayami-plus.png', 'あやみ+']], seats: [['自由席', 750], ['普通車指定席', 1150], ['あやみ+', 2200]] },
-    nliner: { name: '特急Nライナー', seats: [['普通指定席', 1250]] },
+    ayami: {
+      name: '特急あやみ', logo: 'img/logo-ayami.png', logos: [['img/logo-ayami-plus.png', 'あやみ+']], seats: [['自由席', 750], ['普通車指定席', 1150], ['あやみ+', 2200]],
+      specs: [['形式', 'N6000系'], ['最高速度', '130km/h']],
+      features: [
+        'ツーマン(手動運転)で運行します。',
+        '「雅」と「桜」をテーマにしたデザインです。',
+        '1号車は特別車「あやみ+」です。調光ガラス「AYAMI Smart Window」を搭載し、クリア・スモーク・ナイトに切り替えられます。'
+      ]
+    },
+    nliner: {
+      name: '特急Nライナー', seats: [['普通指定席', 1250]],
+      specs: [['形式', 'N2000系'], ['最高速度', '110km/h(営業最高速度)']],
+      features: [
+        'ロングシートとクロスシートが自動で切り替わるL/C座席です。ライナーとして走るときは、全車座席指定のクロスシートになります。',
+        'ATOを搭載し、ワンマン運転に対応します。'
+      ]
+    },
     y: { code: 'Y', photo: 'img/kanzaki-line.jpg' },
     ni: { code: 'NI' },
     sc: { code: 'SC' },
@@ -153,7 +175,7 @@
       ['運行区間', loop ? line + 'を一周' : stops[0] + '〜' + stops[stops.length - 1] + (express.onLine ? '(' + line + ')' : '')],
       ['所要時間', (loop ? '一周 ' : '') + duration(expressMinutes(express, masters, trains))],
       ['停車駅', stops.join('・')]
-    ].concat(t.cars ? [['車両', t.cars]] : []);
+    ].concat(t.cars ? [['車両', t.cars]] : []).concat(t.specs || []);
   }
 
   // 路線の営業キロ(環状線は一周)
@@ -446,6 +468,10 @@
       if (t.note) add(el('p', { class: 'small', text: t.note }));
       add(el('p', { class: 'small', text: '乗車券の運賃が別にかかります。' }));
     }
+    if (t.features) {
+      group('車両の特徴');
+      add(el('ul', { class: 'feat' }, t.features.map(function (f) { return el('li', { text: f }); })));
+    }
     group(express ? 'ほかの特急' : 'ほかの路線の列車');
     add(el('ul', { class: 'tiles' }, Object.keys(TRAINS).filter(function (k) { return k !== key && !TRAINS[k].code === express; }).map(tile)));
     add(el('div', { class: 'center' }, [el('a', { class: 'back', href: 'trains.html', text: '‹ 列車一覧に戻る' })]));
@@ -588,6 +614,66 @@
     root.addEventListener('focusin', function (e) { if (e.target.matches(':focus-visible')) hold('focus', true); });
     root.addEventListener('focusout', function (e) { if (!root.contains(e.relatedTarget)) hold('focus', false); });
     document.addEventListener('visibilitychange', function () { hold('hidden', document.hidden); });
+
+    // 画像を指(マウスのドラッグも同じ)でなぞって切り替える。画像が指についてきて、離すと、一定以上動いていれば隣へ、足りなければ戻る。
+    // 縦のスクロールは奪わない(CSS の touch-action: pan-y)。なぞったあとの click は、画像のリンクに通さない
+    var view = root.querySelector('.view');
+    var drag = null; // { id, x, y, t, dx, on }: on は、横になぞり始めたあと
+    var suppress = false;
+    function place(dx) {
+      slides.forEach(function (s, i) {
+        s.style.transform = 'translateX(calc(' + slideOffset(i, cur, n) * 100 + '% + ' + dx + 'px))';
+      });
+    }
+    function endDrag(e, cancelled) {
+      var d = drag;
+      if (!d || e.pointerId !== d.id) return;
+      drag = null;
+      if (!d.on) return;
+      suppress = true;
+      setTimeout(function () { suppress = false; }, 50);
+      var dt = Math.max(1, Date.now() - d.t);
+      var far = Math.abs(d.dx) > Math.min(80, view.clientWidth * 0.2);
+      var fast = Math.abs(d.dx) > 24 && Math.abs(d.dx) / dt > 0.4;
+      slides.forEach(function (s) { s.style.transition = ''; });
+      void view.offsetWidth;
+      holds.drag = false;
+      show(cur + (!cancelled && (far || fast) ? (d.dx < 0 ? 1 : -1) : 0)); // show が、自動切り替えの数えなおしもする
+    }
+    if (view) {
+      view.addEventListener('pointerdown', function (e) {
+        if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        suppress = false;
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, on: false };
+      });
+      view.addEventListener('pointermove', function (e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        var dx = e.clientX - drag.x;
+        var dy = e.clientY - drag.y;
+        if (!drag.on) {
+          if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; } // 縦の動きは、ページのスクロールに任せる
+          if (Math.abs(dx) < 8) return;
+          drag.on = true;
+          drag.x = e.clientX; // ここから、画像がついてくる
+          dx = 0;
+          holds.drag = true;
+          clearTimeout(timer);
+          slides.forEach(function (s) { s.style.transition = 'none'; });
+          try { view.setPointerCapture(e.pointerId); } catch (err) { /* 取れなくても、画像の上では動く */ }
+        }
+        var w = view.clientWidth;
+        drag.dx = Math.max(-w, Math.min(w, dx));
+        place(drag.dx);
+      });
+      view.addEventListener('pointerup', function (e) { endDrag(e, false); });
+      view.addEventListener('pointercancel', function (e) { endDrag(e, true); });
+      view.addEventListener('dragstart', function (e) { e.preventDefault(); }); // 画像やリンクを、ブラウザの「ドラッグ」で持ち上げない
+      root.addEventListener('click', function (e) {
+        if (!suppress) return;
+        e.preventDefault();
+        e.stopPropagation();
+      }, true);
+    }
 
     holds.hidden = document.hidden;
     pager.hidden = false;
