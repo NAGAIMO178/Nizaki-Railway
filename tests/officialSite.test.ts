@@ -250,7 +250,7 @@ describe('画面の並び', () => {
     for (const attr of ["'aria-hidden', 'true'", "'tabindex', '-1'"]) expect(fn).toContain(`a.setAttribute(${attr});`);
   });
   it('列車ごとのページのボタン: 時刻表と予約はアプリ、運行情報はトップの運行情報', () => {
-    expect(js).toContain("var acts = [['時刻表', '../'], ['運行情報', 'index.html#h-status']].concat(express ? [['アプリで予約', '../']] : []);");
+    expect(js).toContain("var acts = [['時刻表', '../?go=timetable'], ['運行情報', 'index.html#h-status']].concat(express ? [['アプリで予約', '../?go=reservation']] : []);");
     expect(read('public', 'official', 'index.html')).toContain('id="h-status"');
   });
   it('路線の順は、どこでも 神埼線→神埼高速線→埼千環状線→土浦線→高宮線', () => {

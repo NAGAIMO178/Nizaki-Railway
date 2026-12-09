@@ -18,6 +18,7 @@ import { LazyOnOpen } from './components/LazyOnOpen';
 import { LazyBoundary } from './components/LazyBoundary';
 import { lazyScreen, prefetchScreens } from './utils/lazyScreen';
 import { LaunchWelcome, LAUNCH_BONUS_ID, WelcomeStep } from './components/LaunchWelcome';
+import { startTabFromSearch, urlWithoutGo } from './utils/startTab';
 import { MOCK_LINES, MOCK_EQUIP_ITEMS } from './data/mockData';
 import { POINT_CODES, normalizePointCode } from './data/pointCodes';
 import { getLocalDateString, isOrderExpired } from './utils/orderExpiry';
@@ -116,7 +117,15 @@ const readStoredOrder = (email?: string | null): { order: ActiveOrder | null; ex
 };
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<TabType>('home');
+  // 公式サイトからのリンク(?go=…)で開いたときは、そのタブから始める。指定は一度使ったら URL から外す
+  const [startTab] = useState(() => startTabFromSearch(window.location.search));
+  const [activeTab, setActiveTab] = useState<TabType>(startTab ?? 'home');
+  // 公開日の案内は、ホームなどを開き直すので、閉じたあとに、指定のタブへ一度だけ戻す
+  const startTabRef = React.useRef(startTab);
+  React.useEffect(() => {
+    const next = urlWithoutGo(window.location.href);
+    if (next) window.history.replaceState(window.history.state, '', next);
+  }, []);
 
   // ホームを出したあと、手が空いたときに、ほかの画面を裏で読み込んでおく(開いたときに待たずに出る)。管理者画面とミステリーは、使う人が少ないので、先読みしない
   React.useEffect(
@@ -1179,6 +1188,10 @@ export default function App() {
         isLoggedIn={isLoggedIn}
         onClaim={() => cloud.earnEvent(LAUNCH_BONUS_ID)}
         onStep={handleWelcomeStep}
+        onClosed={() => {
+          if (startTabRef.current) setActiveTab(startTabRef.current);
+          startTabRef.current = null;
+        }}
         onLogin={() => {
           setLoginReason('NIZAKI IDでログインまたは新規会員登録を行います。');
           setPendingAction(null);

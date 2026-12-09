@@ -460,7 +460,7 @@
     group('基本情報');
     add(el('div', { class: 'basic' }, [el('div', {}, [face(key, name)]), el('table', {}, [facts])]));
     if (t.logos) add(el('div', { class: 'mlogos' }, t.logos.map(function (l) { return el('img', { src: l[0], alt: l[1] }); })));
-    var acts = [['時刻表', '../'], ['運行情報', 'index.html#h-status']].concat(express ? [['アプリで予約', '../']] : []);
+    var acts = [['時刻表', '../?go=timetable'], ['運行情報', 'index.html#h-status']].concat(express ? [['アプリで予約', '../?go=reservation']] : []);
     add(el('div', { class: 'acts' }, acts.map(function (a) { return el('a', { href: a[1], text: a[0] }); })));
     if (t.seats) {
       group('座席と特急料金');
