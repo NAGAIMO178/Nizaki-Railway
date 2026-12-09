@@ -81,7 +81,9 @@ describe('ページ', () => {
     expect(css).not.toMatch(/\.top[^{]*\{[^}]*background/);
   });
   it('画像は、img/ にある物だけを使い、使わない画像・路線図の画像を置かない', () => {
-    const used = new Set(PAGES.flatMap((p) => [...read('public', 'official', p).matchAll(/src="img\/([^"]+)"/g)].map((m) => m[1])));
+    // ページに直接書いた画像と、site.js から出す画像(列車の写真とロゴ)
+    const used = new Set(PAGES.flatMap((p) => [...read('public', 'official', p).matchAll(/src="img\/([^"]+)"/g)].map((m) => m[1]))
+      .concat([...js.matchAll(/'img\/([^']+)'/g)].map((m) => m[1])));
     const files = fs.readdirSync(path.join(root, 'public', 'official', 'img')).filter((f) => !f.startsWith('.'));
     expect(files.sort()).toEqual([...used].sort());
     expect(files.filter((f) => f.startsWith('map'))).toEqual([]);
@@ -213,6 +215,11 @@ describe('画面の並び', () => {
     expect(seats('sumikaze')).toEqual([['普通車指定席', SUMIKAZE.fees.reserved], ['特別車', SUMIKAZE.fees.special]]);
     expect(site.TRAINS.sumikaze.cars).toBe(`${SUMIKAZE.cars}両・${SUMIKAZE_TOTAL_SEATS}席(全席指定)`);
     expect(Object.keys(site.TRAINS).filter((k) => site.TRAINS[k].cars)).toEqual(['sumikaze']);
+  });
+  it('特急Nライナーの写真: 車両の前面が左寄りなので、この1枚だけ、切り抜きの位置を左に寄せる', () => {
+    expect(site.TRAINS.nliner.photo).toBe('img/nliner.jpg');
+    expect(css).toContain('.face img[src="img/nliner.jpg"] { object-position: 10% 50%; }');
+    expect(css.match(/\.face img\[src=/g)).toHaveLength(1);
   });
   it('列車の写真とロゴは、img/ にある。表記は「めぐシート」', () => {
     const files = fs.readdirSync(path.join(root, 'public', 'official', 'img'));
