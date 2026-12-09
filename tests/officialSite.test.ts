@@ -223,6 +223,16 @@ describe('画面の並び', () => {
     for (const p of PAGES) expect(read('public', 'official', p), p).not.toContain('めぐしーと');
     expect(js).not.toContain('めぐしーと');
   });
+  it('中身が短いページでは、フッターを画面の一番下に置く。全ページ、body の直下に main とフッターがある', () => {
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(rules).toContain('body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }');
+    expect(rules).toContain('main { flex: 1 0 auto; width: 100%; }');
+    for (const p of PAGES) {
+      const html = read('public', 'official', p);
+      expect(html.match(/<main[ >]/g), p).toHaveLength(1);
+      expect(html, p).toMatch(/<\/main>\s*<footer>/);
+    }
+  });
   it('流れる写真: 触れても止めない。写しは、読み上げと Tab の対象にしない', () => {
     const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
     expect(rules).toContain('.mq { display: flex; width: max-content; animation: flow linear infinite; }');
