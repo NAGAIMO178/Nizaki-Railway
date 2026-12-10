@@ -62,9 +62,9 @@
     },
     y: { code: 'Y', photo: 'img/kanzaki-line.jpg' },
     ni: { code: 'NI', photo: 'img/kosoku-line.jpg' },
-    sc: { code: 'SC' },
-    tc: { code: 'TC' },
-    tk: { code: 'TK' }
+    sc: { code: 'SC', photo: 'img/saisen-line.webp' },
+    tc: { code: 'TC', photo: 'img/tsuchiura-line.webp' },
+    tk: { code: 'TK', photo: 'img/takamiya-line.webp' }
   };
 
   // 種別の色(アプリの trainTypeStyle.ts と同じ)と、表で並べる順

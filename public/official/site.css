@@ -152,6 +152,7 @@ footer p { border-top: 1px solid rgba(255,255,255,.2); padding-top: 10px; paddin
 .face { display: block; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; }
 .face img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .face img[src="img/nliner.jpg"], .face img[src="img/kosoku-line.jpg"] { object-position: 10% 50%; } /* 車両の前面が左寄りなので、真ん中で切ると欠ける */
+.face img[src="img/tsuchiura-line.webp"], .face img[src="img/saisen-line.webp"], .face img[src="img/takamiya-line.webp"] { object-position: 90% 50%; } /* こちらは前面が右寄り */
 .face.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #f4f5f7; border: 1px solid var(--line); text-align: center; }
 .face.empty.line { border-top: 6px solid var(--c); }
 .face.empty img { width: auto; height: 55%; object-fit: contain; }
