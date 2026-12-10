@@ -220,10 +220,11 @@ describe('画面の並び', () => {
     expect(site.TRAINS.nliner.photo).toBe('img/nliner.jpg');
     expect(site.TRAINS.ni.photo).toBe('img/kosoku-line.jpg');
     expect(css).toContain('.face img[src="img/nliner.jpg"], .face img[src="img/kosoku-line.jpg"] { object-position: 10% 50%; }');
-    expect(css.match(/\.face img\[src=/g)).toHaveLength(5);
+    expect(css.match(/\.face img\[src=/g)).toHaveLength(6);
+    expect(site.TRAINS.ayami.photo).toBe('img/ayami.jpg');
     // 土浦線・埼千環状線・高宮線は、前面が右寄り
     expect([site.TRAINS.tc.photo, site.TRAINS.sc.photo, site.TRAINS.tk.photo]).toEqual(['img/tsuchiura-line.webp', 'img/saisen-line.webp', 'img/takamiya-line.webp']);
-    expect(css).toContain('.face img[src="img/tsuchiura-line.webp"], .face img[src="img/saisen-line.webp"], .face img[src="img/takamiya-line.webp"] { object-position: 90% 50%; }');
+    expect(css).toContain('.face img[src="img/tsuchiura-line.webp"], .face img[src="img/saisen-line.webp"], .face img[src="img/takamiya-line.webp"], .face img[src="img/ayami.jpg"] { object-position: 90% 50%; }');
   });
   it('列車の写真とロゴは、img/ にある。表記は「めぐシート」', () => {
     const files = fs.readdirSync(path.join(root, 'public', 'official', 'img'));
