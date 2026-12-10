@@ -52,8 +52,8 @@ describe('混雑の段階の区切り', () => {
 
   it('混雑データ(平日・休日)の区間の数。段階は、1〜5(6は0件)。高宮線のキーも入っている', () => {
     const expected: Record<string, Record<string, number>> = {
-      'train_wd.json': { '1': 17504, '2': 1091, '3': 55, '4': 28, '5': 3 },
-      'train_we.json': { '1': 18072, '2': 579, '3': 24, '4': 6 },
+      'train_wd.json': { '1': 17398, '2': 1169, '3': 72, '4': 38, '5': 4 },
+      'train_we.json': { '1': 17956, '2': 686, '3': 32, '4': 7 },
     };
     for (const [file, want] of Object.entries(expected)) {
       const d = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'public', 'data', 'crowd-2', file), 'utf-8')) as Record<string, Record<string, string>>;

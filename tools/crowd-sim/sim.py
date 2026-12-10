@@ -32,6 +32,7 @@ IPF_ROUNDS = int(os.environ.get("IPF_ROUNDS", 6))
 WEEKDAYS, WEEKENDS = 5, 2   # 平日5日・土休日2日を動かして、日ごとの平均を取る
 CAR_CAP = 135               # 通勤型1両の定員(=乗車率100%)
 PAID_CAR_CAP = 80           # 有料特急1両の座席数ほぼ
+SUMIKAZE_SEATS = 368        # 特急すみかぜ(6両)の座席数。アプリの予約画面(src/utils/sumikaze.ts)と合わせる
 # 混雑レベルのしきい値(乗車率%の上限)。レベル6は、それを超えるもの
 LEVELS = [50, 100, 120, 150, 180]
 
@@ -53,6 +54,30 @@ def load():
         return sum(fs) / len(fs) if fs else 1.0
     st = {r["駅"]: dict(target=float(r[man]) * 10000 * DEMAND * fac(r), tier=r["格"]) for r in rows}
     return master, trains, st
+
+
+EXPRESS_CARS = {"特急(Nライナー)": 8, "特急めぐり": 6, "特急あやみ": 7}
+TK_SIX_CAR_SETS = ("304", "305")   # 高宮線の各停のうち6両の編成(TK-各停-04・05)の、列車番号の頭
+TC_SIX_CAR = {"各停(松戸-土浦)", "区間快速(松戸-土浦)", "区間快速(土浦-日立)", "快速(松戸-土浦)", "快速(土浦-日立)", "特別快速"}
+TC_EIGHT_CAR_NOS = {"257072"}   # 6両だと詰め込みになる区間快速
+
+
+def train_cars(tr):
+    """列車の両数と、乗車率の分母(定員)。"""
+    kind, line = tr["type"], tr["line"]
+    if line == "NI":   # 6両。乗客を 6/8 に見る補正をするので、定員は8両ぶんのままで同じ乗車率になる
+        return 6, 8 * CAR_CAP
+    if kind == "特急すみかぜ":
+        return 6, SUMIKAZE_SEATS
+    if kind in EXPRESS_CARS:
+        cars = EXPRESS_CARS[kind]
+    elif line == "TK":
+        cars = 6 if kind == "快速" or tr["no"].startswith(TK_SIX_CAR_SETS) else 4
+    elif line == "TC" and kind in TC_SIX_CAR and tr["no"] not in TC_EIGHT_CAR_NOS:
+        cars = 6
+    else:
+        cars = 8
+    return cars, cars * (PAID_CAR_CAP if tr["paid"] else CAR_CAP)
 
 
 def build(master, trains, st):
@@ -107,8 +132,7 @@ def build(master, trains, st):
                 tr = dict(type=p["type"], paid=p["paid"], line=c, no=no, dir=p["dir"], stops=p["stops"], arr=p["arr"], dep=p["dep"],
                           seg_line=[c] * n, seg_dir=[p["dir"]] * n, parts=[(c, no, n)])
                 done.add((c, no))
-            cars = 10 if ("特急" in tr["type"] or tr["type"].startswith("特別快速")) else 8
-            tr["cap"] = cars * (PAID_CAR_CAP if tr["paid"] else CAR_CAP)
+            tr["cars"], tr["cap"] = train_cars(tr)
             ti = len(T)
             T.append(tr)
             for k in range(len(tr["stops"]) - 1):
