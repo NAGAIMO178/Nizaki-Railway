@@ -72,3 +72,13 @@ body[data-welcome-tour] .fixed.inset-0.z-50 > div {
     display: none;
   }
 }
+
+/* 路線図(公式サイトの図と同じ見た目)。2本指で拡大と移動(1本指では、後ろの画面も動かさない) */
+.route-map { position: relative; overflow: hidden; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; }
+.route-map svg { display: block; width: 100%; height: 100%; }
+.route-map .zoom { position: absolute; left: 0; top: 0; display: grid; }
+.route-map .zoom button { width: 36px; height: 36px; font-size: 18px; font-weight: 700; color: #1f3256; background: #fff; border: 1px solid #E6E2EE; border-width: 0 1px 1px 0; cursor: pointer; }
+.route-map .hit { fill: transparent; }
+.route-map .dot { fill: #fff; stroke-width: 4; }
+.route-map .hub .dot { stroke-width: 6; }
+.route-map text { font-size: 24px; font-weight: 700; fill: #221C35; paint-order: stroke; stroke: #fff; stroke-width: 5; }

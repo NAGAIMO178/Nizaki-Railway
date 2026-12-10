@@ -56,9 +56,9 @@ export const SeatSelectionModal: React.FC<SeatSelectionModalProps> = ({
 
   // 号車リストの決定:
   // 特別車: 1号車のみ
-  // あやみ普通指定席: 2, 3, 4, 5号車のみ (6号車は自由席)
-  // Nライナー: 2〜10号車
-  // めぐり: 2〜5号車
+  // あやみ普通指定席: 2〜6号車 (7号車は自由席)
+  // Nライナー: 2〜8号車
+  // めぐり: 2〜6号車
   // すみかぜ: 特別車 1号車・普通車 2〜6号車(全席指定。列の数は、どちらも16列)
   const availableCars = useMemo(() => {
     if (isSpecialSeatType) {
@@ -66,9 +66,9 @@ export const SeatSelectionModal: React.FC<SeatSelectionModalProps> = ({
     }
     if (expressType === 'sumikaze') return [...SUMIKAZE.normalCars];
     if (expressType === 'nliner') {
-      return [2, 3, 4, 5, 6, 7, 8, 9, 10];
+      return [2, 3, 4, 5, 6, 7, 8];
     }
-    return [2, 3, 4, 5];
+    return [2, 3, 4, 5, 6];
   }, [isSpecialSeatType, expressType]);
 
   const [selectedCarNo, setSelectedCarNo] = useState<number>(availableCars[0]);
@@ -231,13 +231,13 @@ export const SeatSelectionModal: React.FC<SeatSelectionModalProps> = ({
                   : expressType === 'sumikaze'
                   ? '2〜6号車 (普通車)'
                   : expressType === 'nliner'
-                  ? '2〜10号車 (普通車)'
-                  : '2〜5号車 (普通車)'}
+                  ? '2〜8号車 (普通車)'
+                  : '2〜6号車 (普通車)'}
               </span>
             </div>
 
             <div className={`grid gap-1 p-0.5 bg-gray-100 rounded-lg ${
-              isSpecialSeatType ? 'grid-cols-1' : expressType === 'nliner' ? 'grid-cols-5' : 'grid-cols-5'
+              isSpecialSeatType ? 'grid-cols-1' : 'grid-cols-5'
             }`}>
               {availableCars.map((car) => {
                 const isSelected = selectedCarNo === car;

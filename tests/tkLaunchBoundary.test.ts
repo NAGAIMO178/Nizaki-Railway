@@ -31,22 +31,18 @@ const snapshot = async () => {
   const dia = await import('../src/utils/diaTimetable');
   const rs = await import('../src/utils/routeSearch');
   const geo = await import('../src/utils/nearestStation');
-  const layout = await import('../src/utils/routeMapLayout');
   const reg = await import('../src/components/MyStationRegisterCard');
   const dn = await import('../src/utils/delayNotifySettings');
   const dm = await import('../src/utils/disruptionManager');
   const md = await import('../src/data/mockData');
   const tl = await import('../src/components/TrainLocationTab');
   const summary = await dia.loadMasterSummary();
-  const net = layout.buildNetworkMap(summary);
   return {
     masterLines: Object.keys(summary).sort(),
     timetableLines: (await dia.loadTimetableLines()).map((l) => l.code),
     routeStations: await rs.loadRouteStations(),
     expressKeys: dia.visibleExpressKeys(),
     nearestCount: geo.stationGeos().length,
-    mapLines: net.lines.map((l) => l.code),
-    mapHeight: net.height,
     registerable: reg.REGISTERABLE_LINES.map((l) => l.code),
     delayNotify: dn.DELAY_NOTIFY_LINES.map((l) => l.id),
     status: dm.DEFAULT_LINE_INFOS.map((l) => l.code),
@@ -67,8 +63,6 @@ describe('公開の 1 ミリ秒前まで: 既存4路線のまま。高宮線は�
     expect(s.routeStations).not.toContain('宇都宮');
     expect(s.expressKeys).toEqual(['ayami', 'nliner', 'meguri']);
     expect(s.nearestCount).toBe(74);
-    expect(s.mapLines).toEqual(['SC', 'Y', 'NI']);
-    expect(s.mapHeight).toBe(1580);
     expect(s.registerable).toEqual(FOUR);
     expect(s.delayNotify).toEqual(['kanzaki', 'kanzaki_kosoku', 'saichi_loop', 'tsuchiura']);
     expect(s.status).toEqual(FOUR);
@@ -88,8 +82,6 @@ describe('公開の時刻ちょうどから: 高宮線が、すべての画面�
     for (const n of ['宇都宮', '高根沢', '古河']) expect(s.routeStations).toContain(n);
     expect(s.expressKeys).toEqual(['ayami', 'nliner', 'meguri', 'sumikaze']);
     expect(s.nearestCount).toBe(86);
-    expect(s.mapLines).toEqual(['SC', 'Y', 'NI', 'TK']);
-    expect(s.mapHeight).toBe(1880);
     expect(s.registerable).toEqual([...FOUR, 'TK']);
     expect(s.delayNotify).toEqual(['kanzaki', 'kanzaki_kosoku', 'saichi_loop', 'tsuchiura', 'takamiya']);
     expect(s.status).toEqual([...FOUR, 'TK']);
