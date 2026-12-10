@@ -3,6 +3,7 @@
 // 時刻は「0時0分0秒からの経過秒」で、86400以上は翌日(24時以降)。
 import { disruptionManager } from './disruptionManager';
 import { isLaunched } from './launch';
+import { trainCarCount } from './carCount';
 import { bumpForDelay, crowdDelayRate, dayTypeOf, loadAllCrowdTrains, trainMaxLevelAnyLine, trainSegmentLevel } from './crowd';
 import type { DynamicDeparture } from '../components/MyStationCard';
 import { platformAtStop, departurePlatformOfRow } from './platform';
@@ -674,7 +675,7 @@ export const computeLiveTrains = (data: LineData, lineId: string, direction: 1 |
       trainType: displayType(typeName),
       destination: trainDestName(master, t),
       originalDestination: view?.origDest.get(t[0]),
-      carCount: typeName.includes('特急') || typeName.startsWith('特別快速') ? 10 : 8,
+      carCount: trainCarCount(data.code, typeName, t[0]),
       stationName,
       isBetween,
       isStopStation,

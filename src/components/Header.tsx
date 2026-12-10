@@ -54,9 +54,9 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
 
             {/* Custom Brand Logo Icon */}
-            <div className="w-8 h-8 shrink-0 relative">
+            <button type="button" onClick={onGoHome} aria-label="ホームへ戻る" className="w-8 h-8 shrink-0 relative cursor-pointer">
               <img src="./icon.png" alt="神埼線アプリ" className="w-full h-full rounded-xl shadow-xs" />
-            </div>
+            </button>
 
             {/* Title: 神埼線アプリ */}
             <h1 className="text-base sm:text-lg font-black text-[#221C35] tracking-tight truncate">

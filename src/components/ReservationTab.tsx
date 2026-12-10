@@ -422,7 +422,7 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
       onRequireLogin('特急券の予約・座席指定を確定するには、NIZAKI IDログインが必要です。', () => {
         if (seatType === 'standard') {
           handleConfirmSeatSelection({
-            carNo: 6,
+            carNo: 7,
             seatNo: freeSeatNo(seatCount),
             isSpecialCar: false,
             specialCarFee: 0,
@@ -433,10 +433,10 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
       });
       return;
     }
-    // 自由席は座席選択モーダルを開かずにそのまま予約（6号車 自由席）
+    // 自由席は座席選択モーダルを開かずにそのまま予約（7号車 自由席）
     if (seatType === 'standard') {
       handleConfirmSeatSelection({
-        carNo: 6,
+        carNo: 7,
         seatNo: freeSeatNo(seatCount),
         isSpecialCar: false,
         specialCarFee: 0,

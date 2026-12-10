@@ -85,6 +85,13 @@ describe('座席表(座席選択の画面)', () => {
     expect(seatCells(render({ expressType: 'nliner', initialSeatType: 'reserved' }))).toHaveLength(40);
   });
 
+  it('号車の並び: Nライナーは2〜8号車、めぐり・あやみの普通車は2〜6号車', () => {
+    const cars = (expressType: 'nliner' | 'meguri' | 'ayami') => [...render({ expressType, initialSeatType: 'reserved' }).matchAll(/>(\d+)(?:<!-- -->)?号車</g)].map((m) => Number(m[1]));
+    expect(cars('nliner')).toEqual([2, 3, 4, 5, 6, 7, 8]);
+    expect(cars('meguri')).toEqual([2, 3, 4, 5, 6]);
+    expect(cars('ayami')).toEqual([2, 3, 4, 5, 6]);
+  });
+
   it('埋まっている席: すみかぜは 16列の中から決まり(同じ日・同じ列車・同じ号車なら同じ)、既存の特急の決め方は、変えていない', () => {
     const a = generateOccupiedSeats('2026-11-13', 'sumikaze_特急すみかぜ 1号', 3, false, SUMIKAZE.normalRows);
     expect(a).toEqual(generateOccupiedSeats('2026-11-13', 'sumikaze_特急すみかぜ 1号', 3, false, SUMIKAZE.normalRows));

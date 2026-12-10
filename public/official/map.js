@@ -101,7 +101,7 @@
   function pointOf(step) { return typeof step === 'string' ? POS[step] : step; }
 
   // masters: 路線ごとの駅の並び。lines: 路線の色(site.js の LINES)
-  function draw(masters, lines) {
+  function draw(masters, lines, links) {
     var color = {};
     var count = {};
     var first = {};
@@ -119,7 +119,9 @@
       var hub = count[name] > 1;
       var size = hub ? 28 : 16;
       var label = LABEL[pos[2]];
-      return svg('a', { href: 'station.html?name=' + encodeURIComponent(name), class: hub ? 'st hub' : 'st' }, [
+      var attrs = { class: hub ? 'st hub' : 'st' };
+      if (links) attrs.href = 'station.html?name=' + encodeURIComponent(name);
+      return svg('a', attrs, [
         svg('rect', { class: 'hit', x: pos[0] - 24, y: pos[1] - 24, width: 48, height: 48 }),
         svg('rect', { class: 'dot', x: pos[0] - size / 2, y: pos[1] - size / 2, width: size, height: size, stroke: hub ? '#1f3256' : color[first[name]] }),
         svg('text', { x: pos[0] + label[0], y: pos[1] + label[1], 'text-anchor': label[2], text: name })
@@ -129,6 +131,11 @@
   }
 
   function setup(frame, picture, buttons) {
+    var added = []; // 付けた順に覚えておき、閉じるとき(アプリの路線図)に外す
+    function on(target, type, fn, opts) {
+      target.addEventListener(type, fn, opts);
+      added.push([target, type, fn, opts]);
+    }
     function aspect() {
       var r = picture.getBoundingClientRect();
       return r.width && r.height ? r.height / r.width : BOX.h / BOX.w;
@@ -147,7 +154,7 @@
     }
     apply(view);
     // 画面の向きや大きさが変わったら、幅と真ん中を保って、枠の形に合わせ直す
-    window.addEventListener('resize', function () {
+    on(window, 'resize', function () {
       var a = aspect();
       apply(clamp({ x: view.x, y: view.y + (view.h - view.w * a) / 2, w: view.w, h: view.w * a }));
     });
@@ -166,14 +173,14 @@
       var b = e.touches[1];
       return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) };
     }
-    frame.addEventListener('touchstart', function (e) {
+    on(frame, 'touchstart', function (e) {
       if (e.touches.length === 1) dragged = false;
       if (e.touches.length < 2) return;
       dragged = true;
       pinch = two(e);
       if (e.cancelable) e.preventDefault();
     }, { passive: false });
-    frame.addEventListener('touchmove', function (e) {
+    on(frame, 'touchmove', function (e) {
       if (e.touches.length < 2 || !pinch) return;
       if (e.cancelable) e.preventDefault();
       var now = two(e);
@@ -182,19 +189,19 @@
       pinch = now;
     }, { passive: false });
     var end = function (e) { if (e.touches.length < 2) pinch = null; };
-    frame.addEventListener('touchend', end);
-    frame.addEventListener('touchcancel', end);
+    on(frame, 'touchend', end);
+    on(frame, 'touchcancel', end);
 
     // トラックパッドの2本指(wheel)。つまむ動きは ctrlKey つきで届く。
     // ページのスクロールにする(止めない)もの: マウスのホイール、図の外で始まった動きの続き、図が動かないとき(端まで来た)
-    window.addEventListener('wheel', function (e) {
+    on(window, 'wheel', function (e) {
       if (e.timeStamp - wheel.at > 200) {
         wheel.inside = frame.contains(e.target);
         wheel.trackpad = false;
       }
       wheel.at = e.timeStamp;
     }, { capture: true, passive: true });
-    frame.addEventListener('wheel', function (e) {
+    on(frame, 'wheel', function (e) {
       if (!isMouseWheel(e)) wheel.trackpad = true;
       var unit = e.deltaMode === 1 ? 16 : 1;
       if (e.ctrlKey) {
@@ -205,8 +212,8 @@
       }
     }, { passive: false });
     // パソコンの Safari の、つまむ動き(指の端末では、上の touch で扱う)
-    frame.addEventListener('gesturestart', function (e) { e.preventDefault(); gesture = 1; });
-    frame.addEventListener('gesturechange', function (e) {
+    on(frame, 'gesturestart', function (e) { e.preventDefault(); gesture = 1; });
+    on(frame, 'gesturechange', function (e) {
       e.preventDefault();
       if (pinch) return;
       zoom(e.scale / gesture, e.clientX, e.clientY);
@@ -214,12 +221,12 @@
     });
 
     // マウスのドラッグ
-    frame.addEventListener('pointerdown', function (e) {
+    on(frame, 'pointerdown', function (e) {
       if (e.pointerType !== 'mouse' || e.button !== 0) return;
       dragged = false;
       mouse = { x: e.clientX, y: e.clientY };
     });
-    window.addEventListener('pointermove', function (e) {
+    on(window, 'pointermove', function (e) {
       if (!mouse || e.pointerType !== 'mouse') return;
       var dx = e.clientX - mouse.x;
       var dy = e.clientY - mouse.y;
@@ -228,16 +235,16 @@
       drag(dx, dy);
       mouse = { x: e.clientX, y: e.clientY };
     });
-    window.addEventListener('pointerup', function () { mouse = null; });
-    frame.addEventListener('dragstart', function (e) { e.preventDefault(); });
-    frame.addEventListener('click', function (e) {
+    on(window, 'pointerup', function () { mouse = null; });
+    on(frame, 'dragstart', function (e) { e.preventDefault(); });
+    on(frame, 'click', function (e) {
       if (!dragged || e.detail === 0) return; // キーボードで押したときは、開く
       e.preventDefault();
       dragged = false;
     }, true);
 
     // キーボードで、枠の外にある駅へ移ったときは、その駅を真ん中に出す
-    frame.addEventListener('focusin', function (e) {
+    on(frame, 'focusin', function (e) {
       if (!e.target.matches(':focus-visible')) return;
       var dot = e.target.querySelector('.dot');
       if (!dot) return;
@@ -249,20 +256,25 @@
 
     // 「＋」「−」: 図の、いま画面に見えている部分の真ん中を中心に
     buttons.forEach(function (b) {
-      b.addEventListener('click', function () {
+      on(b, 'click', function () {
         var r = picture.getBoundingClientRect();
         var top = Math.max(r.top, 0);
         var bottom = Math.min(r.bottom, window.innerHeight);
         zoom(b.getAttribute('data-zoom') === 'in' ? 1.6 : 1 / 1.6, r.left + r.width / 2, bottom > top ? (top + bottom) / 2 : r.top + r.height / 2);
       });
     });
+      return function () {
+      added.forEach(function (a) { a[0].removeEventListener(a[1], a[2], a[3]); });
+      picture.remove();
+    };
   }
 
-  function render(frame, masters, lines) {
-    var picture = draw(masters, lines);
+  // options.links が false なら、駅を押しても何も開かない(駅のページが無い、アプリの路線図)
+  function render(frame, masters, lines, options) {
+    var picture = draw(masters, lines, !options || options.links !== false);
     frame.appendChild(picture);
-    setup(frame, picture, Array.prototype.slice.call(frame.querySelectorAll('[data-zoom]')));
+    return setup(frame, picture, Array.prototype.slice.call(frame.querySelectorAll('[data-zoom]')));
   }
 
-  window.NizakiMap = { BOX: BOX, HOME: HOME, MAX_ZOOM: MAX_ZOOM, POS: POS, PATHS: PATHS, LABEL: LABEL, fit: fit, zoomAt: zoomAt, panBy: panBy, isMouseWheel: isMouseWheel, render: render };
+  if (typeof window !== 'undefined') window.NizakiMap = { BOX: BOX, HOME: HOME, MAX_ZOOM: MAX_ZOOM, POS: POS, PATHS: PATHS, LABEL: LABEL, fit: fit, zoomAt: zoomAt, panBy: panBy, isMouseWheel: isMouseWheel, render: render };
 })();
