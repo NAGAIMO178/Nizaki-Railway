@@ -174,26 +174,24 @@ describe('画面の並び', () => {
   });
   it('列車ごとのページの区間・停車駅・所要時間・種別は、ダイヤのデータから作る', () => {
     const rows = (key: string) => plain(site.trainRows(key, masters, trains));
-    expect(rows('meguri')).toEqual([['運行区間', '東京〜日立'], ['所要時間', '約1時間15分'], ['停車駅', '東京・北千住・松戸・柏・土浦・ひたちなか海浜公園・日立'], ['形式', 'N5000系'], ['最高速度', '140km/h(土浦線)'], ['デビュー', '5月30日']]);
-    expect(rows('sumikaze')).toEqual([['運行区間', '大宮〜高根沢'], ['所要時間', '約1時間2分'], ['停車駅', '大宮・古河・宇都宮・高根沢'], ['車両', '6両・368席(全席指定)']]);
-    expect(rows('ayami')).toEqual([['運行区間', '埼千環状線を一周'], ['所要時間', '一周 約1時間6分'], ['停車駅', '東京・北千住・松戸・柏・春日部・大宮・池袋・新宿・東京'], ['形式', 'N6000系'], ['最高速度', '130km/h']]);
-    expect(rows('nliner')).toEqual([['運行区間', '東京〜横浜(神埼線)'], ['所要時間', '約1時間16分'], ['停車駅', '東京・北千住・越谷レイクタウン・大宮・ひばりヶ丘・調布・溝の口・新横浜・横浜'], ['形式', 'N2000系'], ['最高速度', '110km/h(営業最高速度)']]);
-    expect(rows('y')).toEqual([['区間', '東京〜横浜'], ['種別', '各停・急行・特急Nライナー']]);
-    expect(rows('ni')).toEqual([['区間', '東京〜横浜'], ['種別', '普通・急行']]);
-    expect(rows('sc')).toEqual([['区間', '環状(東京から一周)'], ['種別', '各停・急行・通勤特快・特別快速・特急あやみ・特急めぐり']]);
-    expect(rows('tc')).toEqual([['区間', '松戸〜日立'], ['種別', '各停・区間快速・快速・通勤特快・特別快速・特急めぐり']]);
-    expect(rows('tk')).toEqual([['区間', '大宮〜高根沢'], ['種別', '各停・快速・特急すみかぜ']]);
+    expect(rows('meguri')).toEqual([['運行区間', '東京〜日立'], ['所要時間', '約1時間15分'], ['停車駅', '東京・北千住・松戸・柏・土浦・ひたちなか海浜公園・日立'], ['形式', 'N20000系'], ['両数', '6両'], ['最高速度', '140km/h(土浦線)'], ['デビュー', '5月30日']]);
+    expect(rows('sumikaze')).toEqual([['運行区間', '大宮〜高根沢'], ['所要時間', '約1時間2分'], ['停車駅', '大宮・古河・宇都宮・高根沢'], ['形式', 'N40000系'], ['車両', '6両・368席(全席指定)'], ['最高速度', '140km/h']]);
+    expect(rows('ayami')).toEqual([['運行区間', '埼千環状線を一周'], ['所要時間', '一周 約1時間6分'], ['停車駅', '東京・北千住・松戸・柏・春日部・大宮・池袋・新宿・東京'], ['形式', 'N30000系'], ['両数', '7両'], ['最高速度', '130km/h']]);
+    expect(rows('nliner')).toEqual([['運行区間', '東京〜横浜(神埼線)'], ['所要時間', '約1時間16分'], ['停車駅', '東京・北千住・越谷レイクタウン・大宮・ひばりヶ丘・調布・溝の口・新横浜・横浜'], ['形式', 'N10000系'], ['両数', '8両'], ['最高速度', '125km/h']]);
+    expect(rows('y')).toEqual([['区間', '東京〜横浜'], ['種別', '各停・急行・特急Nライナー'], ['形式', 'N1000系'], ['両数', '8両'], ['最高速度', '125km/h']]);
+    expect(rows('ni')).toEqual([['区間', '東京〜横浜'], ['種別', '普通・急行'], ['形式', 'N2000系'], ['両数', '6両'], ['最高速度', '95km/h']]);
+    expect(rows('sc')).toEqual([['区間', '環状(東京から一周)'], ['種別', '各停・急行・通勤特快・特別快速・特急あやみ・特急めぐり'], ['形式', 'N3000系'], ['両数', '8両'], ['最高速度', '120km/h']]);
+    expect(rows('tc')).toEqual([['区間', '松戸〜日立'], ['種別', '各停・区間快速・快速・通勤特快・特別快速・特急めぐり'], ['形式', 'N4000系'], ['両数', '8両・6両'], ['最高速度', '130km/h']]);
+    expect(rows('tk')).toEqual([['区間', '大宮〜高根沢'], ['種別', '各停・快速・特急すみかぜ'], ['形式', 'N5000系'], ['両数', '6両・4両'], ['最高速度', '130km/h']]);
   });
-  it('車両の特徴: めぐり・あやみ・Nライナーだけ。すみかぜと各線の列車には、何も足さない。実在の車両名は書かない', () => {
+  it('車両の特徴は、めぐり・あやみ・Nライナーだけ。紹介文は、神埼線と神埼高速線だけ。実在の車両名は書かない', () => {
     expect(plain(site.TRAINS.meguri.features)).toHaveLength(4);
     expect(plain(site.TRAINS.ayami.features)).toHaveLength(3);
     expect(plain(site.TRAINS.nliner.features)).toHaveLength(2);
-    for (const k of ['sumikaze', 'y', 'ni', 'sc', 'tc', 'tk']) {
-      expect(site.TRAINS[k].features, k).toBeUndefined();
-      expect(site.TRAINS[k].specs, k).toBeUndefined();
-    }
-    expect(plain(site.TRAINS.ayami.specs).map((r: string[]) => r[0])).toEqual(['形式', '最高速度']); // 資料が無いデビューは、行ごと出さない
-    expect(plain(site.TRAINS.nliner.specs).map((r: string[]) => r[0])).toEqual(['形式', '最高速度']);
+    for (const k of ['sumikaze', 'y', 'ni', 'sc', 'tc', 'tk']) expect(site.TRAINS[k].features, k).toBeUndefined();
+    expect(Object.keys(site.TRAINS).filter((k) => site.TRAINS[k].about)).toEqual(['y', 'ni']);
+    expect(plain(site.TRAINS.y.about)).toEqual(['神埼線とは', '東京駅から、埼玉県の大宮と東京都の調布を経由して、横浜へ向かう路線です。']);
+    expect(plain(site.TRAINS.ni.about)).toEqual(['神埼高速線とは', '東京と横浜を、東海道線沿いに走る路線です。駅の数をしぼり、東京と横浜の行き来を便利にします。神埼線と接続しています。']);
     expect(js).not.toMatch(/東急|JR東日本/);
     expect(js).toContain("group('車両の特徴');");
     expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).toMatch(/\.feat \{ list-style: disc; padding-left: 1\.4em; font-size: 14px; \}/);

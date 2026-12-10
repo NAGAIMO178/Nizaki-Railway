@@ -31,7 +31,7 @@
     meguri: {
       name: '特急めぐり', photo: 'img/meguri.jpg', logos: [['img/logo-meguri.png', 'めぐりのロゴ'], ['img/logo-meguseat.png', 'めぐシート']],
       seats: [['普通指定席', 1250], ['めぐシート', 2050]], note: 'めぐシートは、座席まで届く車内デリバリーを使えます。',
-      specs: [['形式', 'N5000系'], ['最高速度', '140km/h(土浦線)'], ['デビュー', '5月30日']],
+      specs: [['形式', 'N20000系'], ['両数', '6両'], ['最高速度', '140km/h(土浦線)'], ['デビュー', '5月30日']],
       features: [
         'ツーマン(手動運転)で運行します。',
         '内装は、チャコールグレーとネイビーの「アーバン・スレート」です。',
@@ -41,11 +41,12 @@
     },
     sumikaze: {
       name: '特急すみかぜ', photo: 'img/sumikaze.jpg', logos: [['img/logo-sumikaze.png', 'すみかぜのロゴ']],
-      cars: '6両・368席(全席指定)', seats: [['普通車指定席', 1250], ['特別車', 2200]]
+      cars: '6両・368席(全席指定)', seats: [['普通車指定席', 1250], ['特別車', 2200]],
+      specs: [['形式', 'N40000系'], ['最高速度', '140km/h']]
     },
     ayami: {
       name: '特急あやみ', photo: 'img/ayami.jpg', logo: 'img/logo-ayami.png', logos: [['img/logo-ayami-plus.png', 'あやみ+']], seats: [['自由席', 750], ['普通車指定席', 1150], ['あやみ+', 2200]],
-      specs: [['形式', 'N6000系'], ['最高速度', '130km/h']],
+      specs: [['形式', 'N30000系'], ['両数', '7両'], ['最高速度', '130km/h']],
       features: [
         'ツーマン(手動運転)で運行します。',
         '「雅」と「桜」をテーマにしたデザインです。',
@@ -54,17 +55,34 @@
     },
     nliner: {
       name: '特急Nライナー', photo: 'img/nliner.jpg', seats: [['普通指定席', 1250]],
-      specs: [['形式', 'N2000系'], ['最高速度', '110km/h(営業最高速度)']],
+      specs: [['形式', 'N10000系'], ['両数', '8両'], ['最高速度', '125km/h']],
       features: [
         'ロングシートとクロスシートが自動で切り替わるL/C座席です。ライナーとして走るときは、全車座席指定のクロスシートになります。',
         'ATOを搭載し、ワンマン運転に対応します。'
       ]
     },
-    y: { code: 'Y', photo: 'img/kanzaki-line.jpg' },
-    ni: { code: 'NI', photo: 'img/kosoku-line.jpg' },
-    sc: { code: 'SC', photo: 'img/saisen-line.webp' },
-    tc: { code: 'TC', photo: 'img/tsuchiura-line.webp' },
-    tk: { code: 'TK', photo: 'img/takamiya-line.webp' }
+    y: {
+      code: 'Y', photo: 'img/kanzaki-line.jpg',
+      specs: [['形式', 'N1000系'], ['両数', '8両'], ['最高速度', '125km/h']],
+      about: ['神埼線とは', '東京駅から、埼玉県の大宮と東京都の調布を経由して、横浜へ向かう路線です。']
+    },
+    ni: {
+      code: 'NI', photo: 'img/kosoku-line.jpg',
+      specs: [['形式', 'N2000系'], ['両数', '6両'], ['最高速度', '95km/h']],
+      about: ['神埼高速線とは', '東京と横浜を、東海道線沿いに走る路線です。駅の数をしぼり、東京と横浜の行き来を便利にします。神埼線と接続しています。']
+    },
+    sc: {
+      code: 'SC', photo: 'img/saisen-line.webp',
+      specs: [['形式', 'N3000系'], ['両数', '8両'], ['最高速度', '120km/h']]
+    },
+    tc: {
+      code: 'TC', photo: 'img/tsuchiura-line.webp',
+      specs: [['形式', 'N4000系'], ['両数', '8両・6両'], ['最高速度', '130km/h']]
+    },
+    tk: {
+      code: 'TK', photo: 'img/takamiya-line.webp',
+      specs: [['形式', 'N5000系'], ['両数', '6両・4両'], ['最高速度', '130km/h']]
+    }
   };
 
   // 種別の色(アプリの trainTypeStyle.ts と同じ)と、表で並べる順
@@ -165,7 +183,7 @@
       return [
         ['区間', m.loop ? '環状(' + first + 'から一周)' : first + '〜' + m.stations[m.stations.length - 1][0]],
         ['種別', stopPattern(m, trains[t.code]).map(function (p) { return p.type; }).join('・')]
-      ];
+      ].concat(t.specs);
     }
     var express = EXPRESS.filter(function (x) { return x.name === t.name; })[0];
     var stops = expressStops(express, masters, trains);
@@ -175,7 +193,7 @@
       ['運行区間', loop ? line + 'を一周' : stops[0] + '〜' + stops[stops.length - 1] + (express.onLine ? '(' + line + ')' : '')],
       ['所要時間', (loop ? '一周 ' : '') + duration(expressMinutes(express, masters, trains))],
       ['停車駅', stops.join('・')]
-    ].concat(t.cars ? [['車両', t.cars]] : []).concat(t.specs || []);
+    ].concat(t.specs.slice(0, 1), t.cars ? [['車両', t.cars]] : [], t.specs.slice(1));
   }
 
   // 路線の営業キロ(環状線は一周)
@@ -471,6 +489,10 @@
     if (t.features) {
       group('車両の特徴');
       add(el('ul', { class: 'feat' }, t.features.map(function (f) { return el('li', { text: f }); })));
+    }
+    if (t.about) {
+      group(t.about[0]);
+      add(el('p', { class: 'about', text: t.about[1] }));
     }
     group(express ? 'ほかの特急' : 'ほかの路線の列車');
     add(el('ul', { class: 'tiles' }, Object.keys(TRAINS).filter(function (k) { return k !== key && !TRAINS[k].code === express; }).map(tile)));

@@ -185,6 +185,7 @@ h2.group { font-size: 19px; border-bottom: 2px solid var(--navy); padding-bottom
 .small { font-size: 13px; color: var(--sub); padding-top: 8px; }
 .feat { list-style: disc; padding-left: 1.4em; font-size: 14px; }
 .feat li { padding: 4px 0; }
+.about { font-size: 14px; }
 .center { text-align: center; }
 .back { display: inline-block; border: 1px solid var(--line); padding: 12px 32px; margin: 36px 0 48px; font-weight: 700; color: var(--navy); }
 
