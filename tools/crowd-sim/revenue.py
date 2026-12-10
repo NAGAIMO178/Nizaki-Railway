@@ -118,7 +118,7 @@ def main():
         d = 0.0
         for k in range(len(tr["stops"]) - 1):
             d += kmcalc.seg(tr["seg_line"][k], tr["stops"][k], tr["stops"][k + 1], tr["seg_dir"][k])
-        cars = tr["cap"] / (sim.PAID_CAR_CAP if tr["paid"] else sim.CAR_CAP)
+        cars = tr["cars"]
         train_km.append((d, cars))
     car_km = sum(d * c for d, c in train_km)
 
@@ -174,8 +174,7 @@ def main():
         assumptions=dict(
             express_fees={k: [dict(seat=s, fee=f, ratio=r) for s, f, r in v] for k, v in EXPRESS_FEES.items()},
             base_demand=base_demand, agents=sim.N_AGENTS, weight_per_agent=scale,
-            car_km_per_day=car_km, cars="8両(特急・特別快速は10両)",
-        ),
+            car_km_per_day=car_km, cars="路線・種別ごとの両数は sim.py の train_cars"),
         runs=[],
     )
     for dem in DEMANDS:
