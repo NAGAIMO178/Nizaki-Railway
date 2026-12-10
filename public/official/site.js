@@ -44,7 +44,7 @@
       cars: '6両・368席(全席指定)', seats: [['普通車指定席', 1250], ['特別車', 2200]]
     },
     ayami: {
-      name: '特急あやみ', logo: 'img/logo-ayami.png', logos: [['img/logo-ayami-plus.png', 'あやみ+']], seats: [['自由席', 750], ['普通車指定席', 1150], ['あやみ+', 2200]],
+      name: '特急あやみ', photo: 'img/ayami.jpg', logo: 'img/logo-ayami.png', logos: [['img/logo-ayami-plus.png', 'あやみ+']], seats: [['自由席', 750], ['普通車指定席', 1150], ['あやみ+', 2200]],
       specs: [['形式', 'N6000系'], ['最高速度', '130km/h']],
       features: [
         'ツーマン(手動運転)で運行します。',
