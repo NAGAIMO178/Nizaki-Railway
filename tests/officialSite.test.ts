@@ -184,12 +184,16 @@ describe('画面の並び', () => {
     expect(rows('tc')).toEqual([['区間', '松戸〜日立'], ['種別', '各停・区間快速・快速・通勤特快・特別快速・特急めぐり'], ['形式', 'N4000系'], ['両数', '8両・6両'], ['最高速度', '130km/h']]);
     expect(rows('tk')).toEqual([['区間', '大宮〜高根沢'], ['種別', '各停・快速・特急すみかぜ'], ['形式', 'N5000系'], ['両数', '6両・4両'], ['最高速度', '130km/h']]);
   });
-  it('車両の特徴は、めぐり・あやみ・Nライナーだけ。紹介文は、神埼線と神埼高速線だけ。実在の車両名は書かない', () => {
+  it('車両の特徴は、めぐり・あやみ・Nライナーだけ。紹介文は、各線の列車の5つ。実在の車両名は書かない', () => {
     expect(plain(site.TRAINS.meguri.features)).toHaveLength(4);
     expect(plain(site.TRAINS.ayami.features)).toHaveLength(3);
     expect(plain(site.TRAINS.nliner.features)).toHaveLength(2);
     for (const k of ['sumikaze', 'y', 'ni', 'sc', 'tc', 'tk']) expect(site.TRAINS[k].features, k).toBeUndefined();
-    expect(Object.keys(site.TRAINS).filter((k) => site.TRAINS[k].about)).toEqual(['y', 'ni']);
+    expect(Object.keys(site.TRAINS).filter((k) => site.TRAINS[k].about)).toEqual(['y', 'ni', 'sc', 'tc', 'tk']);
+    expect(plain(site.TRAINS.sc.about)).toEqual(['埼千環状線とは', '東京から松戸、柏、春日部、大宮、池袋、新宿を回って、東京に戻る環状の路線です。']);
+    expect(plain(site.TRAINS.tc.about)).toEqual(['土浦線とは', '松戸から柏、土浦、茨城空港、ひたちなか海浜公園を通って、日立へ向かう路線です。']);
+    expect(plain(site.TRAINS.tk.about)).toEqual(['高宮線とは', '大宮から加須、古河、下妻、宇都宮を通って、高根沢へ向かう路線です。']);
+    expect(site.TRAINS.ayami.logos.map((l: string[]) => l[0])).toEqual(['img/logo-ayami.png', 'img/logo-ayami-plus.png']);
     expect(plain(site.TRAINS.y.about)).toEqual(['神埼線とは', '東京駅から、埼玉県の大宮と東京都の調布を経由して、横浜へ向かう路線です。']);
     expect(plain(site.TRAINS.ni.about)).toEqual(['神埼高速線とは', '東京と横浜を、東海道線沿いに走る路線です。駅の数をしぼり、東京と横浜の行き来を便利にします。神埼線と接続しています。']);
     expect(js).not.toMatch(/東急|JR東日本/);
