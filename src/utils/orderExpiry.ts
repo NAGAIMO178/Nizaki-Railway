@@ -23,6 +23,15 @@ export const getOrderExpiryTimestamp = (order: ActiveOrder): number | null => {
   return ts;
 };
 
+// 出発の時刻(予約日+出発時刻)。分からなければ null
+export const getOrderDepartureTimestamp = (order: ActiveOrder): number | null => {
+  if (!order.reservedDate || !order.departureTime) return null;
+  const [y, mo, d] = order.reservedDate.split('-').map(Number);
+  const depMin = toMinutes(order.departureTime);
+  if ([y, mo, d].some(Number.isNaN) || depMin === null) return null;
+  return new Date(y, mo - 1, d, Math.floor(depMin / 60), depMin % 60, 0, 0).getTime();
+};
+
 export const isOrderExpired = (order: ActiveOrder, now: number = Date.now()): boolean => {
   const ts = getOrderExpiryTimestamp(order);
   return ts !== null && now >= ts;

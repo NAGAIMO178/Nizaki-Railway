@@ -78,7 +78,10 @@ export const clearMemberDataFromDevice = (opts: ClearMemberDataOptions, storage:
     PER_EMAIL_SUFFIXES.forEach((s) => remove(`${prefix}${s}`));
   }
   if (opts.accountDeleted) {
-    if (prefix) remove(`${prefix}_active_order`);
+    if (prefix) {
+      remove(`${prefix}_orders`);
+      remove(`${prefix}_active_order`); // 古い形
+    }
     [opts.email, opts.memberId].forEach((o) => {
       if (o) remove(progressKey(String(o)));
     });

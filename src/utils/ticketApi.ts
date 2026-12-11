@@ -52,21 +52,35 @@ export const useTicket = (token: string, seat?: string) => call('useTicket', sea
 // 持ち主: 自分の予約のトークンと、いまの状態を受け取る
 export const getTicket = (sessionToken: string, orderId: string) => call('getTicket', { sessionToken, orderId });
 
-// 受け取ったトークンは端末に残す(電波の届かない場所でも、QR を出せるように)。出すのは、いまの予約の分だけ
+// 受け取ったトークンは端末に残す(電波の届かない場所でも、QR を出せるように)。予約番号ごと({ tokens: { 予約番号: トークン } })。
+// 古い形({ orderId, token }: 1件だけ)も読める。残すのは新しい MAX_CACHED_TOKENS 件まで
 export const CACHE_KEY = 'nizaki_ticket';
+const MAX_CACHED_TOKENS = 5;
 
-export const readCachedTicketToken = (orderId: string): string | null => {
+const readTokenMap = (): Record<string, string> => {
   try {
     const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-    return saved && saved.orderId === orderId && typeof saved.token === 'string' ? saved.token : null;
+    if (!saved || typeof saved !== 'object') return {};
+    if (saved.tokens && typeof saved.tokens === 'object' && !Array.isArray(saved.tokens)) {
+      return Object.fromEntries(Object.entries(saved.tokens as Record<string, unknown>).filter(([, v]) => typeof v === 'string')) as Record<string, string>;
+    }
+    if (typeof saved.orderId === 'string' && typeof saved.token === 'string') return { [saved.orderId]: saved.token };
   } catch {
-    return null;
+    // 読めなければ、なし
   }
+  return {};
 };
+
+export const readCachedTicketToken = (orderId: string): string | null => readTokenMap()[orderId] ?? null;
 
 const cacheTicketToken = (orderId: string, token: string) => {
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ orderId, token }));
+    const tokens = readTokenMap();
+    delete tokens[orderId]; // 書き直した予約を、いちばん新しい側へ
+    tokens[orderId] = token;
+    const ids = Object.keys(tokens);
+    for (const old of ids.slice(0, Math.max(0, ids.length - MAX_CACHED_TOKENS))) delete tokens[old];
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ tokens }));
   } catch {
     // 保存できなくても、QR は出せる
   }

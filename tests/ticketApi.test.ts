@@ -120,3 +120,38 @@ describe('予約カードの右上の札(公開後)', () => {
     }
   });
 });
+
+describe('QR乗車券のトークンの控え: 予約番号ごと', () => {
+  it('2件のトークンを、どちらも残す(あとの予約が、前の予約の分を消さない)', async () => {
+    reply = { status: 'success', state: 'valid', token: 'EQ-A.aaaaaaaaaaaa' };
+    await fetchAndCacheTicket('session', 'EQ-A');
+    reply = { status: 'success', state: 'valid', token: 'EQ-B.bbbbbbbbbbbb' };
+    await fetchAndCacheTicket('session', 'EQ-B');
+    expect(readCachedTicketToken('EQ-A')).toBe('EQ-A.aaaaaaaaaaaa');
+    expect(readCachedTicketToken('EQ-B')).toBe('EQ-B.bbbbbbbbbbbb');
+    expect(readCachedTicketToken('EQ-C')).toBeNull();
+  });
+
+  it('古い形(1件: { orderId, token })も読める。次に残すときに、新しい形になり、古い分も残る', async () => {
+    localStorage.setItem('nizaki_ticket', JSON.stringify({ orderId: 'EQ-OLD', token: 'EQ-OLD.oooooooooooo' }));
+    expect(readCachedTicketToken('EQ-OLD')).toBe('EQ-OLD.oooooooooooo');
+    expect(readCachedTicketToken('EQ-OTHER')).toBeNull();
+    reply = { status: 'success', state: 'valid', token: 'EQ-NEW.nnnnnnnnnnnn' };
+    await fetchAndCacheTicket('session', 'EQ-NEW');
+    expect(JSON.parse(localStorage.getItem('nizaki_ticket')!)).toEqual({ tokens: { 'EQ-OLD': 'EQ-OLD.oooooooooooo', 'EQ-NEW': 'EQ-NEW.nnnnnnnnnnnn' } });
+  });
+
+  it('残すのは新しい5件まで。同じ予約を取り直すと、いちばん新しい側になる。壊れた保存は、なしとして扱う', async () => {
+    for (let i = 1; i <= 6; i++) {
+      reply = { status: 'success', state: 'valid', token: `EQ-${i}.tttttttttttt` };
+      await fetchAndCacheTicket('session', `EQ-${i}`);
+    }
+    expect(readCachedTicketToken('EQ-1')).toBeNull();
+    expect(readCachedTicketToken('EQ-2')).toBe('EQ-2.tttttttttttt');
+    reply = { status: 'success', state: 'valid', token: 'EQ-2.uuuuuuuuuuuu' };
+    await fetchAndCacheTicket('session', 'EQ-2');
+    expect(Object.keys(JSON.parse(localStorage.getItem('nizaki_ticket')!).tokens).pop()).toBe('EQ-2');
+    localStorage.setItem('nizaki_ticket', '{こわれた');
+    expect(readCachedTicketToken('EQ-2')).toBeNull();
+  });
+});

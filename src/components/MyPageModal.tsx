@@ -46,6 +46,7 @@ interface MyPageModalProps {
   balance: number;
   pointHistory: PointHistoryItem[];
   activeOrder: ActiveOrder | null;
+  activeOrders?: ActiveOrder[]; // 持っている予約すべて(利用履歴に並べる)。無ければ、activeOrder だけ
   orderHistory: OrderHistoryItem[];
   onLogout: (opts?: { accountDeleted?: boolean }) => void;
   onOpenNPointModal: () => void;
@@ -71,6 +72,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
   balance,
   pointHistory,
   activeOrder,
+  activeOrders,
   orderHistory,
   onLogout,
   onOpenNPointModal,
@@ -128,48 +130,43 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
   };
 
   // 動的なアカウント利用履歴データの生成
+  const liveOrders = activeOrders ?? (activeOrder ? [activeOrder] : []);
   const unsortedActivities: AccountActivityItem[] = [
     // 1. アクティブな特急券予約
-    ...(activeOrder
-      ? [
-          {
-            id: `act_ticket_${activeOrder.orderId}`,
-            category: 'ticket' as const,
-            title: `${activeOrder.trainName} ${seatTitle(activeOrder.carNo, activeOrder.seatNo)}`,
-            subtitle: `${activeOrder.boardingStation || '—'} (${activeOrder.departureTime || '—'}) → ${activeOrder.destinationStation || '—'} (${activeOrder.arrivalTime || '—'})`,
-            date: '本日乗車予定',
-            at: UPCOMING_AT,
-            status: '予約確定・乗車前',
-            statusColor: 'emerald',
-            amount: `¥${activeOrder.totalPrice.toLocaleString()}`,
-            // 公開後: 付いたポイント(予約全体。デリバリーの分も含む)を出す。公開前は、これまでの表示
-            pointsEarned: isLaunched()
-              ? (activeOrder.earnedPoints ?? (activeOrder.totalPrice > 0 ? calcReservationPoints(activeOrder.totalPrice) : 0))
-              : Math.floor(activeOrder.totalPrice * 0.03),
-            details: {
-              座席種別: getSeatClassLabel(activeOrder.seatType),
-              予約番号: activeOrder.orderId,
-            },
-          },
-        ]
-      : []),
+    ...liveOrders.map((o) => ({
+        id: `act_ticket_${o.orderId}`,
+        category: 'ticket' as const,
+        title: `${o.trainName} ${seatTitle(o.carNo, o.seatNo)}`,
+        subtitle: `${o.boardingStation || '—'} (${o.departureTime || '—'}) → ${o.destinationStation || '—'} (${o.arrivalTime || '—'})`,
+        date: '本日乗車予定',
+        at: UPCOMING_AT,
+        status: '予約確定・乗車前',
+        statusColor: 'emerald',
+        amount: `¥${o.totalPrice.toLocaleString()}`,
+        // 公開後: 付いたポイント(予約全体。デリバリーの分も含む)を出す。公開前は、これまでの表示
+        pointsEarned: isLaunched()
+          ? (o.earnedPoints ?? (o.totalPrice > 0 ? calcReservationPoints(o.totalPrice) : 0))
+          : Math.floor(o.totalPrice * 0.03),
+        details: {
+          座席種別: getSeatClassLabel(o.seatType),
+          予約番号: o.orderId,
+        },
+    })),
     // 2. 直近の車内デリバリー
-    ...(activeOrder && activeOrder.items && activeOrder.items.length > 0
-      ? [
-          {
-            id: `act_del_${activeOrder.orderId}`,
-            category: 'delivery' as const,
-            title: `車内デリバリー注文 (${activeOrder.items.length}商品)`,
-            subtitle: `${activeOrder.items.map((i) => i.item.name).join('、')} (${activeOrder.deliveryStation}発車後にお届け)`,
-            date: '本日デリバリー予定',
-            at: UPCOMING_AT,
-            status: activeOrder.status === 'delivered' ? 'お届け済み' : activeOrder.status === 'delivering' ? '配達中' : '準備中',
-            statusColor: 'purple',
-            amount: `¥${Math.max(0, activeOrder.items.reduce((sum, i) => sum + i.item.price * i.quantity, 0) - (activeOrder.itemDiscount || 0)).toLocaleString()}`,
-            pointsEarned: isLaunched() ? undefined : 50, // 公開後は、予約の行にまとめて出す
-          },
-        ]
-      : []),
+    ...liveOrders
+      .filter((o) => o.items && o.items.length > 0)
+      .map((o) => ({
+          id: `act_del_${o.orderId}`,
+          category: 'delivery' as const,
+          title: `車内デリバリー注文 (${o.items.length}商品)`,
+          subtitle: `${o.items.map((i) => i.item.name).join('、')} (${o.deliveryStation}発車後にお届け)`,
+          date: '本日デリバリー予定',
+          at: UPCOMING_AT,
+          status: o.status === 'delivered' ? 'お届け済み' : o.status === 'delivering' ? '配達中' : '準備中',
+          statusColor: 'purple',
+          amount: `¥${Math.max(0, o.items.reduce((sum, i) => sum + i.item.price * i.quantity, 0) - (o.itemDiscount || 0)).toLocaleString()}`,
+          pointsEarned: isLaunched() ? undefined : 50, // 公開後は、予約の行にまとめて出す
+      })),
     // 3. 終了した予約(乗車済み・キャンセル)。特急券とデリバリーに分けて表示する
     ...orderHistory.flatMap((h): AccountActivityItem[] => {
       const done = h.result === 'completed';

@@ -45,19 +45,36 @@ const hhmm = (ms: number): string => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-const readNotified = (orderId: string): Set<string> => {
+// 知らせた印は、予約番号ごとに残す({ orders: { 予約番号: [印…] } })。古い形({ orderId, keys }: 1件だけ)も読める。残すのは新しい MAX_NOTIFIED_ORDERS 件まで
+const MAX_NOTIFIED_ORDERS = 10;
+
+const readNotifiedMap = (): Record<string, string[]> => {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (raw && raw.orderId === orderId && Array.isArray(raw.keys)) return new Set<string>(raw.keys);
+    if (raw && typeof raw === 'object') {
+      if (raw.orders && typeof raw.orders === 'object' && !Array.isArray(raw.orders)) {
+        const out: Record<string, string[]> = {};
+        for (const [id, keys] of Object.entries(raw.orders as Record<string, unknown>)) if (Array.isArray(keys)) out[id] = keys.map(String);
+        return out;
+      }
+      if (typeof raw.orderId === 'string' && Array.isArray(raw.keys)) return { [raw.orderId]: raw.keys.map(String) };
+    }
   } catch {
     // 読めなければ、なし
   }
-  return new Set<string>();
+  return {};
 };
 
-const writeNotified = (orderId: string, keys: Set<string>) => {
+export const readNotified = (orderId: string): Set<string> => new Set<string>(readNotifiedMap()[orderId] ?? []);
+
+export const writeNotified = (orderId: string, keys: Set<string>) => {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ orderId, keys: Array.from(keys) }));
+    const map = readNotifiedMap();
+    delete map[orderId]; // 書き直した予約を、いちばん新しい側へ
+    map[orderId] = Array.from(keys);
+    const ids = Object.keys(map);
+    for (const old of ids.slice(0, Math.max(0, ids.length - MAX_NOTIFIED_ORDERS))) delete map[old];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ orders: map }));
   } catch {
     // 保存できなくても、この画面を開いているあいだは、重ねて知らせない
   }
@@ -112,17 +129,19 @@ export const resolveOrder = async (order: ActiveOrder): Promise<Resolved | null>
 
 export function useReservationWatcher(opts: {
   enabled: boolean; // 公開後 かつ ログイン中
-  order: ActiveOrder | null;
+  orders: ActiveOrder[]; // 見守る予約(ぜんぶ)
   onStatusChange: (orderId: string, status: ActiveOrder['status']) => void;
 }): { notice: ReservationNotice | null; dismiss: () => void } {
-  const { enabled, order } = opts;
+  const { enabled, orders } = opts;
   const [notice, setNotice] = useState<ReservationNotice | null>(null);
   const noticeTimerRef = useRef<number | undefined>(undefined);
   const noticeKeyRef = useRef(0);
   const onStatusRef = useRef(opts.onStatusChange);
   onStatusRef.current = opts.onStatusChange;
-  const statusRef = useRef<ActiveOrder['status'] | undefined>(order?.status);
-  statusRef.current = order?.status;
+  const ordersRef = useRef(orders);
+  ordersRef.current = orders;
+  const statusRef = useRef<Record<string, ActiveOrder['status'] | undefined>>({});
+  for (const o of orders) statusRef.current[o.orderId] = o.status;
 
   const dismiss = useCallback(() => {
     window.clearTimeout(noticeTimerRef.current);
@@ -136,19 +155,17 @@ export function useReservationWatcher(opts: {
     noticeTimerRef.current = window.setTimeout(() => setNotice(null), NOTICE_SHOW_MS);
   }, []);
 
-  const orderId = order?.orderId;
-  const trainName = order?.trainName;
-  const boardingStation = order?.boardingStation;
-  const destinationStation = order?.destinationStation;
-  const reservedDate = order?.reservedDate;
+  // 予約の中身が変わったときだけ、やり直すための印(状態の変化では、やり直さない)
+  const watchKey = orders.map((o) => [o.orderId, o.trainName, o.boardingStation, o.destinationStation, o.reservedDate].join('|')).join(';');
 
   useEffect(() => {
-    if (!enabled || !order) {
+    const list = ordersRef.current;
+    if (!enabled || list.length === 0) {
       setNotice(null);
       return;
     }
     let alive = true;
-    let timer: number | undefined;
+    const timers: number[] = [];
 
     const notify = (title: string, body: string, tag: string) => {
       show(body);
@@ -158,76 +175,79 @@ export function useReservationWatcher(opts: {
       }
     };
 
-    resolveOrder(order)
-      .then((r) => {
-        if (!alive || !r) return;
-        const notified = readNotified(r.orderId);
-        const mark = (k: string) => {
-          notified.add(k);
-          writeNotified(r.orderId, notified);
-        };
+    list.forEach((order) => {
+      resolveOrder(order)
+        .then((r) => {
+          if (!alive || !r) return;
+          const notified = readNotified(r.orderId);
+          const mark = (k: string) => {
+            notified.add(k);
+            writeNotified(r.orderId, notified);
+          };
 
-        const scan = () => {
-          const now = Date.now();
-          const schedDepMs = r.dayStartMs + r.depSec * 1000;
-          const arrMs = r.dayStartMs + r.arrSec * 1000;
-          const delay = resolveTrainDelay(r.lineCode, r.code, r.dayStartMs, r.dirIdx, r.boarding, r.trainStartSec);
-          const delayMin = delay.isSuspended ? 0 : delay.delayMinutes;
-          const depMs = schedDepMs + delayMin * 60 * 1000;
-          const minsToDep = (depMs - now) / 60000;
-          const tag = (kind: string) => `reservation-${r.orderId}-${kind}`;
+          const scan = () => {
+            const now = Date.now();
+            const schedDepMs = r.dayStartMs + r.depSec * 1000;
+            const arrMs = r.dayStartMs + r.arrSec * 1000;
+            const delay = resolveTrainDelay(r.lineCode, r.code, r.dayStartMs, r.dirIdx, r.boarding, r.trainStartSec);
+            const delayMin = delay.isSuspended ? 0 : delay.delayMinutes;
+            const depMs = schedDepMs + delayMin * 60 * 1000;
+            const minsToDep = (depMs - now) / 60000;
+            const tag = (kind: string) => `reservation-${r.orderId}-${kind}`;
 
-          // 発車のリマインド(発車の前だけ。近いほうだけを、1回知らせる)
-          if (minsToDep > 0) {
-            const [far, near] = REMIND_MIN;
-            if (minsToDep <= near && !notified.has(`remind${near}`)) {
-              mark(`remind${far}`);
-              mark(`remind${near}`);
-              notify('【発車のお知らせ】', remindText(r, Math.max(1, Math.ceil(minsToDep))), tag('remind'));
-            } else if (minsToDep <= far && !notified.has(`remind${far}`) && !notified.has(`remind${near}`)) {
-              mark(`remind${far}`);
-              notify('【発車のお知らせ】', remindText(r, Math.ceil(minsToDep)), tag('remind'));
-            }
-          }
-
-          // 列車の遅れ(到着までのあいだに、1回)
-          if (delayMin >= 1 && now < arrMs && !notified.has('delay')) {
-            mark('delay');
-            notify('【列車の遅れ】', `ご予約の${r.trainName}は、約${delayMin}分遅れています。${r.boarding}駅の発車は${hhmm(depMs)}の見込みです。`, tag('delay'));
-          }
-
-          // お届け: 発車したら「配達中」、発車の5分後に「お届け済み」(注文があるときだけ)
-          if (r.hasItems && now >= depMs && now < arrMs) {
-            if (statusRef.current === 'confirmed' || statusRef.current === 'preparing') {
-              onStatusRef.current(r.orderId, 'delivering');
-              statusRef.current = 'delivering';
-            }
-            if (now >= depMs + DELIVERY_AFTER_DEPARTURE_MIN * 60 * 1000) {
-              if (statusRef.current !== 'delivered') {
-                onStatusRef.current(r.orderId, 'delivered');
-                statusRef.current = 'delivered';
-              }
-              if (!notified.has('delivered')) {
-                mark('delivered');
-                notify('【お届け完了】', `ご予約席(${r.carNo}号車 ${formatSeats(r.seatNo)})へ、ご注文のデリバリーをお届けしました。`, tag('delivered'));
+            // 発車のリマインド(発車の前だけ。近いほうだけを、1回知らせる)
+            if (minsToDep > 0) {
+              const [far, near] = REMIND_MIN;
+              if (minsToDep <= near && !notified.has(`remind${near}`)) {
+                mark(`remind${far}`);
+                mark(`remind${near}`);
+                notify('【発車のお知らせ】', remindText(r, Math.max(1, Math.ceil(minsToDep))), tag('remind'));
+              } else if (minsToDep <= far && !notified.has(`remind${far}`) && !notified.has(`remind${near}`)) {
+                mark(`remind${far}`);
+                notify('【発車のお知らせ】', remindText(r, Math.ceil(minsToDep)), tag('remind'));
               }
             }
-          }
-        };
 
-        scan();
-        timer = window.setInterval(() => {
-          if (alive) scan();
-        }, SCAN_INTERVAL_MS);
-      })
-      .catch(() => undefined);
+            // 列車の遅れ(到着までのあいだに、1回)
+            if (delayMin >= 1 && now < arrMs && !notified.has('delay')) {
+              mark('delay');
+              notify('【列車の遅れ】', `ご予約の${r.trainName}は、約${delayMin}分遅れています。${r.boarding}駅の発車は${hhmm(depMs)}の見込みです。`, tag('delay'));
+            }
+
+            // お届け: 発車したら「配達中」、発車の5分後に「お届け済み」(注文があるときだけ)
+            if (r.hasItems && now >= depMs && now < arrMs) {
+              if (statusRef.current[r.orderId] === 'confirmed' || statusRef.current[r.orderId] === 'preparing') {
+                onStatusRef.current(r.orderId, 'delivering');
+                statusRef.current[r.orderId] = 'delivering';
+              }
+              if (now >= depMs + DELIVERY_AFTER_DEPARTURE_MIN * 60 * 1000) {
+                if (statusRef.current[r.orderId] !== 'delivered') {
+                  onStatusRef.current(r.orderId, 'delivered');
+                  statusRef.current[r.orderId] = 'delivered';
+                }
+                if (!notified.has('delivered')) {
+                  mark('delivered');
+                  notify('【お届け完了】', `ご予約席(${r.carNo}号車 ${formatSeats(r.seatNo)})へ、ご注文のデリバリーをお届けしました。`, tag('delivered'));
+                }
+              }
+            }
+          };
+
+          scan();
+          timers.push(
+            window.setInterval(() => {
+              if (alive) scan();
+            }, SCAN_INTERVAL_MS),
+          );
+        })
+        .catch(() => undefined);
+    });
 
     return () => {
       alive = false;
-      if (timer !== undefined) window.clearInterval(timer);
+      timers.forEach((t) => window.clearInterval(t));
     };
-    // 予約の中身が変わったときだけ、やり直す(状態の変化では、やり直さない)
-  }, [enabled, orderId, trainName, boardingStation, destinationStation, reservedDate, show]);
+  }, [enabled, watchKey, show]);
 
   useEffect(() => () => window.clearTimeout(noticeTimerRef.current), []);
 
