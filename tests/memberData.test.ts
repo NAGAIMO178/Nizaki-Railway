@@ -38,7 +38,8 @@ const seedMember = (m: { email: string; memberId: string }) => {
   localStorage.setItem(`${p}_event_rewards`, '["神埼奇譚 第1幕解明報奨"]');
   localStorage.setItem(`${p}_redeemed_codes`, '["GIVE300"]');
   localStorage.setItem(`${p}_used_delivery_coupons`, '["DISH20"]');
-  localStorage.setItem(`${p}_active_order`, '{"orderId":"EQ-2"}');
+  localStorage.setItem(`${p}_active_order`, '{"orderId":"EQ-2"}'); // 古い形(1件)
+  localStorage.setItem(`${p}_orders`, '[{"orderId":"EQ-2"},{"orderId":"EQ-3"}]');
   localStorage.setItem(progressKey(m.email), '{"joined":true,"cleared":false,"joinedAt":1,"resetAt":0}');
 };
 
@@ -81,6 +82,7 @@ describe('ログアウト(サーバーに同期ずみ)', () => {
     seedMember(A);
     out();
     expect(has(`${prefix(A.email)}_active_order`)).toBe(true);
+    expect(has(`${prefix(A.email)}_orders`)).toBe(true);
     expect(has(progressKey(A.email))).toBe(true);
   });
 
@@ -126,9 +128,10 @@ describe('退会', () => {
     seedDevice(A.memberId);
     clearMemberDataFromDevice({ ...A, synced: false, accountDeleted: true });
     const p = prefix(A.email);
-    ['_balance', '_history', '_order_history', '_event_rewards', '_redeemed_codes', '_used_delivery_coupons', '_active_order'].forEach((s) => expect(has(p + s), s).toBe(false));
+    ['_balance', '_history', '_order_history', '_event_rewards', '_redeemed_codes', '_used_delivery_coupons', '_active_order', '_orders'].forEach((s) => expect(has(p + s), s).toBe(false));
     expect(has(progressKey(A.email))).toBe(false);
     expect(has(`${prefix(B.email)}_active_order`)).toBe(true);
+    expect(has(`${prefix(B.email)}_orders`)).toBe(true);
     expect(has(progressKey(B.email))).toBe(true);
     Object.entries(SETTINGS).forEach(([k, v]) => expect(localStorage.getItem(k), k).toBe(v));
   });

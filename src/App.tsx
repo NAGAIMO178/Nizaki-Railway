@@ -21,7 +21,8 @@ import { LaunchWelcome, LAUNCH_BONUS_ID, WelcomeStep } from './components/Launch
 import { startTabFromSearch, urlWithoutGo } from './utils/startTab';
 import { MOCK_LINES, MOCK_EQUIP_ITEMS } from './data/mockData';
 import { POINT_CODES, normalizePointCode } from './data/pointCodes';
-import { getLocalDateString, isOrderExpired } from './utils/orderExpiry';
+import { isOrderExpired } from './utils/orderExpiry';
+import { pickSelectedOrder, readStoredOrders, sortByDeparture, writeStoredOrders } from './utils/orderStore';
 import { callGas } from './utils/accountApi';
 import { isLaunched } from './utils/launch';
 import { PullRefresh } from './components/PullRefresh';
@@ -33,7 +34,7 @@ import { useCloudAccount } from './utils/useCloudAccount';
 import { joinEventTare, rewardIdFromTitle } from './utils/cloudAccount';
 import { clearMemberDataFromDevice } from './utils/memberData';
 import { sendReservationWithRetry } from './utils/reservationSync';
-import { buildReservationOrder, orderSignature, refusalOf, RULE_MESSAGES, fetchMyReservations, pickReservationToImport, serverReservationToOrder, type RuleRefusal, type ServerReservation } from './utils/reservationRules';
+import { buildReservationOrder, orderSignature, refusalOf, RULE_MESSAGES, fetchMyReservations, hasReachedOrderLimit, pickReservationsToImport, serverReservationToOrder, type RuleRefusal, type ServerReservation } from './utils/reservationRules';
 import { useDelayNotifyLines, useDelayNotifyMode } from './utils/delayNotifySettings';
 import { useDelayWatcher } from './utils/useDelayWatcher';
 import { useReservationWatcher } from './utils/useReservationWatcher';
@@ -73,48 +74,6 @@ const getPointStoragePrefix = (email?: string | null) => {
 const MY_STATIONS_STORAGE_KEY = 'kanzaki_my_stations';
 
 const normEmail = (email?: string | null) => (email || '').trim().toLowerCase();
-
-// 予約はアカウントごとにこの端末へ保存する(ログアウトや、別のアカウントでのログインで混ざらないように)
-const LEGACY_ORDER_KEY = 'kanzaki_active_order';
-const orderStorageKey = (email?: string | null) => {
-  const prefix = getPointStoragePrefix(email);
-  return prefix ? `${prefix}_active_order` : null;
-};
-
-// そのアカウントの保存済み予約を読む。到着時刻を過ぎていたものは消して expired で返す
-const readStoredOrder = (email?: string | null): { order: ActiveOrder | null; expired: ActiveOrder | null } => {
-  const none = { order: null, expired: null };
-  const key = orderStorageKey(email);
-  if (!key) return none;
-  try {
-    let raw = localStorage.getItem(key);
-    if (raw === null) {
-      // 以前の版は全アカウント共通の1か所に保存していた。最初にログインしたアカウントの予約として引き継ぐ
-      const legacy = localStorage.getItem(LEGACY_ORDER_KEY);
-      if (legacy !== null) {
-        localStorage.removeItem(LEGACY_ORDER_KEY);
-        raw = legacy;
-      }
-    }
-    if (raw === null) return none;
-    const parsed = JSON.parse(raw);
-    // 開発時の初期モックデータ（EQ-84920）が自動保存されていた場合は破棄して未予約状態にする
-    if (!parsed || parsed.orderId === 'EQ-84920') {
-      localStorage.removeItem(key);
-      return none;
-    }
-    // 日付なしの旧データは「今日の予約」とみなす
-    const order: ActiveOrder = { ...parsed, reservedDate: parsed.reservedDate || getLocalDateString(), ownerEmail: normEmail(email) };
-    if (isOrderExpired(order)) {
-      localStorage.removeItem(key);
-      return { order: null, expired: order };
-    }
-    return { order, expired: null };
-  } catch (e) {
-    console.warn('Failed to parse saved active order:', e);
-    return none;
-  }
-};
 
 export default function App() {
   // 公式サイトからのリンク(?go=…)で開いたときは、そのタブから始める。指定は一度使ったら URL から外す
@@ -286,7 +245,7 @@ export default function App() {
   const archiveOrderRef = React.useRef(archiveOrder);
   archiveOrderRef.current = archiveOrder;
   // 起動時にすでに終了していた予約(アプリを閉じている間に到着時刻を過ぎたもの)
-  const expiredOnLoadRef = React.useRef<ActiveOrder | null>(null);
+  const expiredOnLoadRef = React.useRef<ActiveOrder[]>([]);
 
   const addPoints = (points: number, title?: string, type: 'reservation' | 'stamp' | 'coupon' | 'equip' = 'reservation') => {
     const user = currentUserRef.current;
@@ -470,40 +429,48 @@ export default function App() {
   };
 
   const orderEmailRef = React.useRef<string | null>(currentUser?.email ?? null);
-  const [activeOrder, setActiveOrder] = useState<ActiveOrder | null>(() => {
-    const stored = readStoredOrder(currentUser?.email);
+  // 端末にある予約(出発の早い順)と、選んでいる予約。下の画面へは、選んでいる予約(activeOrder)だけを渡す
+  const [orders, setOrders] = useState<ActiveOrder[]>(() => {
+    const stored = readStoredOrders(localStorage, currentUser?.email);
     expiredOnLoadRef.current = stored.expired;
-    return stored.order;
+    return stored.orders;
   });
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const activeOrder = React.useMemo(() => pickSelectedOrder(orders, selectedOrderId), [orders, selectedOrderId]);
+  const ordersRef = React.useRef(orders);
+  ordersRef.current = orders;
 
   // 起動時にすでに終了していた予約を、ログイン中のアカウントの履歴に残す
   React.useEffect(() => {
     const expired = expiredOnLoadRef.current;
-    if (expired && currentUser?.email) {
-      expiredOnLoadRef.current = null;
-      archiveOrderRef.current(expired, 'completed');
+    if (expired.length > 0 && currentUser?.email) {
+      expiredOnLoadRef.current = [];
+      expired.forEach((o) => archiveOrderRef.current(o, 'completed'));
     }
   }, [currentUser?.email]);
 
   // 到着時刻を過ぎた予約は自動で終了し、新しい予約ができるようにする
   React.useEffect(() => {
-    if (!activeOrder) return;
     // ログインし直した直後など、別のアカウントの予約が一瞬残っているときは触らない
-    if (normEmail(activeOrder.ownerEmail) !== normEmail(currentUser?.email)) return;
+    const mine = orders.filter((o) => normEmail(o.ownerEmail) === normEmail(currentUser?.email));
+    if (mine.length === 0) return;
     const expireIfNeeded = () => {
-      if (isOrderExpired(activeOrder)) {
-        archiveOrderRef.current(activeOrder, 'completed');
-        setActiveOrder(null);
+      const done = mine.filter((o) => isOrderExpired(o));
+      if (done.length === 0) return;
+      done.forEach((o) => archiveOrderRef.current(o, 'completed'));
+      const isDone = (o: ActiveOrder) => done.some((d) => d.orderId === o.orderId);
+      const allGone = ordersRef.current.every(isDone);
+      setOrders((prev) => prev.filter((o) => !isDone(o)));
+      if (allGone) {
         try {
-          const key = orderStorageKey(activeOrder.ownerEmail);
-          if (key) localStorage.removeItem(key);
+          writeStoredOrders(localStorage, done[0].ownerEmail, []);
         } catch {}
       }
     };
     expireIfNeeded();
     const timer = setInterval(expireIfNeeded, 30000);
     return () => clearInterval(timer);
-  }, [activeOrder, currentUser?.email]);
+  }, [orders, currentUser?.email]);
 
   // Registered My Stations state (Max 3, Default: Tokyo)
   const [registeredStations, setRegisteredStations] = useState<RegisterableStation[]>(() => {
@@ -549,9 +516,9 @@ export default function App() {
   // NIZAKI 2.0(公開後): ご予約の特急の、発車のリマインド・列車の遅れ・デリバリーのお届けを知らせる(アプリを開いているあいだ)
   const reservationWatch = useReservationWatcher({
     enabled: isLaunched() && isLoggedIn,
-    order: activeOrder,
+    orders,
     onStatusChange: (orderId, status) =>
-      setActiveOrder((prev) => (prev && prev.orderId === orderId && prev.status !== status ? { ...prev, status } : prev)),
+      setOrders((prev) => (prev.some((o) => o.orderId === orderId && o.status !== status) ? prev.map((o) => (o.orderId === orderId ? { ...o, status } : o)) : prev)),
   });
 
   // Modals state
@@ -587,36 +554,35 @@ export default function App() {
   // 予約状態が更新されたらローカルストレージに保存し、ログイン済みの会員ならGAS(予約台帳)にも記録する
   // (LINEの「予約確認」はこの台帳を見る。デモ会員など、ログイン証が無い場合は端末内のみ)
   const sessionToken = currentUser?.sessionToken;
-  const currentOrderIdRef = React.useRef<string | undefined>(undefined);
-  currentOrderIdRef.current = activeOrder?.orderId;
-  const activeOrderRef = React.useRef<ActiveOrder | null>(null);
-  activeOrderRef.current = activeOrder;
   // サーバーが、この中身で、すでに持っている予約(予約番号 → 中身の印)。同じ中身は、もう一度送らない
   const sentSignatureRef = React.useRef<Record<string, string>>({});
   // この端末で取り消した予約番号(取り消しの直後に、サーバーから取った古い一覧で、よみがえらないように)
   const cancelledIdsRef = React.useRef<Set<string>>(new Set());
   React.useEffect(() => {
-    if (activeOrder) {
-      try {
-        const key = orderStorageKey(activeOrder.ownerEmail);
-        if (key) localStorage.setItem(key, JSON.stringify(activeOrder));
-      } catch (e) {
-        console.warn('localStorage save failed:', e);
-      }
+    if (orders.length === 0) return;
+    const owner = orders[0].ownerEmail;
+    try {
+      writeStoredOrders(localStorage, owner, orders.filter((o) => normEmail(o.ownerEmail) === normEmail(owner)));
+    } catch (e) {
+      console.warn('localStorage save failed:', e);
+    }
 
-      // いまログインしているアカウントの予約だけを台帳へ送る
-      // (クラウドが基準の会員は、最初の同期が済むまで待つ。先に送ると、端末のポイントの引き継ぎより先に、ウェルカムボーナスになってしまう)
-      if (sessionToken && normEmail(activeOrder.ownerEmail) === normEmail(currentUser?.email) && !(cloudOn && !cloud.ready)) {
-        const awardOnServer = cloudOn && !cloud.error; // サーバーがポイントを付ける(同期できなかったときは、付けずに予約だけ送る)
+    // いまログインしているアカウントの予約だけを台帳へ送る
+    // (クラウドが基準の会員は、最初の同期が済むまで待つ。先に送ると、端末のポイントの引き継ぎより先に、ウェルカムボーナスになってしまうため)
+    if (!sessionToken || (cloudOn && !cloud.ready)) return;
+    const awardOnServer = cloudOn && !cloud.error; // サーバーがポイントを付ける(同期できなかったときは、付けずに予約だけ送る)
+    orders
+      .filter((o) => normEmail(o.ownerEmail) === normEmail(currentUser?.email))
+      .forEach((order) => {
         // 画像などを含めず、台帳に必要な項目だけを送る
-        const { orderId } = activeOrder;
+        const { orderId } = order;
         // サーバーから取ってきた予約や、確定の前に送って受け付けられた予約は、同じ中身のまま、もう一度は送らない
-        if (sentSignatureRef.current[orderId] === orderSignature(activeOrder)) return;
-        const full = buildReservationOrder(activeOrder);
+        if (sentSignatureRef.current[orderId] === orderSignature(order)) return;
+        const full = buildReservationOrder(order);
         const { items: _items, itemDiscount: _discount, pointsUsed: _used, ...base } = full;
         const payload = awardOnServer ? { sessionToken, order: full, awardPoints: true } : { sessionToken, order: base };
-        // 送れなかったときは、間をあけて、もう一度送る(やり直しても直らない失敗は、送り直さない)。待っているあいだに、その予約が無くなったら、やめる
-        void sendReservationWithRetry(() => callGas('createReservation', payload), { shouldContinue: () => currentOrderIdRef.current === orderId }).then((r) => {
+        // 送れなかったときは、間をあけて、もう一度送る(やり直しても直らない失敗は、送り直さない)。待っているあいだに、その予約が無くなったら、送り直さない
+        void sendReservationWithRetry(() => callGas('createReservation', payload), { shouldContinue: () => ordersRef.current.some((o) => o.orderId === orderId) }).then((r) => {
           if (!r.ok) {
             console.warn('Failed to sync reservation:', r.reason);
             return;
@@ -625,20 +591,21 @@ export default function App() {
           // QR乗車券のトークンを、先に受け取って端末に残す(電波の届かない場所でも、QR を出せるように)
           if (isLaunched()) fetchAndCacheTicket(sessionToken, orderId).catch(() => {});
         });
-      }
-    }
-  }, [activeOrder, sessionToken, currentUser?.email, cloudOn, cloud.ready, cloud.error]);
+      });
+  }, [orders, sessionToken, currentUser?.email, cloudOn, cloud.ready, cloud.error]);
 
-  // サーバーにある自分の予約を、端末の予約として出す(別の端末で予約した会員が、ここで見られるように)。端末に予約があれば、何もしない
+  // サーバーにある自分の予約を、端末の予約として出す(別の端末で予約した会員が、ここで見られるように)。端末にある予約と、この端末で取り消した予約は、出さない
   // デモ会員(ログイン証が無い)は、サーバーに予約が無いので、対象外
   const importServerReservation = (list: ServerReservation[] | null, forToken: string) => {
     const user = currentUserRef.current;
     if (!user?.sessionToken || user.sessionToken !== forToken) return;
-    const pick = pickReservationToImport(list, activeOrderRef.current, cancelledIdsRef.current);
-    if (!pick) return;
-    const order = serverReservationToOrder(pick, normEmail(user.email) || undefined, MOCK_EQUIP_ITEMS);
-    sentSignatureRef.current[order.orderId] = orderSignature(order); // サーバーから取ったものは、送り直さない
-    setActiveOrder((prev) => prev ?? order);
+    const picks = pickReservationsToImport(list, ordersRef.current, cancelledIdsRef.current);
+    if (picks.length === 0) return;
+    const imported = picks.map((p) => serverReservationToOrder(p, normEmail(user.email) || undefined, MOCK_EQUIP_ITEMS));
+    imported.forEach((order) => {
+      sentSignatureRef.current[order.orderId] = orderSignature(order); // サーバーから取ったものは、送り直さない
+    });
+    setOrders((prev) => sortByDeparture([...prev, ...imported.filter((o) => !prev.some((p) => p.orderId === o.orderId))]));
   };
   const onReservationTab = activeTab === 'reservation';
   const importedForTokenRef = React.useRef<string | null>(null);
@@ -647,7 +614,7 @@ export default function App() {
     if (!isLaunched() || !sessionToken) return;
     const first = importedForTokenRef.current !== sessionToken;
     // ログインした直後と、予約のタブを開いたときに、1回ずつ取る
-    if (!first && (!onReservationTab || activeOrder)) return;
+    if (!first && (!onReservationTab || orders.length > 0)) return;
     importedForTokenRef.current = sessionToken;
     const now = Date.now();
     if (now - lastImportAtRef.current < 15000) return;
@@ -669,7 +636,7 @@ export default function App() {
         // ポイントを引く前に、ほかの予約があるか(あれば、端末にも出す)
         precheck: async (): Promise<RuleRefusal | null> => {
           const list = await fetchMyReservations((a, p) => callGas(a, p), sessionToken);
-          if (!list || list.length === 0) return null;
+          if (!list || !hasReachedOrderLimit(list.length)) return null;
           importServerReservation(list, sessionToken);
           return { code: 'active_exists', message: RULE_MESSAGES.active_exists };
         },
@@ -717,10 +684,11 @@ export default function App() {
     const email = currentUser?.email ?? null;
     if (orderEmailRef.current === email) return;
     orderEmailRef.current = email;
-    const stored = readStoredOrder(email);
-    setActiveOrder(stored.order);
+    const stored = readStoredOrders(localStorage, email);
+    setOrders(stored.orders);
+    setSelectedOrderId(null);
     setSelectedCart({});
-    if (stored.expired) archiveOrderRef.current(stored.expired, 'completed');
+    stored.expired.forEach((o) => archiveOrderRef.current(o, 'completed'));
   }, [currentUser?.email]);
 
   const handleConfirmOrder = (order: ActiveOrder) => {
@@ -729,7 +697,8 @@ export default function App() {
     // (N-POINTで払った分は、含まない。ぜんぶポイントで払ったときは、付けない)
     const paidAllByPoints = (order.pointsUsed ?? 0) > 0 && order.totalPrice <= 0;
     // (公開後: デリバリーを足したときは、増えた金額の3%だけ。最低50ptは、新しい予約だけ)
-    const isDeliveryAdd = isLaunched() && activeOrder !== null;
+    // (同じ予約番号の予約が、すでにあるときは、その予約へのデリバリーの追加)
+    const isDeliveryAdd = isLaunched() && ordersRef.current.some((o) => o.orderId === order.orderId);
     const earnedPoints =
       owner && !paidAllByPoints
         ? isDeliveryAdd
@@ -737,9 +706,10 @@ export default function App() {
           : calcReservationPoints(order.totalPrice || 2000)
         : 0;
 
-    setActiveOrder((prevOrder) => {
+    setOrders((prevOrders) => {
+      const prevOrder = prevOrders.find((o) => o.orderId === order.orderId);
       if (!prevOrder) {
-        return { ...order, ownerEmail: owner, earnedPoints };
+        return sortByDeparture([...prevOrders, { ...order, ownerEmail: owner, earnedPoints }]);
       }
 
       // 既存の購入済みアイテムと今回追加した注文アイテムを統合（マージ）
@@ -790,8 +760,9 @@ export default function App() {
         earnedPoints: (prevOrder.earnedPoints || 0) + earnedPoints,
       };
 
-      return nextOrder;
+      return prevOrders.map((o) => (o.orderId === nextOrder.orderId ? nextOrder : o));
     });
+    setSelectedOrderId(order.orderId);
 
     const trainTitle = order.trainName ? `${order.trainName} 乗車・デリバリー利用` : '特急列車予約・車内デリバリー利用';
     addPoints(earnedPoints, trainTitle, 'reservation');
@@ -799,20 +770,24 @@ export default function App() {
   };
 
   const handleCancelOrder = () => {
-    const cancelId = activeOrder?.orderId;
+    // 取り消すのは、選んでいる1件だけ
+    const target = activeOrder;
+    const cancelId = target?.orderId;
     if (cancelId) cancelledIdsRef.current.add(cancelId);
-    if (activeOrder) {
-      archiveOrder(activeOrder, 'cancelled');
+    if (target) {
+      archiveOrder(target, 'cancelled');
       // この予約でもらったポイントは、取り消す(予約と取消を繰り返してポイントが増えないように)
-      const earned = activeOrder.earnedPoints || 0;
+      const earned = target.earnedPoints || 0;
       if (earned > 0) {
-        addPoints(-earned, `予約取消によるポイント取消（${activeOrder.trainName}）`, 'reservation');
+        addPoints(-earned, `予約取消によるポイント取消（${target.trainName}）`, 'reservation');
       }
     }
-    const ownerKey = orderStorageKey(activeOrder?.ownerEmail || currentUser?.email);
-    setActiveOrder(null);
+    const ownerEmail = target?.ownerEmail || currentUser?.email;
+    const noneLeft = ordersRef.current.every((o) => o.orderId === cancelId);
+    setOrders((prev) => prev.filter((o) => o.orderId !== cancelId));
+    setSelectedOrderId(null);
     try {
-      if (ownerKey) localStorage.removeItem(ownerKey);
+      if (noneLeft) writeStoredOrders(localStorage, ownerEmail, []);
     } catch (e) {}
 
     if (cancelId && sessionToken) {
@@ -857,7 +832,7 @@ export default function App() {
   // 公開記念イベント(公開後だけ)。デモ会員は、画面の中だけの保存先を使う
   const eventOwner = normEmail(currentUser?.email);
   const eventStore = demoOn ? { get: storeGet, set: storeSet } : undefined;
-  const eventOrders = React.useMemo(() => (activeOrder ? [activeOrder, ...shownOrderHistory] : shownOrderHistory), [activeOrder, shownOrderHistory]);
+  const eventOrders = React.useMemo(() => ([...orders, ...shownOrderHistory]), [orders, shownOrderHistory]);
   const eventProgress = isLaunched() ? readEventProgress(eventOwner, eventStore) : { joined: false, cleared: false };
   void eventTareTick; // イベントの画面を閉じたあとに、入口の表示を読み直す
   // サーバーが「ごほうび受け取り済み」と言うとき(別の端末で解決したときなど)は、この端末の印も、解決済みにする
@@ -1176,7 +1151,7 @@ export default function App() {
         activeTab={activeTab}
         onChangeTab={setActiveTab}
         onReselect={handleReselect}
-        hasActiveOrder={!!activeOrder}
+        hasActiveOrder={orders.length > 0}
       />
 
       {/* NIZAKI 2.0 公開後だけ: 初めての案内と、公開記念ポイントの受け取り */}
@@ -1302,6 +1277,7 @@ export default function App() {
           balance={shownBalance}
           pointHistory={shownPointHistory}
           activeOrder={activeOrder}
+          activeOrders={orders}
           orderHistory={shownOrderHistory}
           hideDeleteAccount={demoOn}
           cloudMode={cloudOn}

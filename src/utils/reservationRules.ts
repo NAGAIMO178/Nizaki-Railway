@@ -173,9 +173,13 @@ export const serverReservationToOrder = (r: ServerReservation, ownerEmail: strin
   };
 };
 
-// 端末に出す、サーバーの予約を1件選ぶ。端末にすでに予約があるとき(同じ予約番号も含む)は、何もしない。
-// このアプリは、予約を1件だけ持つ。サーバーに複数あれば(新しい順の先頭)1件だけ。この端末で取り消した予約は、出さない
-export const pickReservationToImport = (list: ServerReservation[] | null, local: ActiveOrder | null, skipIds: ReadonlySet<string>): ServerReservation | null => {
-  if (!list || local) return null;
-  return list.find((r) => !skipIds.has(r.orderId)) ?? null;
+// 1会員が持てる予約の数(サーバーの MAX_ACTIVE_PER_MEMBER と同じ値にする)。新しい予約の前の確認(precheck)に使う
+export const MAX_ORDERS_PER_MEMBER = 1;
+export const hasReachedOrderLimit = (count: number): boolean => count >= MAX_ORDERS_PER_MEMBER;
+
+// 端末に出す、サーバーの予約を選ぶ。端末にすでにある予約(同じ予約番号)と、この端末で取り消した予約は、出さない。
+// サーバーが返す順(新しい順)のまま。取れなかった(null)ときは、何もしない
+export const pickReservationsToImport = (list: ServerReservation[] | null, local: ReadonlyArray<{ orderId: string }>, skipIds: ReadonlySet<string>): ServerReservation[] => {
+  if (!list) return [];
+  return list.filter((r) => !skipIds.has(r.orderId) && !local.some((o) => o.orderId === r.orderId));
 };

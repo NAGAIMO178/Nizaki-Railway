@@ -9,7 +9,9 @@ import {
   fetchMyReservations,
   orderSignature,
   parseMyReservations,
-  pickReservationToImport,
+  pickReservationsToImport,
+  MAX_ORDERS_PER_MEMBER,
+  hasReachedOrderLimit,
   refusalOf,
   serverReservationToOrder,
 } from '../src/utils/reservationRules';
@@ -107,20 +109,25 @@ describe('サーバーの予約を端末の予約にする', () => {
     expect(serverReservationToOrder(r, undefined, MOCK_EQUIP_ITEMS).seatType).toBeUndefined();
   });
 
-  it('端末にすでに予約があれば、出さない(同じ予約番号も、1件のまま)', () => {
+  it('端末にすでにある予約(同じ予約番号)は、出さない。ほかの予約は、出す', () => {
     const list = parseMyReservations({ status: 'success', reservations: [serverRow()] });
-    const local = { orderId: 'EQ-ABC123' } as ActiveOrder;
-    expect(pickReservationToImport(list, local, new Set())).toBeNull();
-    expect(pickReservationToImport(list, { orderId: 'EQ-OTHER' } as ActiveOrder, new Set())).toBeNull();
-    expect(pickReservationToImport(list, null, new Set())?.orderId).toBe('EQ-ABC123');
+    expect(pickReservationsToImport(list, [{ orderId: 'EQ-ABC123' }], new Set())).toEqual([]);
+    expect(pickReservationsToImport(list, [{ orderId: 'EQ-OTHER' }], new Set()).map((r) => r.orderId)).toEqual(['EQ-ABC123']);
+    expect(pickReservationsToImport(list, [], new Set()).map((r) => r.orderId)).toEqual(['EQ-ABC123']);
   });
 
-  it('複数あっても1件だけ(新しい順の先頭)。この端末で取り消した予約は、出さない。取れなかったら、何もしない', () => {
-    const list = parseMyReservations({ status: 'success', reservations: [serverRow({ orderId: 'EQ-NEW111' }), serverRow({ orderId: 'EQ-OLD222' })] });
-    expect(pickReservationToImport(list, null, new Set())?.orderId).toBe('EQ-NEW111');
-    expect(pickReservationToImport(list, null, new Set(['EQ-NEW111']))?.orderId).toBe('EQ-OLD222');
-    expect(pickReservationToImport(null, null, new Set())).toBeNull();
-    expect(pickReservationToImport([], null, new Set())).toBeNull();
+  it('複数あれば、取り消していない予約を、すべて(サーバーの順のまま)。この端末で取り消した予約は、出さない。取れなかったら、何もしない', () => {
+    const list = parseMyReservations({ status: 'success', reservations: [serverRow({ orderId: 'EQ-NEW111' }), serverRow({ orderId: 'EQ-OLD222' }), serverRow({ orderId: 'EQ-MID333' })] });
+    expect(pickReservationsToImport(list, [], new Set()).map((r) => r.orderId)).toEqual(['EQ-NEW111', 'EQ-OLD222', 'EQ-MID333']);
+    expect(pickReservationsToImport(list, [{ orderId: 'EQ-OLD222' }], new Set(['EQ-NEW111'])).map((r) => r.orderId)).toEqual(['EQ-MID333']);
+    expect(pickReservationsToImport(null, [], new Set())).toEqual([]);
+    expect(pickReservationsToImport([], [], new Set())).toEqual([]);
+  });
+
+  it('持てる予約の数: いまは1件(定数1つで、あとから変えられる)', () => {
+    expect(MAX_ORDERS_PER_MEMBER).toBe(1);
+    expect(hasReachedOrderLimit(0)).toBe(false);
+    expect(hasReachedOrderLimit(1)).toBe(true);
   });
 });
 
@@ -179,6 +186,6 @@ describe('画面の流れ(ソースの確認)', () => {
     expect(app).toContain('bookingGate={bookingGate}');
   });
   it('サーバーから取った予約・確定の前に送った予約は、効果の中で送り直さない', () => {
-    expect(app).toContain('sentSignatureRef.current[orderId] === orderSignature(activeOrder)');
+    expect(app).toContain('sentSignatureRef.current[orderId] === orderSignature(order)');
   });
 });
