@@ -511,20 +511,17 @@
     });
   }
 
-  // 上の帯の「路線・駅」「列車」: 文字はそのページへ移るリンク。矢印のボタンを押すと、下に一覧が開く。もう一度押す・外を押す・Esc で閉じる
+  // 上の帯の「路線・駅」「列車」: 文字と矢印のボタンを押すと、下に一覧が開く。もう一度押す・外を押す・Esc で閉じる(ボタンの外の余白は、そのページへ移るリンク)
   function setupMenu() {
     var buttons = Array.prototype.slice.call(document.querySelectorAll('.nav button[aria-controls]'));
     if (!buttons.length) return;
     var opened = null;
     var panelOf = function (b) { return byId(b.getAttribute('aria-controls')); };
-    // 矢印のボタンの名前: 「列車のメニューを開く」/ 開いているときは「…を閉じる」
-    var labelOf = function (b, open) { return b.previousElementSibling.textContent + 'のメニューを' + (open ? '閉じる' : '開く'); };
     function close(refocus) {
       if (!opened) return;
       var b = opened;
       opened = null;
       b.setAttribute('aria-expanded', 'false');
-      b.setAttribute('aria-label', labelOf(b, false));
       panelOf(b).hidden = true;
       if (refocus) b.focus();
     }
@@ -535,7 +532,6 @@
         if (again) return;
         opened = b;
         b.setAttribute('aria-expanded', 'true');
-        b.setAttribute('aria-label', labelOf(b, true));
         panelOf(b).hidden = false;
         if (e.detail === 0) panelOf(b).querySelector('a').focus(); // キーボードで開いたときは、中の1つ目へ
       });
