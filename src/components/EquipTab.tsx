@@ -5,6 +5,7 @@ import { canOrderItem, canUseDelivery, getItemRestrictionLabel, getSeatClassLabe
 import { DeliverySeatList } from './SeatList';
 import { handleImageError } from '../utils/imageFallback';
 import { canAddOne } from '../utils/cartLimits';
+import { OrderPicker } from './OrderPicker';
 
 interface EquipTabProps {
   items: EquipItem[];
@@ -12,6 +13,8 @@ interface EquipTabProps {
   cart?: { [key: string]: number };
   onUpdateCart?: (cart: { [key: string]: number }) => void;
   activeOrder?: ActiveOrder | null;
+  orders?: ActiveOrder[]; // 持っている予約すべて(2件のときだけ、選択欄を出す)
+  onSelectOrder?: (orderId: string) => void;
   isLoggedIn?: boolean;
   onRequireLogin?: (reason: string, onLoggedIn?: () => void) => void;
 }
@@ -22,6 +25,8 @@ export const EquipTab: React.FC<EquipTabProps> = ({
   cart: externalCart,
   onUpdateCart,
   activeOrder,
+  orders = [],
+  onSelectOrder,
   isLoggedIn = false,
   onRequireLogin,
 }) => {
@@ -92,9 +97,11 @@ export const EquipTab: React.FC<EquipTabProps> = ({
         </div>
       </div>
 
+      {onSelectOrder && <OrderPicker orders={orders} selectedId={activeOrder?.orderId} onSelect={onSelectOrder} />}
+
       {activeOrder && !canUseDelivery(activeOrder.seatType) && (
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-[11px] leading-snug text-amber-900">
-          ご予約の座席（{getSeatClassLabel(activeOrder.seatType)}）では、車内デリバリーをご利用いただけません。デリバリーはめぐシート専用です。
+          {orders.length >= 2 ? '選んでいる予約' : 'ご予約'}の座席（{getSeatClassLabel(activeOrder.seatType)}）では、車内デリバリーをご利用いただけません。デリバリーはめぐシート専用です。
         </div>
       )}
 

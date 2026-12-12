@@ -5,6 +5,7 @@ import { getSeatClassLabel, hasSeatList, seatLabel } from '../utils/seatUtils';
 import { SeatList } from './SeatList';
 import { makeQrMatrix, qrSvgPath, QR_QUIET } from '../utils/qrImage';
 import { TICKET_STATE_LABEL, TicketSeat, TicketSummary, fetchAndCacheTicket, readCachedTicketToken, summarizeTicket, ticketBadgeLabel, ticketSeatsOf, TicketState } from '../utils/ticketApi';
+import { OrderPicker } from './OrderPicker';
 import { renderTicketQrPng } from '../utils/ticketQrImage';
 import { saveImage } from '../utils/imageSave';
 import { ImagePreview } from './ImagePreview';
@@ -17,11 +18,13 @@ interface TicketQRModalProps {
   onClose: () => void;
   activeOrder?: ActiveOrder | null;
   sessionToken?: string;
-  onTicketSummary?: (summary: TicketSummary) => void; // 確かめた状態を、予約カードの札(利用済み・一部利用済み)にも使う
+  orders?: ActiveOrder[]; // 持っている予約すべて(2件のときだけ、選択欄を出す)
+  onSelectOrder?: (orderId: string) => void;
+  onTicketSummary?: (summary: TicketSummary, orderId: string) => void; // 確かめた状態を、予約カードの札(利用済み・一部利用済み)にも使う
 }
 
 // 公開後の QR乗車券: 本物の QR(読み取ると、検札の画面が開く)と、画像での保存
-export const TicketQRModal: React.FC<TicketQRModalProps> = ({ isOpen, onClose, activeOrder, sessionToken, onTicketSummary }) => {
+export const TicketQRModal: React.FC<TicketQRModalProps> = ({ isOpen, onClose, activeOrder, orders = [], onSelectOrder, sessionToken, onTicketSummary }) => {
   const orderId = activeOrder?.orderId;
   const [token, setToken] = useState<string | null>(null);
   const [state, setState] = useState<TicketState | null>(null);
@@ -52,7 +55,7 @@ export const TicketQRModal: React.FC<TicketQRModalProps> = ({ isOpen, onClose, a
         setToken(r.token ?? cached);
         setState(r.state);
         setSeats(ticketSeatsOf(r));
-        onTicketSummary?.(summarizeTicket(r));
+        onTicketSummary?.(summarizeTicket(r), orderId);
       })
       .catch(() => {
         if (alive) setFailed(true);
@@ -96,6 +99,8 @@ export const TicketQRModal: React.FC<TicketQRModalProps> = ({ isOpen, onClose, a
         >
           <X className="w-5 h-5" />
         </button>
+
+        {onSelectOrder && <OrderPicker orders={orders} selectedId={orderId} onSelect={onSelectOrder} className="pr-9" />}
 
         <div className="flex items-center gap-2.5 pt-1">
           <div className="w-10 h-10 rounded-2xl bg-[#EFE8FA] border border-[#DDD6FE] flex items-center justify-center text-[#5B21B6] shrink-0">

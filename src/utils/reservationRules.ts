@@ -175,8 +175,15 @@ export const serverReservationToOrder = (r: ServerReservation, ownerEmail: strin
 };
 
 // 1会員が持てる予約の数(サーバーの MAX_ACTIVE_PER_MEMBER と同じ値にする)。新しい予約の前の確認(precheck)に使う
-export const MAX_ORDERS_PER_MEMBER = 1;
+export const MAX_ORDERS_PER_MEMBER = 2;
 export const hasReachedOrderLimit = (count: number): boolean => count >= MAX_ORDERS_PER_MEMBER;
+
+// この会員の端末で、持てる予約の数。サーバーが規則を見る会員(公開後のクラウドの会員)だけ2件。公開前・デモの会員は、これまでどおり1件
+export const orderLimitFor = (rulesOnServer: boolean): number => (rulesOnServer ? MAX_ORDERS_PER_MEMBER : 1);
+
+// 同じ日・同じ列車名の予約が、もうあるか(送る前の確認。サーバーの same_train と同じ決まり。列車名と日で見る。同時刻の別の列車は、止めない)
+export const hasSameTrainOrder = (list: ReadonlyArray<{ trainName: string; reservedDate?: string }>, trainName: string, reservedDate: string): boolean =>
+  list.some((o) => o.trainName.trim() === trainName.trim() && (o.reservedDate ?? '') === reservedDate);
 
 // 端末に出す、サーバーの予約を選ぶ。端末にすでにある予約(同じ予約番号)と、この端末で取り消した予約は、出さない。
 // サーバーが返す順(新しい順)のまま。取れなかった(null)ときは、何もしない

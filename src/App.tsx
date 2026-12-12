@@ -34,7 +34,7 @@ import { useCloudAccount } from './utils/useCloudAccount';
 import { joinEventTare, rewardIdFromTitle } from './utils/cloudAccount';
 import { clearMemberDataFromDevice } from './utils/memberData';
 import { sendReservationWithRetry } from './utils/reservationSync';
-import { buildReservationOrder, orderSignature, refusalOf, RULE_MESSAGES, fetchMyReservations, hasReachedOrderLimit, pickReservationsToImport, serverReservationToOrder, type RuleRefusal, type ServerReservation } from './utils/reservationRules';
+import { buildReservationOrder, orderSignature, refusalOf, RULE_MESSAGES, fetchMyReservations, hasReachedOrderLimit, hasSameTrainOrder, orderLimitFor, pickReservationsToImport, serverReservationToOrder, type RuleRefusal, type ServerReservation } from './utils/reservationRules';
 import { useDelayNotifyLines, useDelayNotifyMode } from './utils/delayNotifySettings';
 import { useDelayWatcher } from './utils/useDelayWatcher';
 import { useReservationWatcher } from './utils/useReservationWatcher';
@@ -634,11 +634,19 @@ export default function App() {
   const bookingGate = rulesOnServer && sessionToken
     ? {
         // ポイントを引く前に、ほかの予約があるか(あれば、端末にも出す)
-        precheck: async (): Promise<RuleRefusal | null> => {
+        precheck: async (candidate: { trainName: string; reservedDate: string }): Promise<RuleRefusal | null> => {
           const list = await fetchMyReservations((a, p) => callGas(a, p), sessionToken);
-          if (!list || !hasReachedOrderLimit(list.length)) return null;
-          importServerReservation(list, sessionToken);
-          return { code: 'active_exists', message: RULE_MESSAGES.active_exists };
+          if (!list) return null;
+          if (hasReachedOrderLimit(list.length)) {
+            importServerReservation(list, sessionToken);
+            return { code: 'active_exists', message: RULE_MESSAGES.active_exists };
+          }
+          // 別の端末で取った予約も含めて、同じ日・同じ列車の予約があれば、止める
+          if (hasSameTrainOrder(list, candidate.trainName, candidate.reservedDate)) {
+            importServerReservation(list, sessionToken);
+            return { code: 'same_train', message: RULE_MESSAGES.same_train };
+          }
+          return null;
         },
         // 確定の前に、サーバーへ送る。受け付けられたら、同じ中身は、確定のあとに、送り直さない
         submit: async (order: ActiveOrder): Promise<RuleRefusal | null> => {
@@ -664,20 +672,25 @@ export default function App() {
       }
     : undefined;
 
-  // QR乗車券の状態(公開後。予約カードの「利用済み」「一部利用済み」の札に使う)。予約が変わったときに1回取る。QR の画面を開いたときに確かめた状態も、ここへ反映する。取れなければ、札は出さない
-  const [ticketSummary, setTicketSummary] = useState<TicketSummary | null>(null);
+  // QR乗車券の状態(公開後。予約カードの「利用済み」「一部利用済み」の札に使う)。予約番号ごとに、最初に選んだときに1回だけ取って覚える
+  // (予約を切り替えるたびには、取らない)。QR の画面を開いたときに確かめた状態は、その予約の分を更新する
+  const [ticketSummaries, setTicketSummaries] = useState<Record<string, TicketSummary>>({});
   const ticketOrderId = activeOrder?.orderId;
-  React.useEffect(() => setTicketSummary(null), [ticketOrderId]);
+  const ticketSummary = ticketOrderId ? (ticketSummaries[ticketOrderId] ?? null) : null;
+  const saveTicketSummary = React.useCallback((summary: TicketSummary, orderId: string) => setTicketSummaries((prev) => ({ ...prev, [orderId]: summary })), []);
+  const askedTicketRef = React.useRef<Set<string>>(new Set());
+  React.useEffect(() => {
+    setTicketSummaries({});
+    askedTicketRef.current = new Set();
+  }, [sessionToken]);
   React.useEffect(() => {
     if (!isLaunched() || !sessionToken || !ticketOrderId) return;
-    let alive = true;
+    if (askedTicketRef.current.has(ticketOrderId)) return;
+    askedTicketRef.current.add(ticketOrderId);
     fetchAndCacheTicket(sessionToken, ticketOrderId)
-      .then((r) => alive && setTicketSummary(summarizeTicket(r)))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [sessionToken, ticketOrderId]);
+      .then((r) => saveTicketSummary(summarizeTicket(r), ticketOrderId))
+      .catch(() => askedTicketRef.current.delete(ticketOrderId));
+  }, [sessionToken, ticketOrderId, saveTicketSummary]);
 
   // ログアウト・別のアカウントでのログインのときは、そのアカウントの予約に切り替える
   React.useEffect(() => {
@@ -1072,6 +1085,9 @@ export default function App() {
                 <ReservationTab
                   preset={reservationPreset}
                   activeOrder={activeOrder}
+                  orders={orders}
+                  onSelectOrder={setSelectedOrderId}
+                  orderLimit={orderLimitFor(rulesOnServer)}
                   onOpenDeliveryCatalog={() => setReservationView('delivery')}
                   onConfirmOrder={handleConfirmOrder}
                   onCancelOrder={handleCancelOrder}
@@ -1090,6 +1106,8 @@ export default function App() {
                   cart={selectedCart}
                   onUpdateCart={setSelectedCart}
                   activeOrder={activeOrder}
+                  orders={orders}
+                  onSelectOrder={setSelectedOrderId}
                   isLoggedIn={isLoggedIn}
                   onRequireLogin={handleRequireLogin}
                   onOpenBookingModal={(initialCart) => {
@@ -1321,8 +1339,10 @@ export default function App() {
             isOpen={isQRCodeModalOpen}
             onClose={() => setIsQRCodeModalOpen(false)}
             activeOrder={activeOrder}
+            orders={orders}
+            onSelectOrder={setSelectedOrderId}
             sessionToken={sessionToken}
-            onTicketSummary={setTicketSummary}
+            onTicketSummary={saveTicketSummary}
           />
         ) : (
           <QRCodeModal
