@@ -128,7 +128,7 @@ describe('画面の並び', () => {
   it('トップ: 大きな画像4枚 → 運行情報 → 電車 → バス → アプリ → お知らせ → ロゴ5つ', () => {
     expect([...top.matchAll(/<h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[1])).toEqual(['運行情報', '電車', 'バス', 'アプリ', 'お知らせ', '列車']);
     expect(srcs(top)).toEqual([
-      'shamon.png', 'kanzaki-line.jpg', 'meguri.jpg', 'sumikaze.jpg', 'banner-stamp-rally.webp',
+      'shamon.png', 'kanzaki-line.jpg', 'meguri.jpg', 'sumikaze-photo.jpg', 'banner-stamp-rally.webp',
       'sumikaze.jpg', 'bus-erga-ev.jpg',
       'logo-meguri.png', 'logo-ayami.png', 'logo-sumikaze.png', 'logo-meguseat.png', 'logo-ayami-plus.png',
       'banner-stamp-rally.webp', 'line-icon.svg',
@@ -221,8 +221,8 @@ describe('画面の並び', () => {
   it('特急Nライナーと神埼高速線の写真: 車両の前面が左寄りなので、この2枚だけ、切り抜きの位置を左に寄せる', () => {
     expect(site.TRAINS.nliner.photo).toBe('img/nliner.jpg');
     expect(site.TRAINS.ni.photo).toBe('img/kosoku-line.jpg');
-    expect(css).toContain('.face img[src="img/nliner.jpg"], .face img[src="img/kosoku-line.jpg"] { object-position: 10% 50%; }');
-    expect(css.match(/\.face img\[src=/g)).toHaveLength(6);
+    expect(css).toContain('.face img[src="img/nliner.jpg"], .face img[src="img/kosoku-line.jpg"], .face img[src="img/sumikaze-photo.jpg"] { object-position: 10% 50%; }');
+    expect(css.match(/\.face img\[src=/g)).toHaveLength(7);
     expect(site.TRAINS.ayami.photo).toBe('img/ayami.jpg');
     // 土浦線・埼千環状線・高宮線は、前面が右寄り
     expect([site.TRAINS.tc.photo, site.TRAINS.sc.photo, site.TRAINS.tk.photo]).toEqual(['img/tsuchiura-line.webp', 'img/saisen-line.webp', 'img/takamiya-line.webp']);
@@ -295,7 +295,7 @@ describe('トップの大きな画像', () => {
     expect(slides.map((m) => [m[2], m[1]])).toEqual([
       ['kanzaki-line.jpg', 'lines.html#line-Y'],
       ['meguri.jpg', 'train.html?t=meguri'],
-      ['sumikaze.jpg', 'train.html?t=sumikaze'],
+      ['sumikaze-photo.jpg', 'train.html?t=sumikaze'],
       ['banner-stamp-rally.webp', 'rally.html'],
     ]);
     expect(slides[3][3]).toBe('神埼公式企画 デジタルスタンプラリー 東の都の雅石 〜坂東平野 判じ物絵図〜');
@@ -818,5 +818,23 @@ describe('駅のページ', () => {
     expect(js).toContain("el('a', { href: 'lines.html#stations', text: '駅一覧' })");
     expect(js).not.toMatch(/窓口|ロッカー|エレベーター|時刻表を/);
     expect(site.stationHref('大宮')).toBe('station.html?name=%E5%A4%A7%E5%AE%AE');
+  });
+});
+
+describe('特急すみかぜの写真: 「電車」の枠だけ CG風、ほかはすべて実写風', () => {
+  it('トップの切り替えは実写風(1344×756)。「電車」の枠だけ、CG風(sumikaze.jpg・1195×896)のまま', () => {
+    const top = read('public', 'official', 'index.html');
+    expect(top).toContain('<img src="img/sumikaze-photo.jpg" alt="特急すみかぜ" width="1344" height="756">');
+    expect(top).toContain('<div class="photo"><img src="img/sumikaze.jpg" alt="" width="1195" height="896"><h2 id="h-train">電車</h2></div>');
+    expect(top.match(/img\/sumikaze\.jpg/g)).toHaveLength(1);
+  });
+  it('列車のページ・一覧・流れる写真(site.js の写真)は、実写風。写真を切り替える別の仕組みは、持たない', () => {
+    expect(site.TRAINS.sumikaze.photo).toBe('img/sumikaze-photo.jpg');
+    expect(site.TRAINS.sumikaze.homePhoto).toBeUndefined();
+    for (const f of ['sumikaze.jpg', 'sumikaze-photo.jpg']) expect(fs.existsSync(path.join(root, 'public', 'official', 'img', f)), f).toBe(true);
+  });
+  it('トップの切り替えの枠は 16:9 で、写真も 16:9。切り抜かれない。一覧の4:3の枠では、車両の前面が左寄りなので、切り抜きを左寄せ(10% 50%)にする', () => {
+    expect(css).toContain('.view { position: relative; overflow: hidden; aspect-ratio: 16 / 9;');
+    expect(css).toContain('.face img[src="img/sumikaze-photo.jpg"] { object-position: 10% 50%; }');
   });
 });
