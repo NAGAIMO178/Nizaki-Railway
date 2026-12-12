@@ -99,13 +99,25 @@ describe('断られたら、使った N-POINT が戻る', () => {
     expect(String(back[0][5])).toContain('お戻し');
   });
 
-  it('1人1件(active_exists)で断られたときも、戻る', () => {
+  it('上限(2件)の断り(active_exists)のときも、戻る', () => {
     expect(reserve('EQ-A', { seatNo: '6A' }).status).toBe('success'); // M1 の、未終了の予約
+    expect(reserve('EQ-A2', { seatNo: '6A', trainName: '特急あやみ 103号' }).status).toBe('success'); // 2件目は通る
     expect(spend('EQ-B', 700).status).toBe('success');
-    const r = reserve('EQ-B', { seatNo: '7A' });
+    const r = reserve('EQ-B', { seatNo: '7A', trainName: '特急あやみ 105号' });
     expect(r).toMatchObject({ status: 'error', code: 'active_exists', refunded: 700 });
-    expect(r.message).toBe('いま、ほかの予約があります。その予約が終わってから、ご予約ください。');
+    expect(r.message).toBe('ご予約は2件までです。');
     expect(balance('M1')).toBe(3000);
+  });
+
+  it('同じ日・同じ列車(same_train)の断りのときも、戻る。二重には戻さない', () => {
+    expect(reserve('EQ-A', { seatNo: '6A' }).status).toBe('success');
+    expect(spend('EQ-B', 700).status).toBe('success');
+    const r = reserve('EQ-B', { seatNo: '7A' }); // 同じ列車・同じ日
+    expect(r).toMatchObject({ status: 'error', code: 'same_train', refunded: 700 });
+    expect(r.message).toBe('その列車は、同じ日に、すでにご予約があります。');
+    expect(balance('M1')).toBe(3000);
+    expect(reserve('EQ-B', { seatNo: '7A' }).refunded).toBeUndefined();
+    expect(rowsOf('M1', 'refund')).toHaveLength(1);
   });
 
   it('何度、断られても、二重には戻さない。2回目以降の返事に、refunded は付かない', () => {

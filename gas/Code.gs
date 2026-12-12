@@ -1061,16 +1061,28 @@ function handleCreateReservation(sessionToken, order, awardPoints) {
       const refunded = targetRow === -1 ? refundSpentPoints(memberId, values['予約番号']) : 0;
       return createJsonResponse(refusalWithRefund({ status: 'error', code: 'seat_taken', message: 'その座席は、すでに予約されています。' }, refunded));
     }
-    // 公開後のアプリ: 新しい予約は、同じ会員の未終了の予約が、すでにあれば断る(同じ予約番号の更新は、通す)
+    // 公開後のアプリ: 新しい予約は、同じ会員の未終了の予約が、MAX_ACTIVE_PER_MEMBER 件あれば断る。
+    // 同じ日・同じ列車名の未終了の予約が、すでにあるときも断る(同時刻の別の列車は、止めない)。同じ予約番号の更新は、通す
+    // どちらも、この1回の走査で調べる(シートを読み直さない)
     if (awardPoints && ENFORCE_ONE_ACTIVE && targetRow === -1) {
       let activeNow = 0;
+      let sameTrain = false;
       for (let i = 1; i < data.length; i++) {
         if (String(data[i][col['会員ID']]) !== memberId) continue;
-        if (isReservationRowActive(headers, data[i])) activeNow++;
+        if (!isReservationRowActive(headers, data[i])) continue;
+        activeNow++;
+        if (
+          String(data[i][col['列車名']]).trim() === values['列車名'] &&
+          cellText(data[i][col['予約日']], 'yyyy-MM-dd') === values['予約日']
+        ) sameTrain = true;
       }
       if (activeNow >= MAX_ACTIVE_PER_MEMBER) {
         const refunded = refundSpentPoints(memberId, values['予約番号']);
-        return createJsonResponse(refusalWithRefund({ status: 'error', code: 'active_exists', message: 'いま、ほかの予約があります。その予約が終わってから、ご予約ください。' }, refunded));
+        return createJsonResponse(refusalWithRefund({ status: 'error', code: 'active_exists', message: 'ご予約は2件までです。' }, refunded));
+      }
+      if (sameTrain) {
+        const refunded = refundSpentPoints(memberId, values['予約番号']);
+        return createJsonResponse(refusalWithRefund({ status: 'error', code: 'same_train', message: 'その列車は、同じ日に、すでにご予約があります。' }, refunded));
       }
     }
 
@@ -4043,7 +4055,7 @@ const RESERVATION_POINT_MIN = 50;
 const POINT_BASIS_CAP = 100000;          // 1つの予約で、ポイントを計算する合計金額の上限
 const DAILY_RESERVATION_POINT_CAP = 10000; // 1会員が、予約で付くポイントを、1日(日本時間)に受け取れる上限
 const MAX_ACTIVE_RESERVATIONS = 20;       // 1会員の、まだ乗っていない(取消でない)予約の上限
-const MAX_ACTIVE_PER_MEMBER = 1;           // 1会員の、未終了(取消でない・到着時刻がまだ先)の予約の数。新しい予約は、これを超えるときは受けない
+const MAX_ACTIVE_PER_MEMBER = 2;           // 1会員の、未終了(取消でない・到着時刻がまだ先)の予約の数。新しい予約は、これを超えるときは受けない。断りの文(ご予約は2件までです)も、これに合わせる
 // 再デプロイのあとに、止めたいときの保険(false にすると、その判定をしない)。公開後のアプリ(awardPoints: true)の予約だけが対象
 var ENFORCE_ONE_ACTIVE = true;           // 同じ会員の未終了の予約は、MAX_ACTIVE_PER_MEMBER 件まで
 var ENFORCE_SEAT_CONFLICT = true;        // 同じ日・同じ列車・同じ号車・同じ席で、区間が重なる予約は、ほかの会員も含めて断る
