@@ -39,7 +39,54 @@ describe('App.tsx の予約の持ち方', () => {
     expect(app.match(/fetchMyReservations\(/g)).toHaveLength(3);
     expect(app).not.toMatch(/setInterval\([^)]*fetchMyReservations/);
   });
-  it('1人が持てる予約は、いまは1件(新しい予約の前の確認は、定数で決まる)', () => {
+  it('新しい予約の前の確認は、定数(上限)で決まる', () => {
     expect(app).toContain('hasReachedOrderLimit(list.length)');
+  });
+});
+
+describe('複数件の画面(PR3)', () => {
+  const tab = read('src', 'components', 'ReservationTab.tsx');
+  const equip = read('src', 'components', 'EquipTab.tsx');
+  const qr = read('src', 'components', 'TicketQRModal.tsx');
+
+  it('選択欄は、予約タブ・デリバリー・QR画面の3か所に置く', () => {
+    expect(tab).toContain('<OrderPicker orders={orders}');
+    expect(equip).toContain('<OrderPicker orders={orders}');
+    expect(qr).toContain('<OrderPicker orders={orders}');
+    expect(app).toContain('onSelectOrder={setSelectedOrderId}');
+  });
+  it('「予約を追加」は、持っている予約が上限より少ないときだけ。上限は、サーバーが規則を見る会員だけ2件', () => {
+    expect(tab).toContain('const canAddOrder = orders.length > 0 && orders.length < orderLimit;');
+    expect(tab).toContain('{canAddOrder && (');
+    expect(tab).toContain('<span>予約を追加</span>');
+    expect(app).toContain('orderLimit={orderLimitFor(rulesOnServer)}');
+  });
+  it('確定したら、追加の申込み画面を閉じ、その新しい予約を選んだ状態にする', () => {
+    expect(tab).toMatch(/onConfirmOrder\(newOrder\);\s*setAdding\(false\);/);
+    expect(app).toContain('setSelectedOrderId(order.orderId);');
+  });
+  it('同じ日・同じ列車は、ポイントを引く前・サーバーへ送る前に止める(端末の予約も、サーバーの予約も見る)', () => {
+    const iLocal = tab.indexOf('hasSameTrainOrder(orders, trainName, reservedDate)');
+    expect(iLocal).toBeGreaterThan(0);
+    expect(iLocal).toBeLessThan(tab.indexOf('bookingGate.precheck('));
+    expect(iLocal).toBeLessThan(tab.indexOf('onSpendPoints(orderId'));
+    expect(app).toContain('hasSameTrainOrder(list, candidate.trainName, candidate.reservedDate)');
+  });
+  it('same_train の断りの窓は、「列車を選びなおす」', () => {
+    expect(tab).toContain("refusal.code === 'same_train' ? '列車を選びなおす'");
+  });
+  it('取消の確認に、どの予約か(列車名・発車時刻)を出す(2件のとき)', () => {
+    expect(tab).toContain('{activeOrder.trainName} {activeOrder.departureTime}</p>');
+  });
+  it('QRの状態(getTicket)は、予約番号ごとに1回。切り替えのたびには取らない。常時の確認は足さない', () => {
+    expect(app).toContain('askedTicketRef.current.has(ticketOrderId)');
+    expect(app).toContain('askedTicketRef.current.add(ticketOrderId);');
+    expect(app.match(/fetchAndCacheTicket\(/g)!.length).toBe(3); // 確定後の先取り・予約の送信後・予約ごとの1回
+    expect(app).not.toMatch(/setInterval\([^)]*fetchAndCacheTicket/);
+    expect(qr).toContain('onTicketSummary?.(summarizeTicket(r), orderId);');
+  });
+  it('予約を切り替えても、GAS を呼ぶ関数は、選択の更新(setSelectedOrderId)から呼ばれない', () => {
+    expect(app).not.toMatch(/setSelectedOrderId\([^)]*\)[^;]*callGas/);
+    expect(app.match(/fetchMyReservations\(/g)).toHaveLength(3);
   });
 });

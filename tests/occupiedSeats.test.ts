@@ -35,7 +35,7 @@ describe('予約をサーバーへ送るときと、同じ文字・同じ形', (
   it('日付は、予約日(reservedDate)と同じ getLocalDateString。席選びの模擬の日付とも、同じ形', () => {
     const tab = read('src/components/ReservationTab.tsx');
     const modal = read('src/components/SeatSelectionModal.tsx');
-    expect(tab).toContain('reservedDate: getLocalDateString()');
+    expect(tab).toContain('const reservedDate = getLocalDateString();'); // 予約の reservedDate に、そのまま使う
     expect(modal).toContain('const date = getLocalDateString();');
     expect(getLocalDateString()).toBe(getTodayDateString());
   });

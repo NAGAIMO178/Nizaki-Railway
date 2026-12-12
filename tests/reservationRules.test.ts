@@ -12,6 +12,8 @@ import {
   pickReservationsToImport,
   MAX_ORDERS_PER_MEMBER,
   hasReachedOrderLimit,
+  hasSameTrainOrder,
+  orderLimitFor,
   refusalOf,
   serverReservationToOrder,
 } from '../src/utils/reservationRules';
@@ -130,10 +132,22 @@ describe('サーバーの予約を端末の予約にする', () => {
     expect(pickReservationsToImport([], [], new Set())).toEqual([]);
   });
 
-  it('持てる予約の数: いまは1件(定数1つで、あとから変えられる)', () => {
-    expect(MAX_ORDERS_PER_MEMBER).toBe(1);
+  it('持てる予約の数: 2件(サーバーの MAX_ACTIVE_PER_MEMBER と同じ)。サーバーが規則を見る会員だけ。ほかは1件', () => {
+    expect(MAX_ORDERS_PER_MEMBER).toBe(2);
     expect(hasReachedOrderLimit(0)).toBe(false);
-    expect(hasReachedOrderLimit(1)).toBe(true);
+    expect(hasReachedOrderLimit(1)).toBe(false);
+    expect(hasReachedOrderLimit(2)).toBe(true);
+    expect(orderLimitFor(true)).toBe(2);
+    expect(orderLimitFor(false)).toBe(1);
+    expect(read('gas/Code.gs')).toContain(`const MAX_ACTIVE_PER_MEMBER = ${MAX_ORDERS_PER_MEMBER};`);
+  });
+
+  it('同じ日・同じ列車名は、送る前に止める。同時刻の別の列車・別の日は、止めない', () => {
+    const have = [{ trainName: '特急めぐり 9号', reservedDate: '2026-12-12' }];
+    expect(hasSameTrainOrder(have, '特急めぐり 9号', '2026-12-12')).toBe(true);
+    expect(hasSameTrainOrder(have, '特急めぐり 11号', '2026-12-12')).toBe(false);
+    expect(hasSameTrainOrder(have, '特急めぐり 9号', '2026-12-13')).toBe(false);
+    expect(hasSameTrainOrder([], '特急めぐり 9号', '2026-12-12')).toBe(false);
   });
 });
 
@@ -163,7 +177,7 @@ describe('画面の流れ(ソースの確認)', () => {
   const app = read('src/App.tsx');
   it('ポイントを引く前に、ほかの予約を確かめ、確定の前に、サーバーへ送る', () => {
     const fn = tab.slice(tab.indexOf('const handleConfirmSeatSelection'));
-    const pre = fn.indexOf('bookingGate.precheck()');
+    const pre = fn.indexOf('bookingGate.precheck(');
     const spend = fn.indexOf('onSpendPoints(orderId');
     const submit = fn.indexOf('bookingGate.submit(newOrder)');
     const confirm = fn.indexOf('onConfirmOrder(newOrder)');
@@ -175,7 +189,7 @@ describe('画面の流れ(ソースの確認)', () => {
   it('断られたら、席が埋まっていたときは、その席を選べなくして、席を選ぶ画面へ戻す', () => {
     expect(tab).toContain("refused.code === 'seat_taken'");
     expect(tab).toContain('takenSeats={takenSeats}');
-    expect(tab).toContain("refusal.code === 'seat_taken' ? '席を選びなおす' : '予約を見る'");
+    expect(tab).toContain("refusal.code === 'seat_taken' ? '席を選びなおす' : refusal.code === 'same_train' ? '列車を選びなおす' : '予約を見る'");
     expect(tab).toContain('setIsSeatSelectionModalOpen(true)');
   });
   it('「N-POINTは、お戻ししました」は、戻したときだけ出す。戻ったポイントは、画面に反映する', () => {

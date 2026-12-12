@@ -11,6 +11,7 @@ import {
   MapPin,
   AlertCircle,
   Plus,
+  ChevronLeft,
   Trash2,
   ArrowRight,
   AlertTriangle,
@@ -26,7 +27,8 @@ import { getSeatClassLabel, getSeatClassRibbon, canUseDelivery, MAX_SEATS, freeS
 import { DeliverySeatList, SeatList } from './SeatList';
 import { MOCK_EQUIP_ITEMS } from '../data/mockData';
 import { SeatSelectionModal } from './SeatSelectionModal';
-import type { RuleRefusal } from '../utils/reservationRules';
+import { hasSameTrainOrder, RULE_MESSAGES, type RuleRefusal } from '../utils/reservationRules';
+import { OrderPicker } from './OrderPicker';
 import { NPointPayRow } from './NPointPayRow';
 import { getLocalDateString } from '../utils/orderExpiry';
 import {
@@ -62,6 +64,9 @@ export interface ReservationPreset {
 interface ReservationTabProps {
   preset?: ReservationPreset | null;
   activeOrder: ActiveOrder | null;
+  orders?: ActiveOrder[]; // 持っている予約すべて(2件のときだけ、選択欄を出す)
+  onSelectOrder?: (orderId: string) => void;
+  orderLimit?: number; // 持てる予約の数(渡されなければ1件)。これより少ないときだけ「予約を追加」を出す
   onOpenDeliveryCatalog: () => void;
   onConfirmOrder: (order: ActiveOrder) => void;
   onCancelOrder: () => void;
@@ -78,7 +83,7 @@ interface ReservationTabProps {
   ticketSummary?: TicketSummary | null;
   // 予約の規則(1人1件・同じ席の重なり)を、サーバーで確かめる(公開後のクラウドの会員だけ。渡されなければ、いままでどおり)。断られたら、その中身を返す
   bookingGate?: {
-    precheck: () => Promise<RuleRefusal | null>;
+    precheck: (candidate: { trainName: string; reservedDate: string }) => Promise<RuleRefusal | null>;
     submit: (order: ActiveOrder) => Promise<RuleRefusal | null>;
   };
 }
@@ -86,6 +91,9 @@ interface ReservationTabProps {
 export const ReservationTab: React.FC<ReservationTabProps> = ({
   preset,
   activeOrder,
+  orders = [],
+  onSelectOrder,
+  orderLimit = 1,
   onOpenDeliveryCatalog,
   onConfirmOrder,
   onCancelOrder,
@@ -99,6 +107,12 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
   bookingGate,
 }) => {
   const [copiedCode, setCopiedCode] = useState(false);
+  // 「予約を追加」で、申込み画面を開いているあいだ(予約を持っているのに、申込み画面を出す)
+  const [adding, setAdding] = useState(false);
+  const canAddOrder = orders.length > 0 && orders.length < orderLimit;
+  React.useEffect(() => {
+    if (!activeOrder) setAdding(false);
+  }, [activeOrder]);
   // N-POINT で払うか / ポイントを引いているあいだ / うまくいかなかったときの理由
   const [usePoints, setUsePoints] = useState(false);
   const [pointsAmount, setPointsAmount] = useState(0); // 使うポイント(1pt=1円)
@@ -470,13 +484,20 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
     const finalTotalPrice = prices.total + (isSpecialCar ? specialCarFee : 0);
     const orderId = newOrderId(); // 他の予約と重ならない番号(以前の EQ-5桁 の番号も、そのまま使える)
 
+    const reservedDate = getLocalDateString();
+    // 同じ日・同じ列車の予約が、端末にあれば、送る前に止める(ポイントも引かない)
+    if (hasSameTrainOrder(orders, trainName, reservedDate)) {
+      setRefusal({ code: 'same_train', message: RULE_MESSAGES.same_train });
+      return;
+    }
+
     // サーバーが規則を見る会員は、ポイントを引く前に、ほかの予約がないか確かめる(あれば、ポイントを引かずに、断る)
     const pointsUsed = usePoints && canUsePoints && onSpendPoints ? Math.min(pointsAmount, pointBalance ?? 0, finalTotalPrice) : 0;
     if (bookingGate || pointsUsed > 0) setSpending(true);
     setSpendError(null);
     try {
       if (bookingGate) {
-        const refused = await bookingGate.precheck();
+        const refused = await bookingGate.precheck({ trainName, reservedDate });
         if (refused) {
           setRefusal(refused);
           return;
@@ -502,7 +523,7 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
         destinationStation,
         departureTime: currentTrainInfo.depTime,
         arrivalTime,
-        reservedDate: getLocalDateString(),
+        reservedDate,
         items,
         totalPrice: finalTotalPrice - pointsUsed,
         ...(pointsUsed > 0 ? { pointsUsed } : {}),
@@ -535,6 +556,7 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
       setSeatCount(1);
       setTakenSeats({});
       onConfirmOrder(newOrder);
+      setAdding(false);
       setShowBookingSuccessModal(true);
     } finally {
       setSpending(false);
@@ -566,8 +588,9 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
       {/* ─────────────────────────────────────────────────────────────
           1. 予約済みの場合の表示 (出発時刻 & デリバリー予定の弁当表示欄)
          ───────────────────────────────────────────────────────────── */}
-      {activeOrder ? (
+      {activeOrder && !adding ? (
         <div className="space-y-3.5">
+          {onSelectOrder && <OrderPicker orders={orders} selectedId={activeOrder.orderId} onSelect={onSelectOrder} />}
           {/* Main Reserved Train & Departure Info Card */}
           <div className="bg-white rounded-2xl p-5 shadow-xs border border-[#5B21B6]/30 space-y-4 relative overflow-hidden">
             {/* Background Accent Decorative Ribbon */}
@@ -763,11 +786,28 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
                 <span>キャンセル</span>
               </button>
             </div>
+
+            {canAddOrder && (
+              <button
+                type="button"
+                onClick={() => setAdding(true)}
+                className="w-full py-2.5 px-3 rounded-xl bg-[#EFE8FA] hover:bg-[#E0D5F5] text-[#5B21B6] border border-[#DDD6FE] text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>予約を追加</span>
+              </button>
+            )}
           </div>
         </div>
       ) : (
         /* 未予約フォーム */
         <div className="space-y-4">
+          {adding && (
+            <button type="button" onClick={() => setAdding(false)} className="text-xs font-bold text-[#5B21B6] flex items-center gap-1 cursor-pointer">
+              <ChevronLeft className="w-4 h-4" />
+              <span>予約にもどる</span>
+            </button>
+          )}
           {/* Success Banner Notice after Cancellation */}
           {showCancelSuccessNotice && (
             <div className="bg-amber-50 border border-amber-300 text-amber-950 p-3.5 rounded-2xl flex items-center gap-2.5 animate-fadeIn shadow-xs">
@@ -1311,10 +1351,11 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
                 const reopen = refusal.code === 'seat_taken';
                 setRefusal(null);
                 if (reopen) setIsSeatSelectionModalOpen(true);
+                if (refusal.code === 'active_exists') setAdding(false); // 持っている予約を見る
               }}
               className="w-full py-3 rounded-xl bg-[#5B21B6] text-white text-sm font-bold cursor-pointer"
             >
-              {refusal.code === 'seat_taken' ? '席を選びなおす' : '予約を見る'}
+              {refusal.code === 'seat_taken' ? '席を選びなおす' : refusal.code === 'same_train' ? '列車を選びなおす' : '予約を見る'}
             </button>
           </div>
         </div>
@@ -1337,6 +1378,7 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
 
             <div className="text-center pt-2 space-y-1.5">
               <h3 className="text-base font-extrabold text-[#221C35]">特急予約・デリバリーのキャンセル</h3>
+              {orders.length >= 2 && <p className="text-sm font-black text-[#5B21B6]">{activeOrder.trainName} {activeOrder.departureTime}</p>}
               <p className="text-xs text-[#6B6380] font-medium">本当にキャンセルしますか？</p>
             </div>
 
