@@ -221,8 +221,8 @@ describe('画面の並び', () => {
   it('特急Nライナーと神埼高速線の写真: 車両の前面が左寄りなので、この2枚だけ、切り抜きの位置を左に寄せる', () => {
     expect(site.TRAINS.nliner.photo).toBe('img/nliner.jpg');
     expect(site.TRAINS.ni.photo).toBe('img/kosoku-line.jpg');
-    expect(css).toContain('.face img[src="img/nliner.jpg"], .face img[src="img/kosoku-line.jpg"] { object-position: 10% 50%; }');
-    expect(css.match(/\.face img\[src=/g)).toHaveLength(6);
+    expect(css).toContain('.face img[src="img/nliner.jpg"], .face img[src="img/kosoku-line.jpg"], .face img[src="img/sumikaze-photo.jpg"] { object-position: 10% 50%; }');
+    expect(css.match(/\.face img\[src=/g)).toHaveLength(7);
     expect(site.TRAINS.ayami.photo).toBe('img/ayami.jpg');
     // 土浦線・埼千環状線・高宮線は、前面が右寄り
     expect([site.TRAINS.tc.photo, site.TRAINS.sc.photo, site.TRAINS.tk.photo]).toEqual(['img/tsuchiura-line.webp', 'img/saisen-line.webp', 'img/takamiya-line.webp']);
@@ -818,5 +818,19 @@ describe('駅のページ', () => {
     expect(js).toContain("el('a', { href: 'lines.html#stations', text: '駅一覧' })");
     expect(js).not.toMatch(/窓口|ロッカー|エレベーター|時刻表を/);
     expect(site.stationHref('大宮')).toBe('station.html?name=%E5%A4%A7%E5%AE%AE');
+  });
+});
+
+describe('特急すみかぜの写真: トップは CG風、ほかのページは実写風', () => {
+  it('トップに直接置く2か所は、CG風(sumikaze.jpg)。列車のページ・一覧・流れる写真(site.js の写真)は、実写風(sumikaze-photo.jpg)', () => {
+    const top = read('public', 'official', 'index.html');
+    expect([...top.matchAll(/src="img\/(sumikaze[^"]*)"/g)].map((m) => m[1])).toEqual(['sumikaze.jpg', 'sumikaze.jpg']);
+    expect(site.TRAINS.sumikaze.photo).toBe('img/sumikaze-photo.jpg');
+    // トップには、site.js から写真を出す場所(流れる写真・タイル)が無い
+    expect(top).not.toMatch(/data-keys=|data-tiles=/);
+    for (const f of ['sumikaze.jpg', 'sumikaze-photo.jpg']) expect(fs.existsSync(path.join(root, 'public', 'official', 'img', f)), f).toBe(true);
+  });
+  it('実写風は左向きで、列車が左〜中央に写っているので、切り抜きは左寄せ(10% 50%)', () => {
+    expect(css).toContain('.face img[src="img/sumikaze-photo.jpg"] { object-position: 10% 50%; }');
   });
 });

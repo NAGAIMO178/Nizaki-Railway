@@ -40,7 +40,7 @@
       ]
     },
     sumikaze: {
-      name: '特急すみかぜ', photo: 'img/sumikaze.jpg', logos: [['img/logo-sumikaze.png', 'すみかぜのロゴ']],
+      name: '特急すみかぜ', photo: 'img/sumikaze-photo.jpg', logos: [['img/logo-sumikaze.png', 'すみかぜのロゴ']],
       cars: '6両・368席(全席指定)', seats: [['普通車指定席', 1250], ['特別車', 2200]],
       specs: [['形式', 'N40000系'], ['最高速度', '140km/h']]
     },
