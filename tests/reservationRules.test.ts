@@ -43,7 +43,7 @@ const serverRow = (over: Record<string, unknown> = {}) => ({
 describe('サーバーの断り(refusalOf)', () => {
   it('seat_taken・active_exists は、サーバーの message をそのまま使う', () => {
     expect(refusalOf({ status: 'error', code: 'seat_taken', message: 'その座席は、すでに予約されています。' })).toEqual({ code: 'seat_taken', message: 'その座席は、すでに予約されています。' });
-    expect(refusalOf({ status: 'error', code: 'active_exists', message: 'いま、ほかの予約があります。その予約が終わってから、ご予約ください。' })?.code).toBe('active_exists');
+    expect(refusalOf({ status: 'error', code: 'active_exists', message: 'ご予約は2件までです。' })?.code).toBe('active_exists');
   });
   it('message が無いときは、同じ内容の文を使う', () => {
     expect(refusalOf({ status: 'error', code: 'seat_taken' })?.message).toBe(RULE_MESSAGES.seat_taken);
@@ -61,10 +61,16 @@ describe('サーバーの断り(refusalOf)', () => {
     expect(refusalOf({ status: 'error', code: 'order_limit', message: 'x' })).toBeNull();
     expect(refusalOf(undefined)).toBeNull();
   });
+  it('同じ日・同じ列車の断り(same_train)も、サーバーの message をそのまま使う。無ければ、予備の文', () => {
+    expect(refusalOf({ status: 'error', code: 'same_train', message: 'x', refunded: 500 })).toEqual({ code: 'same_train', message: 'x', refunded: 500 });
+    expect(refusalOf({ status: 'error', code: 'same_train' })?.message).toBe(RULE_MESSAGES.same_train);
+  });
   it('サーバーのいまの文と、アプリの予備の文が、同じ', () => {
     const gas = read('gas/Code.gs');
     expect(gas).toContain(`message: '${RULE_MESSAGES.seat_taken}'`);
     expect(gas).toContain(`message: '${RULE_MESSAGES.active_exists}'`);
+    expect(gas).toContain(`message: '${RULE_MESSAGES.same_train}'`);
+    expect(RULE_MESSAGES.active_exists).toBe('ご予約は2件までです。');
   });
   it('断りは、送り直さない失敗(直らない)として扱われる', () => {
     const o = judgeResponse({ status: 'error', code: 'seat_taken', message: 'その座席は、すでに予約されています。' });

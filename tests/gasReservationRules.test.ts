@@ -1,5 +1,5 @@
 // 予約の重複を断る決まり(サーバー gas/Code.gs の handleCreateReservation の、ロックの中):
-//  ① 同じ会員の、未終了の予約は、1件まで(同じ予約番号の更新は、通す)
+//  ① 同じ会員の、未終了の予約は、2件まで。同じ日・同じ列車名の予約は、断る(同じ予約番号の更新は、通す)
 //  ② 同じ日・同じ列車・同じ号車・同じ席で、区間が重なる予約は、ほかの会員も含めて断る(降車駅 = 次の人の乗車駅 は、重ならない。区間の番号が無ければ、全区間)
 // どちらも、公開後のアプリ(awardPoints: true)の予約だけが対象。切り替えの変数(ENFORCE_*)で、止められる。
 import fs from 'node:fs';
@@ -23,7 +23,7 @@ const base = {
   boardingStation: '東京駅', destinationStation: '大宮駅', departureTime: '10:00', arrivalTime: '11:00',
   reservedDate: '2026-11-20', totalPrice: 1540, items: [], itemDiscount: 0,
 };
-const REFUSED_ACTIVE = 'いま、ほかの予約があります。その予約が終わってから、ご予約ください。';
+const REFUSED_ACTIVE = 'ご予約は2件までです。';
 const REFUSED_SEAT = 'その座席は、すでに予約されています。';
 
 // token 'tA' = 会員 M1、'tB' = 会員 M2
@@ -76,65 +76,133 @@ beforeEach(() => {
 });
 
 describe('切り替えの変数と定数', () => {
-  it('どちらも、初めは、入っている。未終了の予約は、1件まで(上限の20件は、そのまま)', () => {
+  it('どちらも、初めは、入っている。未終了の予約は、2件まで(上限の20件は、そのまま)', () => {
     expect(gas.ENFORCE_ONE_ACTIVE).toBe(true);
     expect(gas.ENFORCE_SEAT_CONFLICT).toBe(true);
-    expect(vm.runInContext('MAX_ACTIVE_PER_MEMBER', gas)).toBe(1);
+    expect(vm.runInContext('MAX_ACTIVE_PER_MEMBER', gas)).toBe(2);
     expect(vm.runInContext('MAX_ACTIVE_RESERVATIONS', gas)).toBe(20);
   });
 });
 
-describe('① 同じ会員の未終了の予約は、1件まで', () => {
-  it('2件目の新しい予約は、断る(決まった文・code: active_exists)。台帳には書かない', () => {
+describe('① 同じ会員の未終了の予約は、2件まで', () => {
+  const T2 = { trainName: '特急あやみ 103号', departureTime: '12:00', arrivalTime: '13:00' }; // 同じ日の、別の列車
+  const T3 = { trainName: '特急あやみ 105号', departureTime: '14:00', arrivalTime: '15:00' };
+
+  it('2件目は通る。3件目の新しい予約は、断る(決まった文・code: active_exists)。台帳には書かない', () => {
     expect(send('EQ-1').status).toBe('success');
-    const r = send('EQ-2', { seatNo: '6A' });
+    expect(send('EQ-2', T2).status).toBe('success');
+    const r = send('EQ-3', T3);
     expect(r).toMatchObject({ status: 'error', code: 'active_exists', message: REFUSED_ACTIVE });
-    expect(grid).toHaveLength(2);
+    expect(grid).toHaveLength(3);
   });
 
-  it('同じ予約番号の更新(デリバリーの追加など)は、通る', () => {
+  it('同じ予約番号の更新(デリバリーの追加など)は、2件持っていても通る', () => {
     expect(send('EQ-1').status).toBe('success');
+    expect(send('EQ-2', T2).status).toBe('success');
     expect(send('EQ-1', { totalPrice: 2000 }).status).toBe('success');
-    expect(grid).toHaveLength(2);
+    expect(send('EQ-2', { ...T2, totalPrice: 2500 }).status).toBe('success');
+    expect(grid).toHaveLength(3);
     expect(rowOf('EQ-1')[col('合計金額')]).toBe(2000);
+    expect(rowOf('EQ-2')[col('合計金額')]).toBe(2500);
   });
 
   it('取り消すと、また予約できる。ほかの会員の予約は、数えない', () => {
     send('EQ-1');
+    send('EQ-2', T2);
     expect(send('EQ-X', { seatNo: '7A' }, 'tB').status).toBe('success'); // 別の会員は、自分の1件目
+    expect(send('EQ-3', T3).code).toBe('active_exists');
     cancel('EQ-1');
-    expect(send('EQ-2', { seatNo: '6A' }).status).toBe('success');
+    expect(send('EQ-3', T3).status).toBe('success');
   });
 
-  it('到着時刻をすぎたら、終わった予約。その1分前までは、まだ未終了', () => {
+  it('終わった予約は、数えない。到着時刻をすぎたら終わり。その1分前までは、まだ未終了', () => {
     send('EQ-1'); // 11/20 10:00〜11:00
+    send('EQ-2', { ...T2, reservedDate: '2026-11-21' });
     setNow('2026-11-20T10:59:00+09:00');
-    expect(send('EQ-2', { seatNo: '6A', reservedDate: '2026-11-21' }).code).toBe('active_exists');
+    expect(send('EQ-3', { ...T3, reservedDate: '2026-11-22' }).code).toBe('active_exists');
     setNow('2026-11-20T11:00:00+09:00');
-    expect(send('EQ-2', { seatNo: '6A', reservedDate: '2026-11-21' }).status).toBe('success');
+    expect(send('EQ-3', { ...T3, reservedDate: '2026-11-22' }).status).toBe('success');
   });
 
   it('到着時刻が無い予約は、予約日の終わり(翌日の0時)まで、未終了', () => {
     send('EQ-1', { arrivalTime: '', departureTime: '' });
+    send('EQ-2', { ...T2, arrivalTime: '', departureTime: '' });
     setNow('2026-11-20T23:59:00+09:00');
-    expect(send('EQ-2', { seatNo: '6A', reservedDate: '2026-11-22' }).code).toBe('active_exists');
+    expect(send('EQ-3', { ...T3, reservedDate: '2026-11-22' }).code).toBe('active_exists');
     setNow('2026-11-21T00:00:00+09:00');
-    expect(send('EQ-2', { seatNo: '6A', reservedDate: '2026-11-22' }).status).toBe('success');
+    expect(send('EQ-3', { ...T3, reservedDate: '2026-11-22' }).status).toBe('success');
   });
 
   it('日付も到着時刻も無い予約は、予約日時から24時間', () => {
     send('EQ-1');
-    const r = rowOf('EQ-1');
-    r[col('予約日')] = '';
-    r[col('到着時刻')] = '';
-    r[col('予約日時')] = '2026/11/20 09:00:00';
+    send('EQ-2', T2);
+    for (const id of ['EQ-1', 'EQ-2']) {
+      const r = rowOf(id);
+      r[col('予約日')] = '';
+      r[col('到着時刻')] = '';
+      r[col('予約日時')] = '2026/11/20 09:00:00';
+    }
     setNow('2026-11-21T08:59:00+09:00');
-    expect(send('EQ-2', { seatNo: '6A', reservedDate: '2026-11-22' }).code).toBe('active_exists');
+    expect(send('EQ-3', { ...T3, reservedDate: '2026-11-22' }).code).toBe('active_exists');
     setNow('2026-11-21T09:00:00+09:00');
-    expect(send('EQ-2', { seatNo: '6A', reservedDate: '2026-11-22' }).status).toBe('success');
+    expect(send('EQ-3', { ...T3, reservedDate: '2026-11-22' }).status).toBe('success');
   });
 
   it('切り替え(ENFORCE_ONE_ACTIVE)を止めると、断らない。公開前のアプリ(awardPoints なし)も、断らない', () => {
+    send('EQ-1');
+    send('EQ-2', T2);
+    expect(send('EQ-3', T3, 'tA', false).status).toBe('success');
+    gas.ENFORCE_ONE_ACTIVE = false;
+    expect(send('EQ-4', { ...T3, trainName: '特急あやみ 107号' }).status).toBe('success');
+  });
+});
+
+describe('①-2 同じ日・同じ列車の予約は、断る(code: same_train)', () => {
+  const REFUSED_SAME = 'その列車は、同じ日に、すでにご予約があります。';
+
+  it('同じ日・同じ列車名の新しい予約は、席が違っても、断る。台帳には書かない', () => {
+    expect(send('EQ-1').status).toBe('success');
+    const r = send('EQ-2', { seatNo: '6A' });
+    expect(r).toMatchObject({ status: 'error', code: 'same_train', message: REFUSED_SAME });
+    expect(grid).toHaveLength(2);
+  });
+
+  it('同じ時刻でも、列車名が違えば、止めない(別々の列車)', () => {
+    expect(send('EQ-1').status).toBe('success');
+    expect(send('EQ-2', { trainName: '特急あやみ 102号', seatNo: '6A' }).status).toBe('success'); // 発車時刻は同じ 10:00
+  });
+
+  it('列車名が同じでも、日が違えば通る', () => {
+    expect(send('EQ-1').status).toBe('success');
+    expect(send('EQ-2', { reservedDate: '2026-11-21' }).status).toBe('success');
+  });
+
+  it('同じ予約番号の更新は、通る(自分の行と、同じ列車・同じ日になるため)', () => {
+    expect(send('EQ-1').status).toBe('success');
+    expect(send('EQ-1', { totalPrice: 2000 }).status).toBe('success');
+    expect(grid).toHaveLength(2);
+  });
+
+  it('取り消した予約・終わった予約は、数えない', () => {
+    send('EQ-1');
+    cancel('EQ-1');
+    expect(send('EQ-2', { seatNo: '6A' }).status).toBe('success');
+    setNow('2026-11-20T11:00:00+09:00'); // 到着後(終わった)
+    expect(send('EQ-3', { seatNo: '7A' }).status).toBe('success');
+  });
+
+  it('ほかの会員の予約は、数えない', () => {
+    expect(send('EQ-X', { seatNo: '7A' }, 'tB').status).toBe('success');
+    expect(send('EQ-1').status).toBe('success'); // 席も違うので、同じ列車でも、別の会員は通る
+  });
+
+  it('上限(2件)に当たっているときは、上限の断りが先', () => {
+    send('EQ-1');
+    send('EQ-2', { trainName: '特急あやみ 103号' });
+    expect(send('EQ-3', { seatNo: '6A' }).code).toBe('active_exists');
+  });
+
+  it('切り替え(ENFORCE_ONE_ACTIVE)を止めるか、公開前のアプリ(awardPoints なし)なら、断らない', () => {
     send('EQ-1');
     expect(send('EQ-2', { seatNo: '6A' }, 'tA', false).status).toBe('success');
     gas.ENFORCE_ONE_ACTIVE = false;

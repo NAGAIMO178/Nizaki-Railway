@@ -1,10 +1,10 @@
 // 予約の2つの規則(1人1件・同じ席の重なり)への対応。サーバー(gas/Code.gs の handleCreateReservation)の断りを受けて、画面に出す。
-//  - seat_taken: その座席は、すでに予約されている / active_exists: いま、ほかの予約がある
+//  - seat_taken: その座席は、すでに予約されている / active_exists: ご予約の数の上限 / same_train: 同じ日・同じ列車の予約がある
 //  - サーバーにある自分の予約(getMyReservations)を、端末の予約として出す(別の端末で予約した会員のため)
 import type { ActiveOrder, EquipItem, SeatClass } from '../types';
 import { effectiveAllocation, splitSeats } from './seatUtils';
 
-export type RuleCode = 'seat_taken' | 'active_exists';
+export type RuleCode = 'seat_taken' | 'active_exists' | 'same_train';
 
 export interface RuleRefusal {
   code: RuleCode;
@@ -15,7 +15,8 @@ export interface RuleRefusal {
 // サーバーが message を返さなかったときの文(サーバーの文と同じ)
 export const RULE_MESSAGES: Record<RuleCode, string> = {
   seat_taken: 'その座席は、すでに予約されています。',
-  active_exists: 'いま、ほかの予約があります。その予約が終わってから、ご予約ください。',
+  active_exists: 'ご予約は2件までです。',
+  same_train: 'その列車は、同じ日に、すでにご予約があります。',
 };
 
 interface GasLike {
@@ -29,7 +30,7 @@ interface GasLike {
 // サーバーの返事が、2つの規則の断りなら、その中身を返す(それ以外は null)
 export const refusalOf = (res: GasLike | undefined | null): RuleRefusal | null => {
   if (!res || res.status !== 'error') return null;
-  if (res.code !== 'seat_taken' && res.code !== 'active_exists') return null;
+  if (res.code !== 'seat_taken' && res.code !== 'active_exists' && res.code !== 'same_train') return null;
   const message = typeof res.message === 'string' && res.message.trim() ? res.message : RULE_MESSAGES[res.code];
   const refunded = typeof res.refunded === 'number' && isFinite(res.refunded) && res.refunded > 0 ? Math.floor(res.refunded) : 0;
   return { code: res.code, message, ...(refunded > 0 ? { refunded } : {}) };
