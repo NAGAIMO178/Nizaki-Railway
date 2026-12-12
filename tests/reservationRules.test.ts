@@ -13,6 +13,7 @@ import {
   MAX_ORDERS_PER_MEMBER,
   hasReachedOrderLimit,
   hasSameTrainOrder,
+  orderPaidTotal,
   orderLimitFor,
   refusalOf,
   serverReservationToOrder,
@@ -207,5 +208,26 @@ describe('画面の流れ(ソースの確認)', () => {
   });
   it('サーバーから取った予約・確定の前に送った予約は、効果の中で送り直さない', () => {
     expect(app).toContain('sentSignatureRef.current[orderId] === orderSignature(order)');
+  });
+});
+
+describe('お支払い合計(予約カード)', () => {
+  it('N-POINT を使っていなければ、totalPrice そのまま。使っていれば、その分を足した総額', () => {
+    expect(orderPaidTotal({ totalPrice: 2180 })).toBe(2180);
+    expect(orderPaidTotal({ totalPrice: 2180, pointsUsed: 0 })).toBe(2180);
+    expect(orderPaidTotal({ totalPrice: 1680, pointsUsed: 500 })).toBe(2180);
+    expect(orderPaidTotal({ totalPrice: 0, pointsUsed: 2180 })).toBe(2180); // 全額をポイントで払った
+  });
+  it('デリバリーを足しても、総額が合う(足した分から割引とポイントを引いた totalPrice に、ポイントを足し戻す)', () => {
+    // 運賃・特急料金 1810 + 弁当 2850 − クーポン 300 − N-POINT 400 = totalPrice 3960。お支払い合計は、ポイント分を足して 4360
+    const order = { totalPrice: Math.max(0, 1810 + 2850 - 300 - 400), pointsUsed: 400 };
+    expect(order.totalPrice).toBe(3960);
+    expect(orderPaidTotal(order)).toBe(4360);
+  });
+  it('予約カードと取消の確認は、同じ式(orderPaidTotal)で出す。カードには、「お支払い合計」の1行だけ', () => {
+    const tab = read('src/components/ReservationTab.tsx');
+    expect(tab.match(/orderPaidTotal\(activeOrder\)/g)).toHaveLength(2);
+    expect(tab).toContain('<span className="text-[#6B6380] font-medium">お支払い合計</span>');
+    expect(tab.match(/<span className="text-\[#6B6380\] font-medium">お支払い合計<\/span>/g)).toHaveLength(1);
   });
 });

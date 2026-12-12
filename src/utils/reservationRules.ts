@@ -64,6 +64,9 @@ export const buildReservationOrder = (o: ActiveOrder) => {
   };
 };
 
+// 予約の、お支払い合計(予約カード・取消の確認に出す金額)。totalPrice は、運賃・特急料金とデリバリーの分から、クーポンの割引と N-POINT で払った分を引いた額なので、N-POINT の分を足して、総額にする
+export const orderPaidTotal = (o: Pick<ActiveOrder, 'totalPrice' | 'pointsUsed'>): number => o.totalPrice + (o.pointsUsed ?? 0);
+
 // 「サーバーに、この中身で、すでに送った」の印に使う文字列(ポイントなど、サーバーが決める項目は含まない)
 export const orderSignature = (o: ActiveOrder): string => JSON.stringify(buildReservationOrder(o));
 
