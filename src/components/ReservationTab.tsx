@@ -27,7 +27,7 @@ import { getSeatClassLabel, getSeatClassRibbon, canUseDelivery, MAX_SEATS, freeS
 import { DeliverySeatList, SeatList } from './SeatList';
 import { MOCK_EQUIP_ITEMS } from '../data/mockData';
 import { SeatSelectionModal } from './SeatSelectionModal';
-import { hasSameTrainOrder, RULE_MESSAGES, type RuleRefusal } from '../utils/reservationRules';
+import { hasSameTrainOrder, orderPaidTotal, RULE_MESSAGES, type RuleRefusal } from '../utils/reservationRules';
 import { OrderPicker } from './OrderPicker';
 import { NPointPayRow } from './NPointPayRow';
 import { getLocalDateString } from '../utils/orderExpiry';
@@ -693,6 +693,12 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
                     {seatCountOf(activeOrder.seatNo) === 1 && '（窓側）'}
                   </span>
                 )}
+              </div>
+
+              {/* お支払い合計(N-POINT で払った分も含めた総額) */}
+              <div className="pt-2 border-t border-[#E6E2EE] flex items-center justify-between gap-3 text-xs">
+                <span className="text-[#6B6380] font-medium">お支払い合計</span>
+                <span className="font-extrabold text-[#221C35] text-sm">¥{orderPaidTotal(activeOrder).toLocaleString()}</span>
               </div>
             </div>
 
@@ -1385,7 +1391,7 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
             <div className="bg-[#F9F8FD] border border-[#E6E2EE] rounded-2xl px-3.5 py-1 text-xs text-[#221C35]">
               <div className="flex justify-between items-center py-2.5 border-b border-[#EFEDF5]">
                 <span className="text-[#6B6380]">ご予約列車・商品小計</span>
-                <span className="font-bold">¥{(activeOrder.totalPrice + (activeOrder.pointsUsed ?? 0)).toLocaleString()}</span>
+                <span className="font-bold">¥{orderPaidTotal(activeOrder).toLocaleString()}</span>
               </div>
               {(activeOrder.pointsUsed ?? 0) > 0 && (
                 <div className="flex justify-between items-center py-2.5 border-b border-[#EFEDF5]">
