@@ -63,9 +63,9 @@ describe('ページ', () => {
       expect(html, p).toContain('href="https://lin.ee/TBKmXZ1"');
       expect(html, p).toContain('href="../">神埼線アプリ');
       expect(html, p).toContain('<li><a href="bus.html">バス</a></li>'); // 下の帯
-      const nav = html.match(/<nav class="nav">.*<\/nav>/)![0]; // 上の帯は3項目。路線・駅と列車は開くボタン、会社情報はそのまま開く
-      expect([...nav.matchAll(/>([^<]+)<\/(?:button|a)>/g)].map((m) => m[1]), p).toEqual(['路線・駅', '列車', '会社情報']);
-      expect([...nav.matchAll(/href="([^"]+)"/g)].map((m) => m[1]), p).toEqual(['company.html']);
+      const nav = html.match(/<nav class="nav">.*<\/nav>/)![0]; // 上の帯は3項目。路線・駅と列車は、文字がリンク+矢印が開くボタン、会社情報はそのまま開く
+      expect([...nav.matchAll(/>([^<]+)<\/a>/g)].map((m) => m[1]), p).toEqual(['路線・駅', '列車', '会社情報']);
+      expect([...nav.matchAll(/href="([^"]+)"/g)].map((m) => m[1]), p).toEqual(['lines.html', 'trains.html', 'company.html']);
       expect(html, p).not.toMatch(/準備中|水色/);
     }
   });
@@ -113,7 +113,7 @@ describe('上の帯のメニュー', () => {
         ['menu-lines', ['路線図 lines.html', '駅一覧 lines.html#stations']],
         ['menu-trains', ['特急 trains.html#express', '各線の列車 trains.html#local', '種別と停車 trains.html#stops']],
       ]);
-      for (const id of ['menu-lines', 'menu-trains']) expect(html, p).toContain(`<button type="button" aria-expanded="false" aria-controls="${id}"`);
+      for (const id of ['menu-lines', 'menu-trains']) expect(html, p).toContain(`<button type="button" aria-expanded="false" aria-controls="${id}" aria-label=`);
       expect(html, p).toMatch(/<script src="site\.js\?v=[0-9a-f]{8}"><\/script>/);
     }
     expect(js).toContain("e.key === 'Escape'");
@@ -836,5 +836,33 @@ describe('特急すみかぜの写真: 「電車」の枠だけ CG風、ほか�
   it('トップの切り替えの枠は 16:9 で、写真も 16:9。切り抜かれない。一覧の4:3の枠では、車両の前面が左寄りなので、切り抜きを左寄せ(10% 50%)にする', () => {
     expect(css).toContain('.view { position: relative; overflow: hidden; aspect-ratio: 16 / 9;');
     expect(css).toContain('.face img[src="img/sumikaze-photo.jpg"] { object-position: 10% 50%; }');
+  });
+});
+
+describe('上の帯: 路線・駅と列車は、文字=リンク・矢印=ボタン', () => {
+  const tab = (html: string, label: string) => new RegExp(`<div class="tab"><a href="([^"]+)"( aria-current="true")?>${label}</a><button type="button" aria-expanded="false" aria-controls="([^"]+)" aria-label="([^"]+)"></button></div>`).exec(html);
+  it('9ページ全部、同じ形。文字は lines.html / trains.html のリンク。矢印は、メニューを開くボタン(文字なし・名前つき)', () => {
+    for (const p of PAGES) {
+      const html = read('public', 'official', p);
+      const lines = tab(html, '路線・駅');
+      const trains = tab(html, '列車');
+      expect(lines && [lines[1], lines[3], lines[4]], p).toEqual(['lines.html', 'menu-lines', '路線・駅のメニューを開く']);
+      expect(trains && [trains[1], trains[3], trains[4]], p).toEqual(['trains.html', 'menu-trains', '列車のメニューを開く']);
+      expect(html.match(/<nav class="nav">.*<\/nav>/)![0].match(/<div class="tab">/g), p).toHaveLength(2);
+    }
+  });
+  it('いまのページの印は、文字のリンクに付く(路線・駅=路線図・駅、列車=列車の一覧・列車ページ)', () => {
+    const cur = (p: string) => ['路線・駅', '列車'].filter((l) => tab(read('public', 'official', p), l)?.[2]);
+    for (const p of PAGES) expect(cur(p), p).toEqual(p === 'lines.html' || p === 'station.html' ? ['路線・駅'] : p === 'trains.html' || p === 'train.html' ? ['列車'] : []);
+  });
+  it('矢印のボタンは、押せる範囲が縦いっぱい(align-self: stretch)で、横も広め。開いているときの色と矢印の向きは、今のまま。名前は、開いているとき「閉じる」', () => {
+    expect(css).toContain('.tab > a, .tab > button { display: flex; align-items: center; align-self: stretch;');
+    expect(css).toContain('.tab > button { padding: 0 16px 0 12px; }');
+    expect(css).toContain('.nav > .tab:has(> button[aria-expanded="true"]) { background: #eef1f6; }');
+    expect(css).toContain('.tab > button[aria-expanded="true"]::after { transform: translateY(1px) rotate(225deg); }');
+    // いまのページの印がある枠は、開いていても、紺色のまま(灰色の地に白い文字にならない)。同じ強さなら後ろの指定が勝つので、順番も確かめる
+    expect(css).toContain('.nav > .tab:has(> a[aria-current]) { background: var(--navy); color: #fff; }');
+    expect(css.indexOf('.nav > .tab:has(> a[aria-current])')).toBeGreaterThan(css.indexOf('.nav > .tab:has(> button[aria-expanded="true"])'));
+    expect(js).toContain("'のメニューを' + (open ? '閉じる' : '開く')");
   });
 });
