@@ -2,14 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { Armchair, ChevronLeft, ChevronDown, Sunrise } from 'lucide-react';
 import type { ActiveOrder } from '../types';
 import {
+  NEW_YEAR_BOOKING_OPENS_LABEL,
+  NEW_YEAR_BOOKING_OPENS_MS,
   NEW_YEAR_DATE,
   NEW_YEAR_DATE_LABEL,
   NEW_YEAR_DESTINATION,
   NEW_YEAR_TRAINS,
   NewYearSeatType,
   NewYearTrain,
+  newYearBookingStarted,
+  newYearDeparted,
   newYearPrice,
-  newYearTimeMs,
   openStops,
 } from '../utils/newYearTrain';
 import { hasSameTrainOrder, RULE_MESSAGES, type RuleRefusal } from '../utils/reservationRules';
@@ -59,8 +62,15 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 10000);
-    return () => clearInterval(timer);
+    // 受付の開始は、10秒ごとを待たずに、その時刻に切り替える
+    const wait = NEW_YEAR_BOOKING_OPENS_MS - Date.now();
+    const opening = wait > 0 ? setTimeout(() => setNow(Date.now()), wait) : undefined;
+    return () => {
+      clearInterval(timer);
+      clearTimeout(opening);
+    };
   }, []);
+  const started = newYearBookingStarted(now);
   useBackClose(true, onBack);
 
   const [trainNo, setTrainNo] = useState<number | null>(null);
@@ -115,7 +125,7 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
   };
 
   const openSeats = () => {
-    if (!train || !stop) return;
+    if (!train || !stop || !newYearBookingStarted(Date.now())) return;
     if (!isLoggedIn) {
       onRequireLogin('特急券の予約・座席指定を確定するには、NIZAKI IDログインが必要です。');
       return;
@@ -125,7 +135,8 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
   };
 
   const confirmSeat = async ({ carNo, seatNo }: { carNo: number; seatNo: string }) => {
-    if (!train || !stop || busy || Date.now() >= newYearTimeMs(stop.time) || blocked(train.name)) return;
+    // 確定の直前にも、受付の時間内かを確かめる
+    if (!train || !stop || busy || !newYearBookingStarted(Date.now()) || newYearDeparted(stop.time, Date.now()) || blocked(train.name)) return;
     const orderId = newOrderId();
     const count = Math.min(seatCountOf(seatNo), MAX_SEATS);
     const amount = newYearPrice(stop.station, seatType).total * count;
@@ -197,18 +208,20 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
         </div>
       </div>
 
+      {!started && <p className="text-center text-sm font-black text-[#5B21B6]">{NEW_YEAR_BOOKING_OPENS_LABEL}</p>}
+
       {NEW_YEAR_TRAINS.map((t) => {
         const open = openStops(t, now).length > 0;
-        const selected = open && t.no === trainNo;
+        const selected = started && open && t.no === trainNo;
         const first = t.stops[0];
         return (
           <div key={t.no} className={`bg-white rounded-2xl border ${selected ? 'border-[#5B21B6]' : 'border-[#E6E2EE]'}`}>
             <button
               type="button"
               aria-expanded={selected}
-              disabled={!open}
+              disabled={!started || !open}
               onClick={() => selectTrain(t.no)}
-              className="w-full px-4 py-3 flex items-center gap-3 text-left cursor-pointer disabled:cursor-default disabled:opacity-45"
+              className={`w-full px-4 py-3 flex items-center gap-3 text-left cursor-pointer disabled:cursor-default ${open ? '' : 'opacity-45'}`}
             >
               <span className="shrink-0 w-10 text-sm font-black text-[#5B21B6]">{t.no}号</span>
               <span className="min-w-0 flex-1 flex flex-wrap items-baseline gap-x-2 tabular-nums">
@@ -220,14 +233,14 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
                   {NEW_YEAR_DESTINATION} {t.arrival}
                 </span>
               </span>
-              <ChevronDown className={`w-4 h-4 shrink-0 text-[#857D99] transition-transform ${selected ? 'rotate-180' : ''}`} />
+              {started && <ChevronDown className={`w-4 h-4 shrink-0 text-[#857D99] transition-transform ${selected ? 'rotate-180' : ''}`} />}
             </button>
 
             {selected && stop && price && (
               <div className="px-4 pb-4 space-y-3">
                 <div role="group" aria-label="乗車駅" className="grid grid-cols-3 gap-1.5">
                   {t.stops.map((s) => {
-                    const available = now < newYearTimeMs(s.time);
+                    const available = !newYearDeparted(s.time, now);
                     return (
                       <button
                         key={s.station}

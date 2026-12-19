@@ -60,10 +60,17 @@ export const newYearTimeMs = (hhmm: string): number => {
   return new Date(y, mo - 1, d, h, m).getTime();
 };
 
-// まだ予約できる乗車駅(乗る駅の発車時刻まで)
-export const openStops = (t: NewYearTrain, nowMs: number) => t.stops.filter((s) => nowMs < newYearTimeMs(s.time));
+// 受付の開始と終了は、日本時間で決める(端末のタイムゾーンに左右されない)
+export const NEW_YEAR_BOOKING_OPENS_MS = Date.parse('2026-12-20T10:00:00+09:00');
+export const NEW_YEAR_BOOKING_OPENS_LABEL = '12/20(日) 10:00 受付開始';
+export const newYearBookingStarted = (nowMs: number): boolean => nowMs >= NEW_YEAR_BOOKING_OPENS_MS;
+// 乗る駅の発車時刻を、過ぎたか
+export const newYearDeparted = (hhmm: string, nowMs: number): boolean => nowMs >= Date.parse(`${NEW_YEAR_DATE}T${hhmm}:00+09:00`);
 
-// 入口を出すか(どれか1本でも、予約できるあいだ)
+// まだ発車していない乗車駅(予約できるのは、受付を始めてから、乗る駅の発車時刻まで)
+export const openStops = (t: NewYearTrain, nowMs: number) => t.stops.filter((s) => !newYearDeparted(s.time, nowMs));
+
+// 入口を出すか(どれか1本でも、発車前のあいだ。受付の開始前から出す)
 export const newYearOpen = (nowMs: number): boolean => NEW_YEAR_TRAINS.some((t) => openStops(t, nowMs).length > 0);
 
 // 1席の運賃と特急料金
