@@ -155,6 +155,14 @@ describe('画面の注意書きと、運休の注記', () => {
     expect(card.match(/※本運行支障・遅延情報は架空鉄道アプリ内のフィクションです。/g)).toHaveLength(1);
   });
 
+  it('予報の有効期限と、自動解除までの残り時間は、利用者のカードに出さない(管理の画面には出す)', () => {
+    const card = read('src/components/StatusCard.tsx');
+    expect(card).not.toContain('まで有効');
+    expect(card).not.toContain('自動解除');
+    expect(card).not.toContain('expiresAt');
+    expect(read('src/components/AdminConsoleModal.tsx')).toContain('で自動解除');
+  });
+
   it('管理者の見込み書き換えは、印に頼らない', () => {
     const admin = read('src/components/AdminConsoleModal.tsx');
     expect(admin).not.toContain('rewriteDuration');
