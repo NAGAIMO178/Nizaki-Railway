@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, X } from 'lucide-react';
 import { LINES_DATA } from './TrainLocationTab';
 import { LocationStationDetailCard } from './LocationStationDetailCard';
+import { StationBoardTrains, StationNameSign } from './StationNameBoard';
 import { useBackClose } from '../utils/backClose';
 import {
   DAILY_STATION_POINTS,
@@ -32,8 +33,6 @@ export const DailyStationPage: React.FC<DailyStationPageProps> = ({ today, membe
   useBackClose(detailOpen, () => setDetailOpen(false));
 
   const { station, lines } = dailyStationOf(today, LINES_DATA);
-  // 「大甕（おおみか）」のような読みは、小さく下に出す
-  const [, name = station.name, reading = ''] = /^(.*?)(?:（(.*)）)?$/.exec(station.name) ?? [];
   const state = member && doneDate === today ? 'received' : dailyClaimState({ member, ready, error, daily, today });
   const label = sending
     ? '受け取り中…'
@@ -63,31 +62,8 @@ export const DailyStationPage: React.FC<DailyStationPageProps> = ({ today, membe
 
           <h2 className="mt-2 text-center text-lg font-black tracking-wide">{dailyPageDate(today)}</h2>
 
-          <button
-            type="button"
-            onClick={() => setDetailOpen(true)}
-            className="mt-4 w-full overflow-hidden rounded-3xl border border-[#E6E2EE] bg-white shadow-sm cursor-pointer active:scale-[0.99] transition-transform"
-          >
-            <span className="flex h-3" aria-hidden="true">
-              {lines.map((l) => (
-                <span key={l.id} className="flex-1" style={{ backgroundColor: l.color }} />
-              ))}
-            </span>
-            <span className="flex min-h-[18rem] flex-col items-center justify-center gap-5 px-4 py-8">
-              <span className="flex flex-col items-center gap-1">
-                <span className={`font-black leading-tight text-center ${name.length > 6 ? 'text-3xl' : 'text-5xl'}`}>{name}</span>
-                {reading && <span className="text-sm font-bold text-[#6B6380]">{reading}</span>}
-              </span>
-              <span className="flex flex-wrap items-center justify-center gap-2">
-                {lines.map((l) => (
-                  <span key={l.id} className="rounded-full px-3 py-1 text-sm font-bold text-white" style={{ backgroundColor: l.color }}>
-                    {l.name}
-                  </span>
-                ))}
-              </span>
-              <ChevronRight className="w-5 h-5 text-[#A39DB5]" />
-            </span>
-          </button>
+          <StationNameSign station={station.name} lines={lines} onOpen={() => setDetailOpen(true)} />
+          <StationBoardTrains station={station.name} />
 
           <button
             type="button"
