@@ -236,6 +236,21 @@ describe('画面', () => {
     for (const word of ['臨時特急 初日の出1号', '1月1日', '03:10', '05:40', '宇都宮', '大洗', '150']) expect(html).toContain(word);
     expect(html).not.toContain('お弁当を注文');
     expect(html).not.toContain('番線');
+    expect(html).toContain('記念スタンプ(LINE)は、12月21日以降に受け取れます。');
+    expect(html).not.toContain('パソコンで表示して');
+  });
+  it('記念スタンプの案内は、ほかの列車の予約と、予約が無いとき(取消後)には出さない', () => {
+    const other = { ...order, trainName: '特急めぐり 1号', reservedDate: '2026-12-25' };
+    for (const o of [other, null]) {
+      const html = renderToStaticMarkup(
+        React.createElement(ReservationTab, { activeOrder: o, orders: o ? [o] : [], onOpenDeliveryCatalog: noop, onConfirmOrder: noop, onCancelOrder: noop }),
+      );
+      expect(html).not.toContain('記念スタンプ');
+    }
+  });
+  it('予約の完了画面にも、同じ1文を出す', () => {
+    const src = fs.readFileSync(path.resolve(__dirname, '..', 'src', 'components', 'HatsuhinodePage.tsx'), 'utf-8');
+    expect(src).toMatch(/<CompletionModal[\s\S]*\{NEW_YEAR_STAMP_NOTE\}[\s\S]*<\/CompletionModal>/);
   });
 });
 

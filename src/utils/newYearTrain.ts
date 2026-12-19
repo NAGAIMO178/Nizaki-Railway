@@ -6,6 +6,8 @@ import { calculateFare } from './fare';
 export const NEW_YEAR_DATE = '2027-01-01';
 export const NEW_YEAR_DATE_LABEL = '1月1日';
 export const NEW_YEAR_DESTINATION = '大洗';
+// 予約した人に出す案内(予約の完了画面と予約カード)。日付では切り替えない
+export const NEW_YEAR_STAMP_NOTE = '記念スタンプ(LINE)は、12月21日以降に受け取れます。';
 const NAME_PREFIX = '臨時特急 初日の出';
 
 export const NEW_YEAR_EXPRESS_FEE = { reserved: 1250, megu: 2050 } as const;

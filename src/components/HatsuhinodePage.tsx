@@ -10,6 +10,7 @@ import {
   NEW_YEAR_DATE_LABEL,
   NEW_YEAR_DESTINATION,
   NEW_YEAR_TRAINS,
+  NEW_YEAR_STAMP_NOTE,
   NewYearSeatType,
   NewYearTrain,
   newYearAccepting,
@@ -399,7 +400,9 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
             { label: '区間', value: `${done.boardingStation} → ${done.destinationStation}` },
             { label: '座席', value: `${done.carNo}号車 ${formatSeats(done.seatNo)}` },
           ]}
-        />
+        >
+          <p className="mt-3 text-xs font-bold text-[#5B21B6] break-keep">{NEW_YEAR_STAMP_NOTE}</p>
+        </CompletionModal>
       )}
     </div>
   );
