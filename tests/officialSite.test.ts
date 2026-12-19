@@ -91,7 +91,7 @@ describe('ページ', () => {
   it('サイト内のリンクは、行き先のファイルと見出しがある', () => {
     for (const p of PAGES) {
       for (const [, href] of read('public', 'official', p).matchAll(/<a [^>]*href="([^"]+)"/g)) {
-        if (href === '../' || href.startsWith('https://')) continue;
+        if (href === '../' || href === '../?go=hinode' || href.startsWith('https://')) continue; // アプリと外のサイト
         const [file, hash] = href.split('#');
         const target = file.split('?')[0] || p; // train.html?t=… は、train.html
         expect(PAGES, `${p}: ${href}`).toContain(target);
@@ -291,9 +291,9 @@ describe('トップの大きな画像', () => {
   const slides = [...hero.matchAll(/<li class="slide"[^>]*><a href="([^"]+)"><img src="img\/([^"]+)" alt="([^"]+)" width="(\d+)" height="(\d+)"><\/a><\/li>/g)];
   const caps = [...hero.matchAll(/<div class="cap[^"]*"><h1>([^<]+)<\/h1><span>([^<]+)<\/span><\/div>/g)];
 
-  it('5枚: 初日の出号の告知・神埼線・特急めぐり・特急すみかぜ・スタンプラリー。押すと、それぞれの紹介へ(告知はアプリへ)', () => {
+  it('5枚: 初日の出号の告知・神埼線・特急めぐり・特急すみかぜ・スタンプラリー。押すと、それぞれの紹介へ(告知はアプリの初日の出号の画面へ)', () => {
     expect(slides.map((m) => [m[2], m[1]])).toEqual([
-      ['hinode-banner.webp', '../'],
+      ['hinode-banner.webp', '../?go=hinode'],
       ['kanzaki-line.jpg', 'lines.html#line-Y'],
       ['meguri.jpg', 'train.html?t=meguri'],
       ['sumikaze-photo.jpg', 'train.html?t=sumikaze'],

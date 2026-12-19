@@ -1,3 +1,5 @@
+import { reloadApp } from './startTab';
+
 // 更新の直後などで、画面ごとのファイルが取れなくなったとき、1回だけ自動で再読み込みする(何度も繰り返さない)
 const KEY = 'nizaki_preload_reloaded';
 
@@ -24,7 +26,7 @@ export const installPreloadErrorReload = () => {
     }
     if (claimPreloadReload(store)) {
       e.preventDefault();
-      window.location.reload();
+      reloadApp();
     }
   });
 };
