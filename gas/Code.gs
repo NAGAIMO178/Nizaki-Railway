@@ -66,6 +66,9 @@ function doPost(e) {
     if (json.action === 'redeemPointCode') {
       return handleRedeemPointCode(json.sessionToken, json.code);
     }
+    if (json.action === 'claimDailyStation') {
+      return handleClaimDailyStation(json.sessionToken);
+    }
     if (json.action === 'useCoupon') {
       return handleUseCoupon(json.sessionToken, json.code);
     }
@@ -4395,6 +4398,7 @@ function readMemberRides(memberId) {
 }
 
 function buildAccountData(memberId, ledger, coupons, mystery) {
+  const today = jstDateKey();
   return {
     initialized: true,
     migrated: !!ledger.keys['migration'],
@@ -4406,6 +4410,7 @@ function buildAccountData(memberId, ledger, coupons, mystery) {
     claimedEvents: Object.keys(ledger.keys).filter(function (k) { return k.indexOf('event:') === 0; }).map(function (k) { return k.slice(6); }),
     eventTareCleared: !!ledger.keys[EVENT_TARE_KEY],
     eventTareJoinedAt: readEventJoinedAt(memberId),
+    dailyStation: { date: today, claimed: !!ledger.keys['daily:' + today] },
     mystery: { stage: mystery.stage, stamps: mystery.stamps, cleared: mystery.cleared },
     orders: readMemberOrders(memberId),
     rides: readMemberRides(memberId)
@@ -4446,6 +4451,26 @@ function handleEarnEventReward(sessionToken, rewardId) {
     if (!ledger.keys['welcome'] && !ledger.keys['migration']) return notSyncedYetResponse();
     const added = addPointEntry(ledger, a.memberId, 'event', 'event:' + id, def.points, def.title);
     return createJsonResponse({ status: 'success', added: added, points: added ? def.points : 0, balance: ledgerBalance(ledger) });
+  });
+}
+
+// ---- ホームの「今日の一駅」(1日1回 10pt) ----
+// 日付の区切りは、日本時間の0時。サーバーの時刻で決める(端末の時計は使わない)。同じ日の2回目は、台帳の名札 daily:日付 で防ぐ
+const DAILY_STATION_POINTS = 10;
+
+function jstDateKey() {
+  return new Date(nowMs() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function handleClaimDailyStation(sessionToken) {
+  const a = authMember(sessionToken);
+  if (a.error) return a.error;
+  return withScriptLock(function () {
+    const ledger = readMemberPoints(a.memberId);
+    if (!ledger.keys['welcome'] && !ledger.keys['migration']) return notSyncedYetResponse();
+    const date = jstDateKey();
+    const added = addPointEntry(ledger, a.memberId, 'daily', 'daily:' + date, DAILY_STATION_POINTS, '今日の一駅');
+    return createJsonResponse({ status: 'success', added: added, balance: ledgerBalance(ledger), date: date });
   });
 }
 

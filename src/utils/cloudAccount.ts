@@ -1,6 +1,7 @@
 // NIZAKI 2.0: アカウントのデータ(ポイント・クーポン・ミステリー・予約の履歴)を、クラウド(GAS)で持つための通信。
 // 公開日まで、アプリは、ここを使わない(isLaunched() の内側だけ)。
 import { callGas } from './accountApi';
+import type { DailyStationStatus } from './dailyStation';
 import { PointHistoryItem, OrderHistoryItem } from '../types';
 
 export interface MysteryStamp {
@@ -35,6 +36,7 @@ export interface CloudAccount {
   claimedEvents: string[]; // 受け取り済みの1回限りの報酬('launch2' など)。古い保存データには無い
   eventTareCleared: boolean; // 公開記念イベントのごほうびを受け取り済みか(サーバーが決める)
   eventTareJoinedAt: number | null; // 公開記念イベントに参加した時刻(ミリ秒。サーバーの時刻。未参加は null)
+  dailyStation?: DailyStationStatus; // 「今日の一駅」を今日受け取ったか(対応前のサーバーは返さない)
   mystery: MysteryProgress;
   orders: OrderHistoryItem[];
   rides: RideRecord[];
@@ -171,6 +173,7 @@ interface RawAccount {
   claimedEvents?: string[];
   eventTareCleared?: boolean;
   eventTareJoinedAt?: number | null;
+  dailyStation?: DailyStationStatus;
   mystery: MysteryProgress;
   orders: OrderHistoryItem[];
   rides?: RideRecord[];
@@ -185,6 +188,7 @@ const HISTORY_TYPE: Record<string, PointHistoryItem['type']> = {
   delivery: 'reservation',
   cancel: 'reservation',
   spend: 'reservation',
+  daily: 'reservation', // 今日の一駅(マイページの「イベント」には混ぜない)
 };
 
 const toAccount = (raw: RawAccount): CloudAccount => ({
@@ -202,6 +206,7 @@ const toAccount = (raw: RawAccount): CloudAccount => ({
   claimedEvents: raw.claimedEvents ?? [],
   eventTareCleared: raw.eventTareCleared ?? false,
   eventTareJoinedAt: typeof raw.eventTareJoinedAt === 'number' && raw.eventTareJoinedAt > 0 ? raw.eventTareJoinedAt : null,
+  dailyStation: raw.dailyStation && typeof raw.dailyStation.date === 'string' ? { date: raw.dailyStation.date, claimed: !!raw.dailyStation.claimed } : undefined,
   mystery: raw.mystery,
   orders: raw.orders,
   rides: raw.rides ?? [],
@@ -218,6 +223,7 @@ interface CloudResponse {
   balance?: number;
   mystery?: MysteryProgress;
   joinedAt?: number;
+  date?: string;
 }
 
 const post = async (action: string, payload: Record<string, unknown>): Promise<CloudResponse> =>
@@ -232,6 +238,18 @@ export const syncAccount = async (sessionToken: string, local: LocalAccountData 
     throw new Error(res.message || '同期できませんでした。');
   }
   return toAccount(res.account);
+};
+
+// 「今日の一駅」の10pt。日付と、受け取り済みかは、サーバーが決める。
+// 対応前の GAS は、知らない命令を status: 'ignored' で返すので、success 以外は、受け取れていないとして扱う
+export type DailyStationClaim = { ok: true; added: boolean; balance: number; date: string } | { ok: false; message: string };
+
+export const claimDailyStationApi = async (sessionToken: string): Promise<DailyStationClaim> => {
+  const res = await post('claimDailyStation', { sessionToken });
+  if (res.status !== 'success' || typeof res.date !== 'string') {
+    return { ok: false, message: res.message || 'いまは受け取れません。しばらくしてから、もう一度お試しください。' };
+  }
+  return { ok: true, added: !!res.added, balance: res.balance ?? 0, date: res.date };
 };
 
 export const earnEventReward = async (sessionToken: string, rewardId: string) => {
