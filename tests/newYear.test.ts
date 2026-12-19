@@ -28,6 +28,8 @@ import {
   newYearPrice,
   openStops,
 } from '../src/utils/newYearTrain';
+import { fetchNewYearSeats, isNewYearSoldOut, NEW_YEAR_CARS } from '../src/utils/newYearSeats';
+import { generateOccupiedSeats } from '../src/utils/seatUtils';
 import { calculateFare } from '../src/utils/fare';
 import { canUseDelivery } from '../src/utils/seatUtils';
 import { untilDeparture } from '../src/utils/reservationCard';
@@ -298,6 +300,7 @@ describe('サーバー(GAS)は、先の日付の予約を、そのまま受け�
     gas.createJsonResponse = (d: unknown) => d;
     gas.replyToLine = (_t: string, messages: { text: string }[]) => void replies.push(messages[0].text);
     gas.getOrCreateSheetWithHeaders = () => ({ getDataRange: () => ({ getValues: () => [['日時', '会員ID', '種別', '名札', 'ポイント', 'タイトル']] }), appendRow: () => undefined });
+    gas.CacheService = { getScriptCache: () => ({ get: () => null, put: () => undefined, remove: () => undefined, removeAll: () => undefined }) };
   });
 
   const body = (no: number, over: Record<string, unknown> = {}) => {
@@ -322,6 +325,53 @@ describe('サーバー(GAS)は、先の日付の予約を、そのまま受け�
   const send = (id: string, no: number, over: Record<string, unknown> = {}, token = 'tA') => gas.handleCreateReservation(token, { orderId: id, ...body(no, over) }, true);
   const found = (id: string) => gas.findTicketRow({ getDataRange: () => ({ getValues: () => grid.map((r) => [...r]) }) }, id);
 
+  // お試し会員(ログイン証なし)と同じ呼び方: ログイン証を付けずに、サーバーの入口(doPost)へ送る
+  const demoCall = async (action: string, payload: Record<string, unknown>) => {
+    expect(payload).not.toHaveProperty('sessionToken');
+    return gas.doPost({ postData: { contents: JSON.stringify({ action, ...payload }) } });
+  };
+  // 模擬で空いている席を、本物の予約で埋める(台帳に直接、1号車ごとに1行)
+  const fillByBookings = (trainName: string, exceptLastSeat = false) => {
+    const headers = grid[0] as string[];
+    NEW_YEAR_CARS.forEach((car) => {
+      const cols = car === 1 ? ['A', 'B', 'C'] : ['A', 'B', 'C', 'D'];
+      const mock = generateOccupiedSeats(NEW_YEAR_DATE, `meguri_${trainName}`, car, car === 1, undefined, false);
+      let free = Array.from({ length: car === 1 ? 8 : 10 }, (_, i) => cols.map((c) => `${i + 1}${c}`)).flat().filter((x) => !mock.includes(x));
+      if (exceptLastSeat && car === 6) free = free.slice(0, -1);
+      // 1件の予約は、6席まで
+      for (let i = 0; i < free.length; i += 6) {
+        const row: Record<string, unknown> = { 予約番号: `EQ-FULL${car}-${i}`, 会員ID: 'M9', 列車名: trainName, 予約日: NEW_YEAR_DATE, 号車: car, 座席番号: free.slice(i, i + 6).join(','), ステータス: '予約中' };
+        grid.push(headers.map((h) => row[h] ?? ''));
+      }
+    });
+  };
+
+  it('満席の判定: お試し会員でも、本物の予約が反映される。全席が埋まったときだけ', async () => {
+    const name = NEW_YEAR_TRAINS[0].name;
+    expect(isNewYearSoldOut(name, await fetchNewYearSeats(name, demoCall))).toBe(false); // 模擬の分だけでは、満席にならない
+    fillByBookings(name);
+    const seats = await fetchNewYearSeats(name, demoCall);
+    expect(Object.keys(seats)).toHaveLength(6);
+    expect(isNewYearSoldOut(name, seats)).toBe(true);
+    expect(isNewYearSoldOut(NEW_YEAR_TRAINS[1].name, await fetchNewYearSeats(NEW_YEAR_TRAINS[1].name, demoCall))).toBe(false); // ほかの列車は、別
+  });
+  it('1席でも空いていれば満席ではない。断られた席を足すと、満席になる', async () => {
+    const name = NEW_YEAR_TRAINS[2].name;
+    fillByBookings(name, true);
+    const seats = await fetchNewYearSeats(name, demoCall);
+    expect(isNewYearSoldOut(name, seats)).toBe(false);
+    expect(isNewYearSoldOut(name, seats, { 6: ['10A', '10B', '10C', '10D', '9A', '9B', '9C', '9D'] })).toBe(true);
+  });
+  it('問い合わせに失敗した号車は、模擬の分だけ(満席と決めつけない)', async () => {
+    const name = NEW_YEAR_TRAINS[0].name;
+    fillByBookings(name);
+    const seats = await fetchNewYearSeats(name, async (action, payload) => {
+      if (payload.carNo === 4) throw new Error('offline');
+      return demoCall(action, payload);
+    });
+    expect(Object.keys(seats).map(Number)).toEqual([1, 2, 3, 5, 6]);
+    expect(isNewYearSoldOut(name, seats)).toBe(false);
+  });
   it('料金の上限に当たらない(いちばん高い、宇都宮から6席めぐシートも通る)', () => {
     expect(send('EQ-NY1', 1, { seatNo: '1A,1B,1C,2A,2B,2C', totalPrice: 6 * newYearPrice('宇都宮', 'megu').total }).status).toBe('success');
   });
