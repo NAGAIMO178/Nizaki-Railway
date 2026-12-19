@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { CheckCircle2, AlertTriangle, ChevronDown, ChevronUp, RefreshCw, AlertCircle, Clock, Info, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, ChevronDown, ChevronUp, RefreshCw, AlertCircle, Info, ShieldAlert } from 'lucide-react';
 import { TrainLine } from '../types';
 import { disruptionManager, DisruptionSummaryResponse, OperationForecast } from '../utils/disruptionManager';
+import { splitForecastNote } from '../utils/disruptionText';
 
 interface StatusCardProps {
   lines: TrainLine[];
@@ -55,30 +56,6 @@ export const StatusCard: React.FC<StatusCardProps> = ({ lines }) => {
   const activeForecasts = statusData?.forecasts || [];
   const hasForecasts = activeForecasts.length > 0;
 
-  // 残り時間のフォーマット関数
-  const formatRemainingTime = (expiresAtTimestamp?: number) => {
-    if (!expiresAtTimestamp) return '';
-    const diffMs = expiresAtTimestamp - Date.now();
-    if (diffMs <= 0) return '期限到達（自動終了中）';
-    const mins = Math.floor(diffMs / 60000);
-    const hours = Math.floor(mins / 60);
-    const remainMins = mins % 60;
-    if (hours > 0) {
-      return `あと${hours}時間${remainMins > 0 ? `${remainMins}分` : ''}で自動解除`;
-    }
-    return `あと${remainMins}分で自動解除`;
-  };
-
-  const formatExpiryTime = (isoString?: string) => {
-    if (!isoString) return '';
-    try {
-      const d = new Date(isoString);
-      return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}まで有効`;
-    } catch {
-      return '';
-    }
-  };
-
   return (
     <div className="space-y-2">
       {/* 1. 運行予測・事前警報バナー（設定されている場合） */}
@@ -86,6 +63,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({ lines }) => {
         <div className="space-y-1.5 animate-fadeIn">
           {activeForecasts.map((forecast) => {
             const isWarning = forecast.severity === 'warning' || forecast.severity === 'critical';
+            const { body, note } = splitForecastNote(forecast.description);
             return (
               <div
                 key={forecast.id}
@@ -121,14 +99,6 @@ export const StatusCard: React.FC<StatusCardProps> = ({ lines }) => {
                       <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700">
                         対象: {forecast.lineName}（{forecast.section}）
                       </span>
-
-                      <span className="text-[10px] text-[#6B6380] flex items-center gap-1 ml-auto">
-                        <Clock className="w-3 h-3 text-slate-400" />
-                        <span>{formatExpiryTime(forecast.expiresAt)}</span>
-                        <span className="text-[9px] px-1 py-0.2 rounded bg-slate-200/70 text-slate-600 font-mono">
-                          {formatRemainingTime(forecast.expiresAtTimestamp)}
-                        </span>
-                      </span>
                     </div>
 
                     {/* Headline */}
@@ -146,8 +116,9 @@ export const StatusCard: React.FC<StatusCardProps> = ({ lines }) => {
 
                     {/* Full Description */}
                     <p className="text-[11px] text-slate-700 leading-relaxed pt-0.5">
-                      {forecast.description}
+                      {body}
                     </p>
+                    {note && <p className="text-[9px] text-[#857D99] leading-relaxed">{note}</p>}
                   </div>
                 </div>
               </div>

@@ -98,6 +98,16 @@ export function stripKakuuMarks(text: string): string {
   return text.replace(KAKUU_MARKS, '');
 }
 
+// 運行予測の定型文の、本文の頭にある注記。本文より目立たないよう、画面に出すときに本文の下へ移す(保存された中身は書き換えない)。
+// 頭にこの一文が無い本文(手入力など)は、そのまま出して、注記は足さない
+const FORECAST_NOTE = '※実際の気象や運行の情報とは一切関係ありません。';
+export function splitForecastNote(description: string | undefined): { body: string; note: string } {
+  const text = description || '';
+  const head = text.trimStart();
+  if (!head.startsWith(FORECAST_NOTE)) return { body: text, note: '' };
+  return { body: head.slice(FORECAST_NOTE.length).trimStart(), note: FORECAST_NOTE };
+}
+
 // 管理者コンソールのフォームに読み込む値: 保存ずみの文字に「架空」の印が残っていても、フォームには入れない(保存し直すと、印のない文字になる)
 export function formValuesOf(d: { durationUntil?: string; reason?: string; customMessage?: string }): { durationUntil: string; reason: string; customMessage: string } {
   return {
