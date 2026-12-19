@@ -33,6 +33,7 @@ import { useCloudAccount } from './utils/useCloudAccount';
 import { DailyStationEntry } from './components/DailyStationEntry';
 import { DAILY_STATION_OPENED_KEY, dailyDot, useJstToday } from './utils/dailyStation';
 import { safeStorage } from './utils/safeStorage';
+import { latestSessionToken, onSessionExpired } from './utils/sessionToken';
 import { joinEventTare, rewardIdFromTitle } from './utils/cloudAccount';
 import { clearMemberDataFromDevice } from './utils/memberData';
 import { sendReservationWithRetry } from './utils/reservationSync';
@@ -118,6 +119,9 @@ export default function App() {
   });
 
   const isLoggedIn = currentUser !== null;
+  // サーバーが「ログインの有効期限が切れています」と返したログイン証。今のログインのものなら、帯で知らせる(1つだけ)
+  const [expiredToken, setExpiredToken] = useState<string | null>(null);
+  const [expiredDismissed, setExpiredDismissed] = useState(false);
   // ログイン直後に実行される予約確定など、古い画面の関数から呼ばれても、最新のログイン状態で動かすための参照
   const currentUserRef = React.useRef(currentUser);
   currentUserRef.current = currentUser;
@@ -395,7 +399,21 @@ export default function App() {
     setIsLoginModalOpen(true);
   };
 
+  React.useEffect(
+    () =>
+      onSessionExpired((failed, action) => {
+        const token = currentUserRef.current?.sessionToken;
+        if (!token || latestSessionToken(token) !== failed) return; // ログインし直す前の通信の返事は、無視する
+        setExpiredToken(token);
+        // 閉じたあとでも、予約や取消がサーバーに届かなかったときは、もう一度出す
+        if (action === 'createReservation' || action === 'cancelReservation') setExpiredDismissed(false);
+      }),
+    [],
+  );
+  const showSessionExpired = !!currentUser?.sessionToken && expiredToken === currentUser.sessionToken && !expiredDismissed;
+
   const handleLogin = (user: UserProfile) => {
+    setExpiredDismissed(false);
     setCurrentUser(user);
     try {
       localStorage.setItem('kanzaki_current_user', JSON.stringify(user));
@@ -952,6 +970,25 @@ export default function App() {
 
       {/* 公開までのカウントダウン(公開前の、ホームだけ) */}
       {activeTab === 'home' && !isLaunched() && <LaunchCountdown />}
+
+      {/* ログインの期限切れ(端末の予約などは、消さない) */}
+      {showSessionExpired && (
+        <div className="bg-rose-600 text-white text-xs font-bold px-3 py-2 flex items-center justify-between gap-2 shadow-sm animate-fadeIn" role="alert">
+          <span className="min-w-0">もう一度ログインしてください</span>
+          <span className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleRequireLogin('ログインの有効期限が切れました。もう一度ログインしてください。')}
+              className="px-3 py-1 rounded-md bg-white text-rose-700 cursor-pointer"
+            >
+              ログイン
+            </button>
+            <button type="button" onClick={() => setExpiredDismissed(true)} className="px-1.5 py-0.5 hover:bg-rose-700 rounded cursor-pointer" aria-label="ログインの知らせを閉じる">
+              ×
+            </button>
+          </span>
+        </div>
+      )}
 
       {/* 遅れの知らせ(公開後。どのタブでも出る) */}
       {delayWatch.notice && (

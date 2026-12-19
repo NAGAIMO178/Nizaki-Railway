@@ -1,4 +1,5 @@
 // NIZAKI ID 会員認証 API（Google Apps Script バックエンド連携）
+import { latestSessionToken, reportSessionExpired } from './sessionToken';
 // ★ gas/Code.gs をデプロイして発行された「ウェブアプリのURL」（.../exec）をここに貼り付けてください
 const GAS_ACCOUNT_API_URL = 'https://script.google.com/macros/s/AKfycbzBwj3vNZi2zGMS965SzLzX7yUSk2WmiAxWA_kRK9SAyr007WHi1ffJ_l9OtLdKICYb/exec';
 
@@ -23,19 +24,23 @@ export async function callGas(action: string, payload: Record<string, unknown>):
     throw new Error('GAS_ACCOUNT_API_URL が未設定です。gas/Code.gs をデプロイし、発行されたURLを src/utils/accountApi.ts に設定してください。');
   }
 
+  // ログイン証は、延長されたいちばん新しいものを送る(呼ぶ側が持っているのは、ログインしたときのもの)
+  const token = typeof payload.sessionToken === 'string' ? latestSessionToken(payload.sessionToken) : null;
   const res = await fetch(GAS_ACCOUNT_API_URL, {
     method: 'POST',
     // GASのdoPostはCORSプリフライト(OPTIONS)を処理できないため、
     // シンプルリクエスト扱いになる text/plain を指定する
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action, ...payload }),
+    body: JSON.stringify({ action, ...payload, ...(token !== null ? { sessionToken: token } : {}) }),
   });
 
   if (!res.ok) {
     throw new Error(`通信エラーが発生しました (status: ${res.status})`);
   }
 
-  return res.json();
+  const json = (await res.json()) as GasResponse & { code?: string };
+  if (token !== null && json?.code === 'session') reportSessionExpired(token, action);
+  return json;
 }
 
 // アクセス数の記録(端末ごとの乱数IDと起動の事実だけを送る。氏名・メールアドレス等は送らない)

@@ -973,7 +973,7 @@ function handleGetOccupiedSeats(date, trainName, carNo) {
 function handleCreateReservation(sessionToken, order, awardPoints) {
   const memberId = verifySessionToken(sessionToken);
   if (!memberId) {
-    return createJsonResponse({ status: 'error', message: 'ログインの有効期限が切れています。もう一度ログインしてください。' });
+    return createJsonResponse({ status: 'error', code: 'session', message: 'ログインの有効期限が切れています。もう一度ログインしてください。' });
   }
   if (!order || typeof order !== 'object' || !/^[A-Za-z0-9-]{3,40}$/.test(String(order.orderId || ''))) {
     return createJsonResponse({ status: 'error', message: '予約内容が正しくありません。' });
@@ -1283,7 +1283,7 @@ function checkOrderPrice(order) {
 function handleCancelReservation(sessionToken, orderId, awardPoints) {
   const memberId = verifySessionToken(sessionToken);
   if (!memberId) {
-    return createJsonResponse({ status: 'error', message: 'ログインの有効期限が切れています。もう一度ログインしてください。' });
+    return createJsonResponse({ status: 'error', code: 'session', message: 'ログインの有効期限が切れています。もう一度ログインしてください。' });
   }
 
   const sheet = getDataSpreadsheet().getSheetByName(SHEET_RESERVATIONS);
@@ -1982,9 +1982,10 @@ function generateToken(len) {
   return out;
 }
 
-// ログイン証(署名つき・有効14日)。保存はせず、署名で正しさを確かめる。
-// 期限は、ログイン証の中に入っているので、30日だった時代に発行したものは、その期限まで、そのまま有効(短くなるのは、これから発行するものから)
-const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+// ログイン証(署名つき・有効90日)。保存はせず、署名で正しさを確かめる。
+// 有効なログイン証でアプリが同期するたびに、新しい証(そこから90日)を返して、延長する(handleSyncAccount)。期限が切れた証は、延長しない。
+// 期限は、ログイン証の中に入っているので、前に発行したもの(14日・30日)は、その期限まで、そのまま有効
+const SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
 function getSessionSecret() {
   const props = PropertiesService.getScriptProperties();
@@ -4433,7 +4434,8 @@ function handleSyncAccount(sessionToken, local) {
     const coupons = readMemberCoupons(a.memberId);
     usedCouponsFrom(local).forEach(function (c) { addUsedCoupon(coupons, a.memberId, c); });
     const mystery = mergeMystery(a.memberId, local && local.mystery);
-    return createJsonResponse({ status: 'success', account: buildAccountData(a.memberId, ledger, coupons, mystery) });
+    // ここに来るのは、ログイン証が有効で、会員がいるときだけ(authMember)。期限を延ばした証を返す
+    return createJsonResponse({ status: 'success', account: buildAccountData(a.memberId, ledger, coupons, mystery), sessionToken: createSessionToken(a.memberId) });
   });
 }
 
