@@ -125,10 +125,10 @@ describe('画面の並び', () => {
   const trainsPage = read('public', 'official', 'trains.html');
   const srcs = (html: string) => [...html.matchAll(/src="img\/([^"]+)"/g)].map((m) => m[1]);
 
-  it('トップ: 大きな画像4枚 → 運行情報 → 電車 → バス → アプリ → お知らせ → ロゴ5つ', () => {
+  it('トップ: 大きな画像5枚 → 運行情報 → 電車 → バス → アプリ → お知らせ → ロゴ5つ', () => {
     expect([...top.matchAll(/<h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[1])).toEqual(['運行情報', '電車', 'バス', 'アプリ', 'お知らせ', '列車']);
     expect(srcs(top)).toEqual([
-      'shamon.png', 'kanzaki-line.jpg', 'meguri.jpg', 'sumikaze-photo.jpg', 'banner-stamp-rally.webp',
+      'shamon.png', 'hinode-banner.webp', 'kanzaki-line.jpg', 'meguri.jpg', 'sumikaze-photo.jpg', 'banner-stamp-rally.webp',
       'sumikaze.jpg', 'bus-erga-ev.jpg',
       'logo-meguri.png', 'logo-ayami.png', 'logo-sumikaze.png', 'logo-meguseat.png', 'logo-ayami-plus.png',
       'banner-stamp-rally.webp', 'line-icon.svg',
@@ -291,17 +291,41 @@ describe('トップの大きな画像', () => {
   const slides = [...hero.matchAll(/<li class="slide"[^>]*><a href="([^"]+)"><img src="img\/([^"]+)" alt="([^"]+)" width="(\d+)" height="(\d+)"><\/a><\/li>/g)];
   const caps = [...hero.matchAll(/<div class="cap[^"]*"><h1>([^<]+)<\/h1><span>([^<]+)<\/span><\/div>/g)];
 
-  it('4枚: 神埼線・特急めぐり・特急すみかぜ・スタンプラリー。押すと、それぞれの紹介へ', () => {
+  it('5枚: 初日の出号の告知・神埼線・特急めぐり・特急すみかぜ・スタンプラリー。押すと、それぞれの紹介へ(告知はアプリへ)', () => {
     expect(slides.map((m) => [m[2], m[1]])).toEqual([
+      ['hinode-banner.webp', '../'],
       ['kanzaki-line.jpg', 'lines.html#line-Y'],
       ['meguri.jpg', 'train.html?t=meguri'],
       ['sumikaze-photo.jpg', 'train.html?t=sumikaze'],
       ['banner-stamp-rally.webp', 'rally.html'],
     ]);
-    expect(slides[3][3]).toBe('神埼公式企画 デジタルスタンプラリー 東の都の雅石 〜坂東平野 判じ物絵図〜');
+    expect(slides[4][3]).toBe('神埼公式企画 デジタルスタンプラリー 東の都の雅石 〜坂東平野 判じ物絵図〜');
+  });
+  it('初日の出号の告知: 画像は 1280×720(16:9 で切り抜かない)。2027年1月2日 0:00(日本時間)からは、画像と見出しを一緒に外す', () => {
+    const webp = fs.readFileSync(path.join(root, 'public', 'official', 'img', 'hinode-banner.webp'));
+    expect(webp.subarray(8, 12).toString()).toBe('WEBP');
+    expect(slides[0].slice(4, 6)).toEqual(['1280', '720']);
+    const until = /data-until="([^"]+)"/.exec(hero)![1];
+    expect(until).toBe('2027-01-02T00:00:00+09:00');
+    expect(hero.match(/data-until=/g)).toHaveLength(1);
+    const run = (now: string) => {
+      const item = (name: string, limit: string | null, gone: string[]) => ({ name, getAttribute: () => limit, remove: () => gone.push(name) });
+      const gone: string[] = [];
+      const s = [item('告知', until, gone), item('神埼線', null, gone)];
+      const c = [item('告知の見出し', null, gone), item('神埼線の見出し', null, gone)];
+      site.dropExpired(s, c, Date.parse(now));
+      return { slides: s.map((x) => x.name), caps: c.map((x) => x.name), gone };
+    };
+    expect(run('2027-01-01T23:59:59+09:00')).toEqual({ slides: ['告知', '神埼線'], caps: ['告知の見出し', '神埼線の見出し'], gone: [] });
+    expect(run('2027-01-02T00:00:00+09:00')).toEqual({ slides: ['神埼線'], caps: ['神埼線の見出し'], gone: ['告知', '告知の見出し'] });
+    // 点と切り替えを作る前に、外す
+    const fn = /function setupSlides\(\)[\s\S]*?\n  \}\n/.exec(js)![0];
+    expect(fn.indexOf('dropExpired(slides, caps, Date.now());')).toBeGreaterThan(0);
+    expect(fn.indexOf('dropExpired(')).toBeLessThan(fn.indexOf('var n = slides.length;'));
   });
   it('画像の下の一言と名前は、画像と同じ順', () => {
     expect(caps.map((m) => [m[1], m[2]])).toEqual([
+      ['元日、大洗へ。', '臨時特急 初日の出号'],
       ['東京から大宮をまわって横浜へ。', '神埼線'],
       ['東京から日立へ。', '特急めぐり'],
       ['大宮から高根沢へ。', '特急すみかぜ'],
@@ -315,7 +339,7 @@ describe('トップの大きな画像', () => {
     expect(css).toMatch(/\.slide img \{[^}]*object-fit: cover;/);
     const webp = fs.readFileSync(path.join(root, 'public', 'official', 'img', 'banner-stamp-rally.webp'));
     expect(webp.subarray(8, 12).toString()).toBe('WEBP');
-    expect(slides[3].slice(4, 6)).toEqual(['1280', '720']);
+    expect(slides[4].slice(4, 6)).toEqual(['1280', '720']);
     expect(1280 / 720).toBeCloseTo(16 / 9);
     // 写真(1195×896)は、高さの 75% が見える。見える範囲に、3枚の列車(上端〜下端、画像の高さの割合)が入る
     const y = Number(/\.slide img \{[^}]*object-position: 50% (\d+)%/.exec(css)![1]) / 100;
