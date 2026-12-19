@@ -203,7 +203,7 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
         <div>
           <h2 className="text-lg font-black leading-tight">初日の出号</h2>
           <p className="text-xs font-bold text-[#DDD6FE]">
-            {NEW_YEAR_DATE_LABEL} {NEW_YEAR_DESTINATION}行き
+            {NEW_YEAR_DATE_LABEL} {NEW_YEAR_DESTINATION}行き・日の出 6:48
           </p>
         </div>
       </div>
