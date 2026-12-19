@@ -15,9 +15,12 @@ import {
   findNewYearTrain,
   isNewYearTrain,
   KM_TO_OARAI,
+  NEW_YEAR_BOOKING_OPENS_MS,
   NEW_YEAR_DATE,
   NEW_YEAR_EXPRESS_FEE,
   NEW_YEAR_TRAINS,
+  newYearBookingStarted,
+  newYearDeparted,
   newYearOpen,
   newYearPrice,
   openStops,
@@ -124,12 +127,20 @@ describe('営業キロと料金', () => {
 
 describe('受付の期限と、日をまたぐ扱い', () => {
   const one = findNewYearTrain('臨時特急 初日の出1号')!;
-  it('乗車駅の発車時刻まで。元日の列車が全部出たら、入口を消す', () => {
-    expect(openStops(one, at(1, 1, 3, 9)).length).toBe(6);
-    expect(openStops(one, at(1, 1, 3, 10)).map((s) => s.station)).toEqual(['古河', '大宮', '柏', '松戸', '土浦']);
-    expect(newYearOpen(at(12, 19, 12, 0))).toBe(true);
-    expect(newYearOpen(at(1, 1, 5, 48))).toBe(true);
-    expect(newYearOpen(at(1, 1, 5, 49))).toBe(false);
+  const jst = (text: string) => Date.parse(`${text}:00+09:00`);
+  it('受付は、日本時間の2026年12月20日10:00から(端末のタイムゾーンに左右されない)', () => {
+    expect(NEW_YEAR_BOOKING_OPENS_MS).toBe(Date.UTC(2026, 11, 20, 1, 0));
+    expect(newYearBookingStarted(jst('2026-12-20T09:59'))).toBe(false);
+    expect(newYearBookingStarted(jst('2026-12-20T10:00') - 1)).toBe(false);
+    expect(newYearBookingStarted(jst('2026-12-20T10:00'))).toBe(true);
+  });
+  it('乗車駅の発車時刻(日本時間)まで。元日の列車が全部出たら、入口を消す', () => {
+    expect(openStops(one, jst('2027-01-01T03:09')).length).toBe(6);
+    expect(openStops(one, jst('2027-01-01T03:10')).map((s) => s.station)).toEqual(['古河', '大宮', '柏', '松戸', '土浦']);
+    expect(newYearDeparted('03:10', jst('2027-01-01T03:10'))).toBe(true);
+    expect(newYearOpen(jst('2026-12-19T12:00'))).toBe(true); // 開始前も、入口は出す
+    expect(newYearOpen(jst('2027-01-01T05:48'))).toBe(true);
+    expect(newYearOpen(jst('2027-01-01T05:49'))).toBe(false);
   });
   it('「あと○分」は、24時間を切ってから。前の日からまたいで数える', () => {
     expect(untilDeparture(order, at(12, 30, 12, 0))).toBeUndefined();
@@ -166,14 +177,32 @@ describe('画面', () => {
     expect(html).toContain('1月1日 大洗行き');
     expect(renderToStaticMarkup(React.createElement(EventsTab, {}))).not.toContain('初日の出号');
   });
-  it('列車の一覧に、5本の出発と到着', () => {
+  const pageAt = (iso: string) => {
     vi.useFakeTimers();
-    vi.setSystemTime(at(12, 26, 12, 0));
+    vi.setSystemTime(Date.parse(iso));
     const html = renderToStaticMarkup(
       React.createElement(HatsuhinodePage, { onBack: noop, onFinish: noop, orders: [], orderLimit: 2, maxOrders: 2, isLoggedIn: true, onRequireLogin: noop, onConfirmOrder: noop }),
     );
     vi.useRealTimers();
     for (const t of NEW_YEAR_TRAINS) for (const word of [`${t.no}号`, `${t.stops[0].station} ${t.stops[0].time}`, `大洗 ${t.arrival}`]) expect(html).toContain(word);
+    return html;
+  };
+  it('9:59は、5本の一覧と「受付開始」の時刻だけ。列車は開けない', () => {
+    const html = pageAt('2026-12-20T09:59:00+09:00');
+    expect(html).toContain('12/20(日) 10:00 受付開始');
+    expect(html.match(/disabled=""/g)).toHaveLength(NEW_YEAR_TRAINS.length);
+    expect(html).not.toContain('座席を選んで予約する');
+  });
+  it('10:00から、列車を開ける', () => {
+    const html = pageAt('2026-12-20T10:00:00+09:00');
+    expect(html).not.toContain('受付開始');
+    expect(html).not.toContain('disabled=""');
+  });
+  it('座席の確定の直前にも、受付の時間内かを確かめる', () => {
+    const page = fs.readFileSync(path.resolve(__dirname, '../src/components/HatsuhinodePage.tsx'), 'utf-8');
+    const confirm = page.slice(page.indexOf('const confirmSeat'), page.indexOf('const orderId = newOrderId()'));
+    expect(confirm).toContain('!newYearBookingStarted(Date.now())');
+    expect(confirm).toContain('newYearDeparted(stop.time, Date.now())');
   });
   it('予約カードは「1月1日」を出し、弁当のボタンは出さない', () => {
     const html = renderToStaticMarkup(
