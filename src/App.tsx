@@ -1129,6 +1129,8 @@ export default function App() {
                   orders={orders}
                   onSelectOrder={setSelectedOrderId}
                   orderLimit={orderLimitFor(rulesOnServer)}
+                  maxOrders={orderLimitFor(isLaunched() && !!sessionToken)}
+                  serverChecking={cloudOn && !cloud.ready && !cloud.error}
                   onOpenDeliveryCatalog={() => setReservationView('delivery')}
                   onConfirmOrder={handleConfirmOrder}
                   onCancelOrder={handleCancelOrder}
@@ -1329,6 +1331,8 @@ export default function App() {
           onCouponUsed={markDeliveryCouponUsed}
           pointBalance={cloudOn && cloud.ready && !cloud.error ? shownBalance : undefined}
           onSpendPoints={cloudOn && cloud.ready && !cloud.error ? cloud.spendPoints : undefined}
+          pointState={cloudOn ? (cloud.error ? 'unverified' : cloud.ready ? 'ok' : 'checking') : undefined}
+          awardsPoints={demoOn || (cloudOn && cloud.ready && !cloud.error)}
         />
       </LazyOnOpen>
 

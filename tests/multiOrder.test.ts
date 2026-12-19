@@ -55,11 +55,13 @@ describe('複数件の画面(PR3)', () => {
     expect(qr).toContain('<OrderPicker orders={orders}');
     expect(app).toContain('onSelectOrder={setSelectedOrderId}');
   });
-  it('「予約を追加」は、持っている予約が上限より少ないときだけ。上限は、サーバーが規則を見る会員だけ2件', () => {
-    expect(tab).toContain('const canAddOrder = orders.length > 0 && orders.length < orderLimit;');
+  it('「もう1件予約する」は、ログインした会員には2件になるまで出す。申込み画面が開くのは、サーバーが規則を見られるときだけ', () => {
+    expect(tab).toContain('const canAddOrder = orders.length > 0 && orders.length < maxOrders;');
     expect(tab).toContain('{canAddOrder && (');
-    expect(tab).toContain('<span>予約を追加</span>');
+    expect(tab).toContain('<span>もう1件予約する</span>');
+    expect(tab).toContain('orders.length < orderLimit ? setAdding(true) : setAddBlocked(true)');
     expect(app).toContain('orderLimit={orderLimitFor(rulesOnServer)}');
+    expect(app).toContain('maxOrders={orderLimitFor(isLaunched() && !!sessionToken)}');
   });
   it('確定したら、追加の申込み画面を閉じ、その新しい予約を選んだ状態にする', () => {
     expect(tab).toMatch(/onConfirmOrder\(newOrder\);\s*setAdding\(false\);/);
