@@ -1839,6 +1839,8 @@ function handleResetPassword(rawEmail, token, code, password) {
   if (!upgradeMemberPassword(email, member.passwordHash, { salt: newSalt, hash: newHash })) {
     return createJsonResponse({ status: 'error', message: '混み合っています。しばらくしてからもう一度お試しください。' });
   }
+  // 前に発行したログイン証は、ここで切る(失敗したら、認証コードは残るので、やり直せる)
+  revokeSessions(String(member.memberId));
   cache.remove('line_reset_otp_' + normalizedToken);
   cache.remove(failKey);
   clearLoginFailures(email);
@@ -1984,6 +1986,7 @@ function generateToken(len) {
 
 // ログイン証(署名つき・有効90日)。保存はせず、署名で正しさを確かめる。
 // 有効なログイン証でアプリが同期するたびに、新しい証(そこから90日)を返して、延長する(handleSyncAccount)。期限が切れた証は、延長しない。
+// パスワードを再設定すると、それより前の証は使えなくなる(下の「世代」)。
 // 期限は、ログイン証の中に入っているので、前に発行したもの(14日・30日)は、その期限まで、そのまま有効
 const SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
@@ -2001,9 +2004,27 @@ function signSessionPayload(payload) {
   return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(payload, getSessionSecret()));
 }
 
-function createSessionToken(memberId) {
+// パスワードを再設定したら、それより前に発行したログイン証を切る。
+// 会員ごとの「世代」(再設定のたびに変わる値)を署名に混ぜる。保存先はスクリプトプロパティ(シートの列は増やさない)。
+// 一度も再設定していない会員は世代なし = これまでと同じ署名なので、配ってある証はそのまま有効
+const SESSION_GENERATION_PREFIX = 'SESSION_GEN_';
+
+function getSessionGeneration(memberId) {
+  return PropertiesService.getScriptProperties().getProperty(SESSION_GENERATION_PREFIX + memberId) || '';
+}
+
+function revokeSessions(memberId) {
+  PropertiesService.getScriptProperties().setProperty(SESSION_GENERATION_PREFIX + memberId, Utilities.getUuid());
+}
+
+function signSessionToken(payload, generation) {
+  return signSessionPayload(generation ? payload + '#' + generation : payload);
+}
+
+// generation を渡すと、その世代で署名する(延長用。省くと、いまの世代)
+function createSessionToken(memberId, generation) {
   const payload = memberId + '.' + (Date.now() + SESSION_TTL_MS);
-  return payload + '.' + signSessionPayload(payload);
+  return payload + '.' + signSessionToken(payload, generation === undefined ? getSessionGeneration(memberId) : generation);
 }
 
 // 正しく期限内なら会員IDを、そうでなければ null を返す
@@ -2012,7 +2033,7 @@ function verifySessionToken(token) {
   const parts = token.split('.');
   if (parts.length !== 3) return null;
   const payload = parts[0] + '.' + parts[1];
-  if (signSessionPayload(payload) !== parts[2]) return null;
+  if (signSessionToken(payload, getSessionGeneration(parts[0])) !== parts[2]) return null;
   if (!(Number(parts[1]) > Date.now())) return null;
   return parts[0];
 }
@@ -4425,6 +4446,8 @@ function buildAccountData(memberId, ledger, coupons, mystery) {
  * 2回目以降は、端末のデータのうち、まだ台帳にない1回限りの報酬・使用済みクーポン・ミステリーの進行だけを足し合わせる。
  */
 function handleSyncAccount(sessionToken, local) {
+  // 世代は、証を確かめる前に読む。同期の途中でパスワードが再設定されても、延長した証は前の世代のまま(使えない)
+  const generation = getSessionGeneration(String(sessionToken).split('.')[0]);
   const a = authMember(sessionToken);
   if (a.error) return a.error;
   return withScriptLock(function () {
@@ -4435,7 +4458,7 @@ function handleSyncAccount(sessionToken, local) {
     usedCouponsFrom(local).forEach(function (c) { addUsedCoupon(coupons, a.memberId, c); });
     const mystery = mergeMystery(a.memberId, local && local.mystery);
     // ここに来るのは、ログイン証が有効で、会員がいるときだけ(authMember)。期限を延ばした証を返す
-    return createJsonResponse({ status: 'success', account: buildAccountData(a.memberId, ledger, coupons, mystery), sessionToken: createSessionToken(a.memberId) });
+    return createJsonResponse({ status: 'success', account: buildAccountData(a.memberId, ledger, coupons, mystery), sessionToken: createSessionToken(a.memberId, generation) });
   });
 }
 
