@@ -7,6 +7,7 @@ import { exceedsOrderTotal, MAX_ORDER_TOTAL, withinLimits } from '../utils/cartL
 import { isLaunched } from '../utils/launch';
 import { CompletionModal, CompletionRow } from './CompletionModal';
 import { handleImageError } from '../utils/imageFallback';
+import { isNewYearTrain } from '../utils/newYearTrain';
 import { calcDeliveryAddPoints } from '../utils/points';
 import { DELIVERY_AFTER_DEPARTURE_MIN } from '../utils/useReservationWatcher';
 import { DeliverySeatList } from './SeatList';
@@ -87,7 +88,7 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
 
   // 判定: 自由席での予約有無 & 未予約有無 (指定席・めぐシート1号車などはデリバリー可能)
   // めぐシート以外の座席では、車内デリバリーは使えない
-  const isNotMegu = Boolean(activeOrder && !canUseDelivery(activeOrder.seatType));
+  const isNotMegu = Boolean(activeOrder && !canUseDelivery(activeOrder.seatType, activeOrder.trainName));
   const hasNoOrder = !activeOrder;
 
   const selectedItems = Object.entries(cart)
@@ -271,7 +272,10 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
         <div className="p-5 overflow-y-auto space-y-4 text-xs">
           <form onSubmit={handleSubmit} className="space-y-4">
               {/* Warning Notice when Standard Seat or No Order */}
-              {isNotMegu && (
+              {isNotMegu && isNewYearTrain(activeOrder?.trainName) && (
+                <p className="text-sm font-bold text-rose-700" role="alert">この列車には、デリバリーできません</p>
+              )}
+              {isNotMegu && !isNewYearTrain(activeOrder?.trainName) && (
                 <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3.5 flex items-start gap-2.5 text-rose-900 animate-fadeIn">
                   <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
@@ -552,7 +556,7 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
                   className="w-full bg-[#5B21B6] hover:bg-[#4C1D95] disabled:opacity-40 text-white font-black text-base py-3.5 px-4 rounded-xl shadow-md cursor-pointer transition-all"
                 >
                   {isNotMegu
-                    ? 'めぐシート以外は注文できません'
+                    ? isNewYearTrain(activeOrder?.trainName) ? '注文できません' : 'めぐシート以外は注文できません'
                     : hasNoOrder
                     ? 'めぐシートの予約が必要'
                     : hasBlockedItems

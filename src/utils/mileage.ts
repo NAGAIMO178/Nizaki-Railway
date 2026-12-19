@@ -4,6 +4,7 @@ import { EXPRESS_TYPES, ExpressKey, getTripDistanceKm, loadExpressData, loadLine
 import { loadRouteStations } from './routeSearch';
 import { RideRecord } from './cloudAccount';
 import { visibleLineCodes } from './tkLine';
+import { isNewYearTrain, KM_TO_OARAI } from './newYearTrain';
 
 export const RANKS = [
   { name: 'レギュラー', km: 0 },
@@ -72,7 +73,8 @@ export const computeMileage = async (rides: RideRecord[]): Promise<Mileage> => {
     const to = stripEki(ride.destinationStation);
     // 列車名の頭(特急あやみ・特急Nライナー・特急めぐり)で、路線が分かる。分からないときは、2つの駅がある路線を探す
     const expressKey = expressKeys.find((k) => ride.trainName.startsWith(EXPRESS_TYPES[k].label));
-    let km = expressKey ? getTripDistanceKm(expressData[expressKey], from, to) : 0;
+    // 元日の臨時特急は、ダイヤに無いので、その列車の経路の営業キロ
+    let km = isNewYearTrain(ride.trainName) ? (KM_TO_OARAI[from] ?? 0) : expressKey ? getTripDistanceKm(expressData[expressKey], from, to) : 0;
     if (!km) {
       for (const code of LINE_CODES) {
         km = getTripDistanceKm(lines[code], from, to);

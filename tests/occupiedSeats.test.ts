@@ -36,7 +36,9 @@ describe('予約をサーバーへ送るときと、同じ文字・同じ形', (
     const tab = read('src/components/ReservationTab.tsx');
     const modal = read('src/components/SeatSelectionModal.tsx');
     expect(tab).toContain('const reservedDate = getLocalDateString();'); // 予約の reservedDate に、そのまま使う
-    expect(modal).toContain('const date = getLocalDateString();');
+    expect(modal).toContain('const date = rideDate ?? getLocalDateString();'); // 先の日の列車(初日の出号)は、乗車日を渡す
+    expect(read('src/components/HatsuhinodePage.tsx')).toContain('rideDate={NEW_YEAR_DATE}');
+    expect(read('src/components/HatsuhinodePage.tsx')).toContain('reservedDate: NEW_YEAR_DATE,');
     expect(getLocalDateString()).toBe(getTodayDateString());
   });
   it('列車名は、予約の trainName と同じもの(currentTrainInfo.trainName)を渡す。号車は、数', () => {

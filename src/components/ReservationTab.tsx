@@ -49,6 +49,7 @@ import { pickCurrentTrip, trainEnded } from '../utils/reservationTrain';
 import { resolveOrder } from '../utils/useReservationWatcher';
 import { rideMinutes, untilDeparture } from '../utils/reservationCard';
 import { newOrderId } from '../utils/orderId';
+import { isNewYearTrain, NEW_YEAR_DATE_LABEL } from '../utils/newYearTrain';
 
 import { useBackClose } from '../utils/backClose';
 // 列車位置の特急の詳細から、予約画面を、その列車を選んだ状態で開くための指定(公開後だけ。key が変わるたびに適用する)
@@ -619,6 +620,7 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
             </div>
 
             <div className="p-5 space-y-4">
+              {isNewYearTrain(activeOrder.trainName) && <p className="text-sm font-black text-[#5B21B6]">{NEW_YEAR_DATE_LABEL}</p>}
               <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3">
                 <span className="text-3xl font-black tabular-nums">{activeOrder.departureTime || '—'}</span>
                 <span className="flex items-center gap-2 text-[11px] font-bold text-[#6B6380]">
@@ -656,7 +658,7 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
 
               <div className="border-t border-[#E6E2EE] pt-3 space-y-2">
                 {/* 注文した品(めぐシートで、注文があるときだけ)。複数席は、どの席に何を届けるか */}
-                {canUseDelivery(activeOrder.seatType) && activeOrder.items && activeOrder.items.length > 0 && (
+                {canUseDelivery(activeOrder.seatType, activeOrder.trainName) && activeOrder.items && activeOrder.items.length > 0 && (
                   <div className="space-y-1 pb-1">
                     {hasSeatList(activeOrder.seatNo) ? (
                       <DeliverySeatList order={activeOrder} />
@@ -680,8 +682,8 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
               </div>
 
               <div className="space-y-2">
-                {(onOpenQRCode || canUseDelivery(activeOrder.seatType)) && (
-                  <div className={`grid gap-2 ${onOpenQRCode && canUseDelivery(activeOrder.seatType) ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                {(onOpenQRCode || canUseDelivery(activeOrder.seatType, activeOrder.trainName)) && (
+                  <div className={`grid gap-2 ${onOpenQRCode && canUseDelivery(activeOrder.seatType, activeOrder.trainName) ? 'grid-cols-2' : 'grid-cols-1'}`}>
                     {onOpenQRCode && (
                       <button
                         type="button"
@@ -692,7 +694,7 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
                         <span>QR乗車券</span>
                       </button>
                     )}
-                    {canUseDelivery(activeOrder.seatType) && (
+                    {canUseDelivery(activeOrder.seatType, activeOrder.trainName) && (
                       <button
                         type="button"
                         onClick={onOpenDeliveryCatalog}

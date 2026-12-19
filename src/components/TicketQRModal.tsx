@@ -13,6 +13,7 @@ import { buildTicketUrl } from '../utils/ticketToken';
 import { shouldDrawQr, ticketQrPhase } from '../utils/ticketQrPhase';
 
 import { useBackClose } from '../utils/backClose';
+import { isNewYearTrain, NEW_YEAR_DATE_LABEL } from '../utils/newYearTrain';
 interface TicketQRModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -159,7 +160,10 @@ export const TicketQRModal: React.FC<TicketQRModalProps> = ({ isOpen, onClose, a
               ) : (
                 <div className="w-44 h-44 flex items-center justify-center text-xs font-bold text-[#857D99] bg-[#F4F3F8]">
                   {phase === 'blocked' && state ? (
-                    <span className="text-2xl font-black text-[#221C35]">{TICKET_STATE_LABEL[state]}</span>
+                    <span className="text-2xl font-black text-[#221C35]">
+                      {/* 元日の列車は、当日まで「別の列車」ではなく、乗車日を出す */}
+                      {state === 'otherDay' && isNewYearTrain(activeOrder.trainName) ? NEW_YEAR_DATE_LABEL : TICKET_STATE_LABEL[state]}
+                    </span>
                   ) : phase === 'failed' ? (
                     <button
                       type="button"
