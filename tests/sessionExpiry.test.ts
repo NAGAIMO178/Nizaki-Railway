@@ -1,4 +1,4 @@
-// ログイン証の期限切れ(14日): アプリは、同期の失敗として扱い、自動でログアウトしない
+// ログイン証の期限切れ: アプリは、同期の失敗として扱い、自動でログアウトしない
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';

@@ -35,7 +35,7 @@ const row = () => ({ salt: String(grid[1][4]), hash: String(grid[1][5]) });
 beforeEach(() => {
   grid = [[...HEAD]];
   cache = {};
-  props = { PASSWORD_HASH_ITERATIONS: '10000' };
+  props = { PASSWORD_HASH_ITERATIONS: '10000', SESSION_SECRET: 'test-only-session-secret' };
   logs = [];
   replies = [];
   lockHeld = false;
@@ -54,7 +54,7 @@ beforeEach(() => {
         releaseLock: () => void (lockHeld = false),
       }),
     },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (k: string) => props[k] ?? null }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k: string) => props[k] ?? null, setProperty: (k: string, v: string) => void (props[k] = v) }) },
     CacheService: {
       getScriptCache: () => ({
         get: (k: string) => cache[k] ?? null,
@@ -68,6 +68,7 @@ beforeEach(() => {
       DigestAlgorithm: { SHA_256: 'sha256' },
       Charset: { UTF_8: 'utf8' },
       computeDigest: (_a: string, input: string) => Array.from(crypto.createHash('sha256').update(input, 'utf8').digest()).map((b) => (b > 127 ? b - 256 : b)),
+      computeHmacSha256Signature: (payload: string, secret: string) => Array.from(crypto.createHmac('sha256', secret).update(payload, 'utf8').digest()),
       base64EncodeWebSafe: (bytes: number[]) => Buffer.from(bytes.map((b) => (b < 0 ? b + 256 : b))).toString('base64url'),
     },
   };
@@ -347,5 +348,106 @@ describe('乱数と、秘密の扱い', () => {
     lineSays('ABC234', LINE_ID);
     expect(replies[0].text).toContain('新規登録の認証コード');
     expect(cache['line_otp_ABC234']).toBeDefined();
+  });
+});
+
+describe('パスワードを再設定すると、それより前のログイン証は切れる', () => {
+  const resetOk = (password = NEW_PW) => {
+    const { token, code } = issue();
+    expect(reset(token, code, password)).toEqual({ status: 'success' });
+  };
+  // 世代を混ぜる前の形(いま配ってある証)
+  const issuedBefore = (memberId: string) => {
+    const payload = `${memberId}.${Date.now() + 14 * 24 * 60 * 60 * 1000}`;
+    return `${payload}.${gas.signSessionPayload(payload) as string}`;
+  };
+  const syncStubs = () =>
+    Object.assign(gas, {
+      withScriptLock: (fn: () => unknown) => fn(),
+      readMemberPoints: () => ({}),
+      ensureAccountInitialized: () => undefined,
+      mergeLocalClaims: () => undefined,
+      readMemberCoupons: () => ({ codes: [] }),
+      mergeMystery: () => ({}),
+      buildAccountData: () => ({}),
+    });
+
+  it('再設定する前は、いま配ってある証も、新しく発行した証も有効', () => {
+    expect(gas.verifySessionToken(issuedBefore('NZ-1'))).toBe('NZ-1');
+    expect(gas.verifySessionToken(gas.createSessionToken('NZ-1'))).toBe('NZ-1');
+  });
+
+  it('再設定すると前の証は切れ、再設定後のログインの証は使える。ほかの会員の証は、そのまま', () => {
+    const old = [issuedBefore('NZ-1'), gas.createSessionToken('NZ-1') as string];
+    const others = [issuedBefore('NZ-2'), gas.createSessionToken('NZ-2') as string];
+    resetOk();
+    old.forEach((t) => expect(gas.verifySessionToken(t)).toBeNull());
+    others.forEach((t) => expect(gas.verifySessionToken(t)).toBe('NZ-2'));
+    gas.loginFailureKey = (e: string) => 'fail:' + e;
+    const login = gas.handleLogin(EMAIL, NEW_PW);
+    expect(gas.verifySessionToken(login.sessionToken)).toBe('NZ-1');
+  });
+
+  it('もう一度再設定すると、1回目の再設定のあとの証も切れる', () => {
+    resetOk();
+    const between = gas.createSessionToken('NZ-1');
+    resetOk('Third3#zz');
+    expect(gas.verifySessionToken(between)).toBeNull();
+  });
+
+  it('ログイン証を使うすべての処理が、切れた証を code: session で断る。同期しても、延長されない', () => {
+    const old = gas.createSessionToken('NZ-1');
+    resetOk();
+    syncStubs();
+    const calls: Record<string, unknown[]> = {
+      handleSyncAccount: [null],
+      handleGetMyReservations: [],
+      handleCreateReservation: [{ orderId: 'EQ-TEST1' }, true],
+      handleCancelReservation: ['EQ-TEST1', true],
+      handleGetTicket: ['EQ-TEST1'],
+      handleEarnEventReward: ['r'],
+      handleClaimDailyStation: [],
+      handleRedeemPointCode: ['c'],
+      handleSpendPoints: ['EQ-TEST1', 1, 't'],
+      handleClaimEventTare: ['EQ-TEST1'],
+      handleJoinEventTare: [],
+      handleUseCoupon: ['c'],
+      handleSaveMysteryProgress: [{}],
+    };
+    Object.entries(calls).forEach(([name, args]) => {
+      const res = gas[name](old, ...args);
+      expect(res, name).toMatchObject({ status: 'error', code: 'session' });
+      expect(res.sessionToken, name).toBeUndefined();
+    });
+    // 表にない処理が、ログイン証を受け取るようになったら、ここに足す(ご意見の送信は、断らずに会員IDを付けないだけ)
+    const takers = [...source.matchAll(/^function (handle\w+)\([^)]*\bsessionToken\b/gm)].map((m) => m[1]);
+    expect(takers.filter((n) => n !== 'handleSubmitFeedback').sort()).toEqual(Object.keys(calls).sort());
+  });
+
+  it('同期の途中で再設定されても、返る証は使えない(生き返らない)', () => {
+    const old = gas.createSessionToken('NZ-1');
+    syncStubs();
+    gas.buildAccountData = () => {
+      resetOk();
+      return {};
+    };
+    const res = gas.handleSyncAccount(old, null);
+    expect(gas.verifySessionToken(res.sessionToken)).toBeNull();
+  });
+
+  it('再設定に失敗したときと、ログイン時の保存し直しでは、切れない', () => {
+    const old = gas.createSessionToken('NZ-1');
+    const { token } = issue();
+    expect(reset(token, '000000x')).toMatchObject({ status: 'error' });
+    gas.loginFailureKey = (e: string) => 'fail:' + e;
+    expect(gas.handleLogin(EMAIL, OLD_PW).status).toBe('success'); // 古い方式 → 新しい方式に保存し直す
+    expect(row().hash.startsWith('v2$')).toBe(true);
+    expect(gas.verifySessionToken(old)).toBe('NZ-1');
+  });
+
+  it('QR乗車券の署名と、管理者の認証は、世代の影響を受けない', () => {
+    const sig = gas.ticketSignature('EQ-TEST1');
+    resetOk();
+    expect(gas.ticketSignature('EQ-TEST1')).toBe(sig);
   });
 });

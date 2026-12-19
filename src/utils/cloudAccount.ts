@@ -1,6 +1,7 @@
 // NIZAKI 2.0: アカウントのデータ(ポイント・クーポン・ミステリー・予約の履歴)を、クラウド(GAS)で持つための通信。
 // 公開日まで、アプリは、ここを使わない(isLaunched() の内側だけ)。
 import { callGas } from './accountApi';
+import { renewSessionToken } from './sessionToken';
 import type { DailyStationStatus } from './dailyStation';
 import { PointHistoryItem, OrderHistoryItem } from '../types';
 
@@ -224,6 +225,7 @@ interface CloudResponse {
   mystery?: MysteryProgress;
   joinedAt?: number;
   date?: string;
+  sessionToken?: string;
 }
 
 const post = async (action: string, payload: Record<string, unknown>): Promise<CloudResponse> =>
@@ -237,6 +239,7 @@ export const syncAccount = async (sessionToken: string, local: LocalAccountData 
     if (res.code === 'session') throw new CloudSessionError(res.message || 'ログインの有効期限が切れています。');
     throw new Error(res.message || '同期できませんでした。');
   }
+  if (typeof res.sessionToken === 'string') renewSessionToken(sessionToken, res.sessionToken); // 対応前の GAS は返さない
   return toAccount(res.account);
 };
 

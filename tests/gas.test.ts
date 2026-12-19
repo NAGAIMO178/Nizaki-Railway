@@ -1940,7 +1940,7 @@ describe('予期しない例外の応答とログ', () => {
   });
 });
 
-// ---- ログイン証の有効期間(14日)。30日だった時代に発行したものは、その期限まで有効 ----
+// ---- ログイン証の有効期間(90日)。前の期間(14日・30日)で発行したものは、その期限まで有効 ----
 describe('ログイン証の有効期間', () => {
   const DAY = 24 * 60 * 60 * 1000;
   const T0 = Date.parse('2026-11-12T12:00:00+09:00');
@@ -1966,19 +1966,73 @@ describe('ログイン証の有効期間', () => {
     return `${payload}.${gas.signSessionPayload(payload)}`;
   };
 
-  it('これから発行するログイン証は、14日(ちょうどまで有効。1秒すぎたら無効)', () => {
-    expect(vm.runInContext('SESSION_TTL_MS', gas)).toBe(14 * DAY);
+  // 本物の authMember・handleSyncAccount を使う世界(会員の台帳と同期の中身は、作りもの)
+  const syncWorld = () => {
+    const g: Gas = { Logger: { log: () => undefined }, LockService: gas.LockService, Utilities: gas.Utilities, ContentService: {}, PropertiesService: gas.PropertiesService };
+    vm.createContext(g);
+    vm.runInContext(source, g);
+    vm.runInContext('Date.now = function () { return globalThis.__now; }', g);
+    g.__now = gas.__now;
+    Object.assign(g, {
+      createJsonResponse: (d: unknown) => d,
+      findMemberById: (id: string) => (id === 'NZ-1' ? { memberId: id } : null),
+      withScriptLock: (fn: () => unknown) => fn(),
+      readMemberPoints: () => ({}),
+      ensureAccountInitialized: () => undefined,
+      mergeLocalClaims: () => undefined,
+      readMemberCoupons: () => ({ codes: [] }),
+      mergeMystery: () => ({}),
+      buildAccountData: () => ({}),
+    });
+    return g;
+  };
+
+  it('有効なログイン証で同期すると、そこから90日の新しい証が返る(開くたびに延びる)', () => {
+    const g = syncWorld();
+    const first = g.createSessionToken('NZ-1');
+    g.__now = T0 + 60 * DAY;
+    const res = g.handleSyncAccount(first, null);
+    expect(res.status).toBe('success');
+    expect(Number(res.sessionToken.split('.')[1])).toBe(T0 + 150 * DAY);
+    g.__now = T0 + 149 * DAY;
+    expect(g.verifySessionToken(res.sessionToken)).toBe('NZ-1');
+    expect(g.verifySessionToken(first)).toBeNull(); // 前の証は、前の期限のまま
+  });
+
+  it('期限切れ・改ざん・会員がいない証では、新しい証を出さない(生き返らせない)', () => {
+    const g = syncWorld();
+    const token = g.createSessionToken('NZ-1');
+    const [id, exp, sig] = token.split('.');
+    const bad = [`${id}.${Number(exp) + DAY}.${sig}`, `NZ-9.${exp}.${sig}`, g.createSessionToken('NZ-gone'), 'abc'];
+    for (const t of bad) {
+      const res = g.handleSyncAccount(t, null);
+      expect(res.sessionToken, t).toBeUndefined();
+      expect(res.status, t).toBe('error');
+    }
+    g.__now = T0 + 90 * DAY;
+    const expired = g.handleSyncAccount(token, null);
+    expect(expired.sessionToken).toBeUndefined();
+  });
+
+  it('予約の登録と取消も、期限切れは code: session で断る(アプリが、ログインの知らせを出せる)', () => {
+    const g = syncWorld();
+    expect(g.handleCreateReservation('abc', {}, true)).toMatchObject({ status: 'error', code: 'session' });
+    expect(g.handleCancelReservation('abc', 'EQ-1', true)).toMatchObject({ status: 'error', code: 'session' });
+  });
+
+  it('これから発行するログイン証は、90日(ちょうどまで有効。1秒すぎたら無効)', () => {
+    expect(vm.runInContext('SESSION_TTL_MS', gas)).toBe(90 * DAY);
     const token = gas.createSessionToken('NZ-1');
-    expect(Number(token.split('.')[1])).toBe(T0 + 14 * DAY);
-    at(T0 + 14 * DAY - 1000);
+    expect(Number(token.split('.')[1])).toBe(T0 + 90 * DAY);
+    at(T0 + 90 * DAY - 1000);
     expect(gas.verifySessionToken(token)).toBe('NZ-1');
-    at(T0 + 14 * DAY);
+    at(T0 + 90 * DAY);
     expect(gas.verifySessionToken(token)).toBeNull();
-    at(T0 + 14 * DAY + 1000);
+    at(T0 + 90 * DAY + 1000);
     expect(gas.verifySessionToken(token)).toBeNull();
   });
 
-  it('30日の期限で発行ずみのログイン証は、その期限まで、そのまま有効(14日で、切られない)', () => {
+  it('30日の期限で発行ずみのログイン証は、その期限まで、そのまま有効(90日には、延びない)', () => {
     const old = legacyToken('NZ-2', T0);
     at(T0 + 20 * DAY);
     expect(gas.verifySessionToken(old)).toBe('NZ-2');
@@ -1990,7 +2044,7 @@ describe('ログイン証の有効期間', () => {
 
   it('期限が切れたログイン証は、「ログインの有効期限が切れています」(code: session)で断る。ほかの会員のものとして通らない', () => {
     const token = gas.createSessionToken('NZ-1');
-    at(T0 + 15 * DAY);
+    at(T0 + 91 * DAY);
     // 作りものに差し替えていない、本物の authMember を使う(新しく読み込んだ世界で)
     const fresh: Gas = {
       Logger: { log: () => undefined },
@@ -2002,7 +2056,7 @@ describe('ログイン証の有効期間', () => {
     vm.createContext(fresh);
     vm.runInContext(source, fresh);
     vm.runInContext('Date.now = function () { return globalThis.__now; }', fresh);
-    fresh.__now = T0 + 15 * DAY;
+    fresh.__now = T0 + 91 * DAY;
     fresh.createJsonResponse = (d: unknown) => d;
     const res = fresh.authMember(token);
     expect(res.error).toMatchObject({ status: 'error', code: 'session', message: 'ログインの有効期限が切れています。もう一度ログインしてください。' });

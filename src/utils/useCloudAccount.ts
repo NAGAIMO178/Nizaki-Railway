@@ -91,6 +91,9 @@ export function useCloudAccount(user: UserProfile | null): CloudApi {
   const [account, setAccount] = useState<CloudAccount | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
+  // ready と error が、どのログイン証のものか。ログインし直した直後の1回目の描画で、前の「同期ずみ・失敗」を見せない
+  // (見せると、予約の送り直しが、ポイントを付けない形で先に走ってしまう)
+  const [stateToken, setStateToken] = useState<string | undefined>(undefined);
 
   const tokenRef = useRef(token);
   tokenRef.current = token;
@@ -120,6 +123,8 @@ export function useCloudAccount(user: UserProfile | null): CloudApi {
     const cached = readCache(memberId);
     if (cached) setAccount(cached); // 通信が終わるまで、前回の内容を見せる
     setReady(false);
+    setError(false);
+    setStateToken(token);
     gate.begin(() =>
       syncAccount(token, collectLocalData(email, memberId))
         .then((a) => {
@@ -286,5 +291,6 @@ export function useCloudAccount(user: UserProfile | null): CloudApi {
     }, 600);
   }, [gate]);
 
-  return { active, ready, error, account, refresh, earnEvent, redeemCode, claimDailyStation, spendPoints, markCouponUsed, pushMystery };
+  const current = stateToken === token;
+  return { active, ready: current && ready, error: current && error, account, refresh, earnEvent, redeemCode, claimDailyStation, spendPoints, markCouponUsed, pushMystery };
 }
