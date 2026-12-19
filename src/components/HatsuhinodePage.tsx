@@ -23,6 +23,7 @@ import { fetchNewYearSeats, isNewYearSoldOut, type SeatsByCar } from '../utils/n
 import { hasSameTrainOrder, RULE_MESSAGES, type RuleRefusal } from '../utils/reservationRules';
 import { getSeatClassLabel, MAX_SEATS, seatCountOf, formatSeats } from '../utils/seatUtils';
 import { newOrderId } from '../utils/orderId';
+import { holdTrialSeats } from '../utils/trialSeats';
 import { useBackClose } from '../utils/backClose';
 import { SeatSelectionModal } from './SeatSelectionModal';
 import { NPointPayRow } from './NPointPayRow';
@@ -35,6 +36,7 @@ interface HatsuhinodePageProps {
   orderLimit: number; // いま持てる予約の数
   maxOrders: number; // この会員が持てる予約の数
   serverChecking?: boolean;
+  trial?: boolean; // お試し会員(ログイン証なし)。席は、予約の前にサーバーで押さえる
   isLoggedIn: boolean;
   onRequireLogin: (reason: string) => void;
   onConfirmOrder: (order: ActiveOrder) => void;
@@ -57,6 +59,7 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
   orderLimit,
   maxOrders,
   serverChecking = false,
+  trial = false,
   isLoggedIn,
   onRequireLogin,
   onConfirmOrder,
@@ -186,14 +189,27 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
         estimatedDeliveryTime: '',
         deliveryStation: `${stop.station}駅`,
       };
+      // 断られた席は、座席選びと満席の判定に反映する
+      const markTaken = () =>
+        setTakenByTrain((prev) => {
+          const cars = prev[train.no] ?? {};
+          return { ...prev, [train.no]: { ...cars, [carNo]: [...new Set([...(cars[carNo] ?? []), ...seatNo.split(',').map((x) => x.trim())])] } };
+        });
+      if (trial) {
+        const held = await holdTrialSeats(order);
+        if (held.ok === false) {
+          if (held.code === 'seat_taken') {
+            markTaken();
+            setRefusal({ code: 'seat_taken', message: held.message });
+          } else {
+            setNotice(held.message);
+          }
+          return;
+        }
+      }
       const rejected = await bookingGate?.submit(order);
       if (rejected) {
-        if (rejected.code === 'seat_taken') {
-          setTakenByTrain((prev) => {
-            const cars = prev[train.no] ?? {};
-            return { ...prev, [train.no]: { ...cars, [carNo]: [...new Set([...(cars[carNo] ?? []), ...seatNo.split(',').map((x) => x.trim())])] } };
-          });
-        }
+        if (rejected.code === 'seat_taken') markTaken();
         setRefusal(rejected);
         return;
       }

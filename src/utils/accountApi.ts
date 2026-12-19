@@ -49,6 +49,18 @@ const DEVICE_ID_KEY = 'nizaki_device_id';
 const NO_COUNT_KEY = 'nizaki_no_count';
 const PING_SENT_KEY = 'nizaki_ping_sent';
 
+// この端末の番号(乱数。個人情報は含まない)。無ければ作って、覚える
+export const getDeviceId = (): string => {
+  let deviceId = localStorage.getItem(DEVICE_ID_KEY);
+  if (!deviceId) {
+    deviceId = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `d-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    localStorage.setItem(DEVICE_ID_KEY, deviceId);
+  }
+  return deviceId;
+};
+
 export const sendAccessPing = () => {
   try {
     if (import.meta.env.DEV) return;
@@ -62,15 +74,7 @@ export const sendAccessPing = () => {
     if (sessionStorage.getItem(PING_SENT_KEY)) return;
     sessionStorage.setItem(PING_SENT_KEY, '1');
 
-    let deviceId = localStorage.getItem(DEVICE_ID_KEY);
-    if (!deviceId) {
-      deviceId = typeof crypto !== 'undefined' && 'randomUUID' in crypto
-        ? crypto.randomUUID()
-        : `d-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
-      localStorage.setItem(DEVICE_ID_KEY, deviceId);
-    }
-
-    callGas('accessPing', { deviceId, version: __APP_VERSION__ }).catch(() => {});
+    callGas('accessPing', { deviceId: getDeviceId(), version: __APP_VERSION__ }).catch(() => {});
   } catch {
     // 記録できなくてもアプリの動作には影響させない
   }

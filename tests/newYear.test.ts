@@ -296,7 +296,7 @@ describe('サーバー(GAS)は、先の日付の予約を、そのまま受け�
     gas.authMember = (t: string) => ({ memberId: gas.verifySessionToken(t) });
     gas.findMemberById = (id: string) => ({ memberId: id, lineUserId: `line-${id}` });
     gas.getOrCreateReservationsSheet = () => sheet;
-    gas.getDataSpreadsheet = () => ({ getSheetByName: () => sheet });
+    gas.getDataSpreadsheet = () => ({ getSheetByName: (name: string) => (name === '予約台帳' ? sheet : null) });
     gas.createJsonResponse = (d: unknown) => d;
     gas.replyToLine = (_t: string, messages: { text: string }[]) => void replies.push(messages[0].text);
     gas.getOrCreateSheetWithHeaders = () => ({ getDataRange: () => ({ getValues: () => [['日時', '会員ID', '種別', '名札', 'ポイント', 'タイトル']] }), appendRow: () => undefined });
