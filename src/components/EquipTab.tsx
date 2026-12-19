@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { UtensilsCrossed, ShoppingBag, Plus, Minus, Check, ShoppingCart, Info } from 'lucide-react';
 import { EquipItem, ActiveOrder } from '../types';
 import { canOrderItem, canUseDelivery, getItemRestrictionLabel, getSeatClassLabel, formatSeats, seatCountOf } from '../utils/seatUtils';
+import { isNewYearTrain } from '../utils/newYearTrain';
 import { DeliverySeatList } from './SeatList';
 import { handleImageError } from '../utils/imageFallback';
 import { canAddOne } from '../utils/cartLimits';
@@ -60,7 +61,7 @@ export const EquipTab: React.FC<EquipTabProps> = ({
     // 特急券を予約していないときは、商品を追加できない
     if (delta > 0 && !activeOrder) return;
     // めぐシート以外で予約している場合は、デリバリーの商品を追加できない
-    if (delta > 0 && activeOrder && !canUseDelivery(activeOrder.seatType)) return;
+    if (delta > 0 && activeOrder && !canUseDelivery(activeOrder.seatType, activeOrder.trainName)) return;
     // 数量の上限(すでに注文した分も数える)
     if (delta > 0 && !canAddOne(cart, itemId, purchasedItemsMap)) return;
     const current = cart[itemId] || 0;
@@ -99,9 +100,13 @@ export const EquipTab: React.FC<EquipTabProps> = ({
 
       {onSelectOrder && <OrderPicker orders={orders} selectedId={activeOrder?.orderId} onSelect={onSelectOrder} />}
 
-      {activeOrder && !canUseDelivery(activeOrder.seatType) && (
+      {activeOrder && !canUseDelivery(activeOrder.seatType, activeOrder.trainName) && (
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-[11px] leading-snug text-amber-900">
-          {orders.length >= 2 ? '選んでいる予約' : 'ご予約'}の座席（{getSeatClassLabel(activeOrder.seatType)}）では、車内デリバリーをご利用いただけません。デリバリーはめぐシート専用です。
+          {isNewYearTrain(activeOrder.trainName) ? (
+            <>{activeOrder.trainName}では、車内デリバリーをご利用いただけません。</>
+          ) : (
+            <>{orders.length >= 2 ? '選んでいる予約' : 'ご予約'}の座席（{getSeatClassLabel(activeOrder.seatType)}）では、車内デリバリーをご利用いただけません。デリバリーはめぐシート専用です。</>
+          )}
         </div>
       )}
 
@@ -239,9 +244,9 @@ export const EquipTab: React.FC<EquipTabProps> = ({
                     <span className="text-[10px] font-bold text-[#6B6380] bg-[#F4F3F8] px-2.5 py-1 rounded-lg border border-[#E6E2EE] whitespace-nowrap">
                       特急券のご予約が必要です
                     </span>
-                  ) : qty === 0 && activeOrder && !canUseDelivery(activeOrder.seatType) ? (
+                  ) : qty === 0 && activeOrder && !canUseDelivery(activeOrder.seatType, activeOrder.trainName) ? (
                     <span className="text-[10px] font-bold text-[#6B6380] bg-[#F4F3F8] px-2.5 py-1 rounded-lg border border-[#E6E2EE] whitespace-nowrap">
-                      めぐシート専用
+                      {isNewYearTrain(activeOrder.trainName) ? '対象外の列車' : 'めぐシート専用'}
                     </span>
                   ) : qty === 0 && !canOrderItem(item, activeOrder?.seatType) ? (
                     <span className="text-[10px] font-bold text-[#6B6380] bg-[#F4F3F8] px-2.5 py-1 rounded-lg border border-[#E6E2EE] whitespace-nowrap">

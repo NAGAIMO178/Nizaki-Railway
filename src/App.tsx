@@ -40,6 +40,7 @@ import { sendReservationWithRetry } from './utils/reservationSync';
 import { buildReservationOrder, orderSignature, refusalOf, RULE_MESSAGES, fetchMyReservations, hasReachedOrderLimit, hasSameTrainOrder, orderLimitFor, pickReservationsToImport, serverReservationToOrder, type RuleRefusal, type ServerReservation } from './utils/reservationRules';
 import { useDelayNotifyLines, useDelayNotifyMode } from './utils/delayNotifySettings';
 import { useDelayWatcher } from './utils/useDelayWatcher';
+import { newYearOpen } from './utils/newYearTrain';
 import { useReservationWatcher } from './utils/useReservationWatcher';
 import { computeMileage, Mileage } from './utils/mileage';
 import { readEventProgress, setEventCleared } from './utils/eventTare';
@@ -57,6 +58,7 @@ const EventsTab = lazyScreen<typeof import('./components/EventsTab').EventsTab>(
 const SettingsTab = lazyScreen<typeof import('./components/SettingsTab').SettingsTab>(() => import('./components/SettingsTab'), 'SettingsTab');
 const EventTarePage = lazyScreen<typeof import('./components/EventTarePage').EventTarePage>(() => import('./components/EventTarePage'), 'EventTarePage');
 const DailyStationPage = lazyScreen<typeof import('./components/DailyStationPage').DailyStationPage>(() => import('./components/DailyStationPage'), 'DailyStationPage');
+const HatsuhinodePage = lazyScreen<typeof import('./components/HatsuhinodePage').HatsuhinodePage>(() => import('./components/HatsuhinodePage'), 'HatsuhinodePage');
 const EDeliveryModal = lazyScreen<typeof import('./components/EDeliveryModal').EDeliveryModal>(() => import('./components/EDeliveryModal'), 'EDeliveryModal');
 const NPointModal = lazyScreen<typeof import('./components/NPointModal').NPointModal>(() => import('./components/NPointModal'), 'NPointModal');
 const RouteMapModal = lazyScreen<typeof import('./components/RouteMapModal').RouteMapModal>(() => import('./components/RouteMapModal'), 'RouteMapModal');
@@ -547,6 +549,7 @@ export default function App() {
   // 公開記念イベント(公開後だけ)
   const [eventTareOpen, setEventTareOpen] = useState(false);
   const [eventTareTick, setEventTareTick] = useState(0);
+  const [newYearPageOpen, setNewYearPageOpen] = useState(false); // 元日の臨時特急の予約(イベントのタブの中)
   const [isNPointModalOpen, setIsNPointModalOpen] = useState(false);
   const [isRouteMapModalOpen, setIsRouteMapModalOpen] = useState(false);
   const [isQRCodeModalOpen, setIsQRCodeModalOpen] = useState(false);
@@ -905,6 +908,8 @@ export default function App() {
   const handleReselect = (tab: TabType) => {
     if (tab === 'reservation') {
       if (reservationView === 'delivery') setReservationView('ticket');
+    } else if (tab === 'events') {
+      setNewYearPageOpen(false);
     } else if (tab === 'location' || tab === 'timetable') {
       setReselect((r) => ({ tab, n: r.n + 1 }));
     }
@@ -935,6 +940,7 @@ export default function App() {
     setIsQRCodeModalOpen(false);
     setIsMyPageOpen(false);
     setDailyStationOpen(false);
+    setNewYearPageOpen(false);
     setActiveTab('home');
   };
 
@@ -1169,8 +1175,28 @@ export default function App() {
             <LazyBoundary fallback={<TabFallback />}>
               {cloudOn && !cloud.ready ? (
                 <div className="text-center text-xs text-[#857D99] py-10">読み込み中…</div>
+              ) : newYearPageOpen ? (
+                <HatsuhinodePage
+                  onBack={() => setNewYearPageOpen(false)}
+                  onFinish={() => {
+                    setNewYearPageOpen(false);
+                    setReservationView('ticket');
+                    setActiveTab('reservation');
+                  }}
+                  orders={orders}
+                  orderLimit={orderLimitFor(rulesOnServer)}
+                  maxOrders={orderLimitFor(isLaunched() && !!sessionToken)}
+                  serverChecking={cloudOn && !cloud.ready && !cloud.error}
+                  isLoggedIn={isLoggedIn}
+                  onRequireLogin={handleRequireLogin}
+                  onConfirmOrder={handleConfirmOrder}
+                  pointBalance={cloudOn && cloud.ready && !cloud.error ? shownBalance : undefined}
+                  onSpendPoints={cloudOn && cloud.ready && !cloud.error ? cloud.spendPoints : undefined}
+                  bookingGate={bookingGate}
+                />
               ) : (
                 <EventsTab
+                  onOpenNewYear={isLaunched() && newYearOpen(Date.now()) ? () => setNewYearPageOpen(true) : undefined}
                   onAddNPoints={(points, title, type) => addEventRewardOnce(points, title, type || 'stamp')}
                   isLoggedIn={isLoggedIn}
                   onRequireLogin={handleRequireLogin}

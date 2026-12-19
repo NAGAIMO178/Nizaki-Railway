@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ActiveOrder } from '../types';
 import { EXPRESS_TYPES, expressSourceLines, findExpressTrips, getCachedLineData, loadExpressData, resolveTrainDelay, visibleExpressKeys } from './diaTimetable';
 import { departurePlatform, platformLabel } from './platform';
+import { findNewYearTrain, isNewYearTrain, newYearTimeMs } from './newYearTrain';
 import { getNotificationPermissionState, sendLocalPushNotification } from './pushNotification';
 import { isPushEnabled } from './notifySettings';
 import { formatSeats, shortTrainName } from './seatUtils';
@@ -37,6 +38,7 @@ interface Resolved {
   seatNo: string;
   platform?: string; // 乗る駅の番線(ダイヤに無ければ、なし)
   hasItems: boolean;
+  special?: boolean; // ダイヤに無い臨時の列車(遅れを出さない)
 }
 
 const stripEki = (name: string): string => name.replace(/駅$/, '');
@@ -86,6 +88,31 @@ export const remindText = (r: { trainName: string; platform?: string }, mins: nu
 
 // 予約から、ダイヤ上の列車を探す(特急の名前・乗る駅・降りる駅・日付から)
 export const resolveOrder = async (order: ActiveOrder): Promise<Resolved | null> => {
+  // 元日の臨時特急は、ダイヤに無いので、予約の時刻から作る(番線・遅れ・お届けは、ない)
+  if (isNewYearTrain(order.trainName)) {
+    const train = findNewYearTrain(order.trainName);
+    const boarding = stripEki(order.boardingStation || '');
+    const stop = train?.stops.find((s) => s.station === boarding);
+    if (!train || !stop) return null;
+    const dayStartMs = newYearTimeMs('00:00');
+    const secOf = (hhmmText: string) => (newYearTimeMs(hhmmText) - dayStartMs) / 1000;
+    return {
+      orderId: order.orderId,
+      lineCode: '',
+      code: String(train.no),
+      dirIdx: 0,
+      trainStartSec: secOf(train.stops[0].time),
+      depSec: secOf(stop.time),
+      arrSec: secOf(train.arrival),
+      dayStartMs,
+      boarding,
+      trainName: order.trainName,
+      carNo: order.carNo,
+      seatNo: order.seatNo,
+      hasItems: false,
+      special: true,
+    };
+  }
   const key = visibleExpressKeys().find((k) => order.trainName.startsWith(EXPRESS_TYPES[k].label));
   if (!key || !order.boardingStation || !order.destinationStation) return null;
   const cfg = EXPRESS_TYPES[key];
@@ -189,7 +216,7 @@ export function useReservationWatcher(opts: {
             const now = Date.now();
             const schedDepMs = r.dayStartMs + r.depSec * 1000;
             const arrMs = r.dayStartMs + r.arrSec * 1000;
-            const delay = resolveTrainDelay(r.lineCode, r.code, r.dayStartMs, r.dirIdx, r.boarding, r.trainStartSec);
+            const delay = r.special ? { delayMinutes: 0, isSuspended: false } : resolveTrainDelay(r.lineCode, r.code, r.dayStartMs, r.dirIdx, r.boarding, r.trainStartSec);
             const delayMin = delay.isSuspended ? 0 : delay.delayMinutes;
             const depMs = schedDepMs + delayMin * 60 * 1000;
             const minsToDep = (depMs - now) / 60000;

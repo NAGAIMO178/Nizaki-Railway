@@ -1,3 +1,4 @@
+import { isNewYearTrain } from './newYearTrain';
 import type { SeatClass, EquipItem, ActiveOrder } from '../types';
 
 // 座席の種類の表示名。予約済みの席が何の席かを、画面ごとにばらばらに判定しないようここに集める
@@ -21,8 +22,8 @@ export function getSeatClassLabel(seatType?: SeatClass): string {
 }
 
 // 車内デリバリーを使える座席: めぐシートのお客様だけ
-export function canUseDelivery(seatType?: SeatClass): boolean {
-  return seatType === 'megu';
+export function canUseDelivery(seatType?: SeatClass, trainName?: string): boolean {
+  return seatType === 'megu' && !isNewYearTrain(trainName); // 元日の臨時特急は、めぐシートでも、デリバリーがない
 }
 
 // 座席の種類による注文制限(「めぐシート限定」など)。制限がなければ誰でも注文できる
@@ -195,9 +196,10 @@ export function generateOccupiedSeats(
   trainKey: string,
   carNo: number,
   isSpecialCar: boolean,
-  rowsOverride?: number // 列の数(既定は、特別車 8列・普通車 10列。すみかぜは、どちらも 16列)
+  rowsOverride?: number, // 列の数(既定は、特別車 8列・普通車 10列。すみかぜは、どちらも 16列)
+  weekend: boolean = isTodayWeekend()
 ): string[] {
-  const isWeekend = isTodayWeekend();
+  const isWeekend = weekend;
   const seedString = `${dateStr}_${trainKey}_car_${carNo}`;
   let seed = stringToSeed(seedString);
 

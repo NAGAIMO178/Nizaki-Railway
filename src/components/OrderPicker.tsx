@@ -1,5 +1,6 @@
 import React from 'react';
 import type { ActiveOrder } from '../types';
+import { isNewYearTrain, NEW_YEAR_DATE_LABEL } from '../utils/newYearTrain';
 
 interface OrderPickerProps {
   orders: ActiveOrder[]; // 出発の早い順
@@ -26,7 +27,10 @@ export const OrderPicker: React.FC<OrderPickerProps> = ({ orders, selectedId, on
             }`}
           >
             <span className="block truncate">{o.trainName}</span>
-            <span className="block tabular-nums">{o.departureTime || '—'}</span>
+            <span className="block tabular-nums">
+              {isNewYearTrain(o.trainName) && `${NEW_YEAR_DATE_LABEL} `}
+              {o.departureTime || '—'}
+            </span>
           </button>
         );
       })}

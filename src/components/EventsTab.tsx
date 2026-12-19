@@ -4,13 +4,14 @@ import {
   Sparkles, Train, Award, Gem, 
   ArrowRight, ArrowLeft, RotateCcw, CheckCircle2, 
   Layers, Info, Image as ImageIcon, Calendar, MapPin,
-  ChevronRight, Clock
+  ChevronRight, Clock, Sunrise
 } from 'lucide-react';
 import { KANZAKI_ALL_STATIONS_72 } from '../data/mysteryTrainData';
 import { DigitalStampRallyBanner } from './DigitalStampRallyBanner';
 import { isLaunched } from '../utils/launch';
 import { EventTareCard } from './EventTareEntry';
 import { EventMetaRow } from './EventMetaRow';
+import { NEW_YEAR_DATE_LABEL, NEW_YEAR_DESTINATION } from '../utils/newYearTrain';
 
 // 謎解きの本体は大きいので、そのイベントを開くときに読み込む
 const MysteryTrainApp = lazy(() => import('./MysteryTrainApp').then((m) => ({ default: m.MysteryTrainApp })));
@@ -24,6 +25,8 @@ interface EventsTabProps {
   onRequireLogin?: (reason: string, onLoggedIn?: () => void) => void;
   // 公開後で、ログイン証のある会員(ミステリーの進行はクラウドが持つので、「白紙に戻す」は出さない)
   cloudMode?: boolean;
+  // 元日の臨時特急「初日の出号」の入口(予約できるあいだだけ渡される)
+  onOpenNewYear?: () => void;
 }
 
 export const EventsTab: React.FC<EventsTabProps> = ({
@@ -32,6 +35,7 @@ export const EventsTab: React.FC<EventsTabProps> = ({
   isLoggedIn = false,
   onRequireLogin,
   cloudMode = false,
+  onOpenNewYear,
 }) => {
   // 選択中のイベントID ('portal': 一覧選択画面, 'mashin': 斬丸と三つの雅石, 'kaitan': 消えた試運転列車)
   const [selectedEventId, setSelectedEventId] = useState<'portal' | 'mashin' | 'kaitan'>(() => {
@@ -165,6 +169,23 @@ export const EventsTab: React.FC<EventsTabProps> = ({
             2026年度 特集
           </span>
         </div>
+
+        {onOpenNewYear && (
+          <button
+            type="button"
+            onClick={onOpenNewYear}
+            className="w-full rounded-2xl bg-[#2E1A5E] text-white px-5 py-4 flex items-center gap-3 text-left shadow-xs cursor-pointer"
+          >
+            <Sunrise className="w-7 h-7 shrink-0 text-amber-300" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-black">初日の出号</span>
+              <span className="block text-xs font-bold text-[#DDD6FE]">
+                {NEW_YEAR_DATE_LABEL} {NEW_YEAR_DESTINATION}行き
+              </span>
+            </span>
+            <ChevronRight className="w-5 h-5 shrink-0" />
+          </button>
+        )}
 
         {/* 2. 公式イベントポスター枠（ヘッダーバナー画像） */}
         <DigitalStampRallyBanner customImageUrl={customPosterUrl} />

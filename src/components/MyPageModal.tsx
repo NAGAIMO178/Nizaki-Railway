@@ -22,6 +22,7 @@ import {
 import { UserAvatar } from './UserAvatar';
 import { PasswordInput } from './PasswordInput';
 import { UserProfile, ActiveOrder, PointHistoryItem, AccountActivityItem, OrderHistoryItem } from '../types';
+import { isNewYearTrain, NEW_YEAR_DATE_LABEL } from '../utils/newYearTrain';
 import { logoutNoticeText } from '../utils/logoutNotice';
 import { deleteAccount } from '../utils/accountApi';
 import { MileageCard } from './MileageCard';
@@ -356,7 +357,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="text-xs font-extrabold text-emerald-950 truncate">{activeOrder.trainName}</div>
                 <div className="text-[11px] text-emerald-800 font-medium truncate">
-                  {activeOrder.boardingStation} → {activeOrder.destinationStation} ({activeOrder.departureTime}発)
+                  {activeOrder.boardingStation} → {activeOrder.destinationStation} ({isNewYearTrain(activeOrder.trainName) && `${NEW_YEAR_DATE_LABEL} `}{activeOrder.departureTime}発)
                 </div>
                 <div className="flex items-center gap-1.5 text-[11px] text-emerald-800 font-medium">
                   <span className="truncate">

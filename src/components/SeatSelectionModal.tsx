@@ -21,6 +21,7 @@ interface SeatSelectionModalProps {
   pointsUsed?: number; // N-POINT で払う額(あれば、お支払い額から引いて見せる)
   maxSeats?: number; // 1つの予約で選べる席の数(既定は1席。公開後は複数席)。basePrice は、選んだ席の数ぶんの合計
   onSeatCountChange?: (count: number) => void; // 選んだ席の数が変わったとき(予約画面の金額に反映する)
+  rideDate?: string; // 乗車日(YYYY-MM-DD)。渡さなければ、今日
   takenSeats?: Record<number, string[]>; // サーバーに「すでに予約されている」と断られた席(号車ごと)。選べなくする
   fetchOccupied?: OccupiedCall; // ほかの会員が予約した席を取る呼び出し(テスト用。渡さなければ、サーバーへ)
   onConfirmSeat: (selection: {
@@ -47,6 +48,7 @@ export const SeatSelectionModal: React.FC<SeatSelectionModalProps> = ({
   onConfirmSeat,
   takenSeats,
   fetchOccupied,
+  rideDate,
 }) => {
   const isSpecialSeatType =
     initialSeatType === 'green' ||
@@ -91,11 +93,13 @@ export const SeatSelectionModal: React.FC<SeatSelectionModalProps> = ({
   // 当日・当該列車・号車の固定された予約済み座席リスト(模擬の埋まり方 + 断られた席 + サーバーにある予約の席)
   const occupiedOf = (carNo: number, server: Record<number, string[]> = serverOccupiedRef.current): string[] => {
     const generated = generateOccupiedSeats(
-      todayStr,
+      rideDate ?? todayStr,
       `${expressType}_${trainName}`,
       carNo,
       carNo === 1,
-      expressType === 'sumikaze' ? rowsOfCar(carNo) : undefined
+      expressType === 'sumikaze' ? rowsOfCar(carNo) : undefined,
+      // 先の日の列車は、今日の曜日で、埋まり方が変わらないように
+      rideDate ? false : undefined
     );
     return [...generated, ...(takenSeats?.[carNo] ?? []), ...(server[carNo] ?? [])];
   };
@@ -127,7 +131,7 @@ export const SeatSelectionModal: React.FC<SeatSelectionModalProps> = ({
   useEffect(() => {
     if (!isOpen || !trainName) return;
     const car = selectedCarNo;
-    const date = getLocalDateString(); // 予約をサーバーへ送るときの「予約日」と、同じ形
+    const date = rideDate ?? getLocalDateString(); // 予約をサーバーへ送るときの「予約日」と、同じ形
     const key = `${date}|${trainName}|${car}`;
     if (triedRef.current.has(key)) return;
     triedRef.current.add(key); // 失敗しても、同じ画面では、もう一度は取らない
@@ -275,7 +279,7 @@ export const SeatSelectionModal: React.FC<SeatSelectionModalProps> = ({
               </span>
             </div>
             <span className="text-[9px] text-gray-400 font-medium">
-              {isWeekend ? '土日(混雑)' : '平日(標準)'} ▲進行方向
+              {!rideDate && (isWeekend ? '土日(混雑) ' : '平日(標準) ')}▲進行方向
             </span>
           </div>
 
