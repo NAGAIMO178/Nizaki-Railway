@@ -849,13 +849,14 @@ export default function App() {
   // マイレージ(公開後のクラウドの会員だけ): 乗車済みの予約から、累計の営業キロ・ランクを求める
   const [mileage, setMileage] = React.useState<Mileage | null>(null);
   const ridesForMileage = cloud.account?.rides;
+  const dailyDatesForMileage = cloud.account?.dailyStationDates;
   React.useEffect(() => {
     if (!cloudOn || !ridesForMileage) {
       setMileage(null);
       return;
     }
     let alive = true;
-    computeMileage(ridesForMileage)
+    computeMileage(ridesForMileage, dailyDatesForMileage)
       .then((m) => {
         if (alive) setMileage(m);
       })
@@ -865,7 +866,7 @@ export default function App() {
     return () => {
       alive = false;
     };
-  }, [cloudOn, ridesForMileage]);
+  }, [cloudOn, ridesForMileage, dailyDatesForMileage]);
   // ランクは、マイレージで決まる(公開前や、デモ会員は、これまでの表示のまま)
   const shownUser: UserProfile | null =
     currentUser && cloudOn && mileage ? { ...currentUser, rank: mileage.rank as UserProfile['rank'] } : currentUser;

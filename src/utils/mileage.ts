@@ -1,6 +1,8 @@
-// マイレージ(NIZAKI 2.0。公開後だけ使う): 乗車済みの予約から、累計の営業キロ・乗車回数・訪れた駅の数を求めて、ランクを決める。
+// マイレージ(NIZAKI 2.0。公開後だけ使う): 乗車済みの予約から、累計の営業キロ・乗車回数を求めて、ランクを決める。
+// 訪れた駅は、乗った駅・降りた駅と、「今日の一駅」で受け取った駅(重ねて数えない)。
 // 営業キロは、予約のときの運賃と同じ計算(ダイヤの駅間距離)。環状線は、短く着く向きの距離。
-import { EXPRESS_TYPES, ExpressKey, getTripDistanceKm, loadExpressData, loadLineData, LineData, visibleExpressKeys } from './diaTimetable';
+import { EXPRESS_TYPES, ExpressKey, getTripDistanceKm, loadExpressData, loadLineData, LineData, normalizeStationName, visibleExpressKeys } from './diaTimetable';
+import { dailyStationOf } from './dailyStation';
 import { loadRouteStations } from './routeSearch';
 import { RideRecord } from './cloudAccount';
 import { visibleLineCodes } from './tkLine';
@@ -22,11 +24,20 @@ export interface RideLog {
   fare: number;
 }
 
+// 駅の一覧(路線ごと)。訪れた駅には印が付く
+export interface VisitedLine {
+  code: string;
+  name: string;
+  color: string;
+  stations: { code: string; name: string; visited: boolean }[];
+}
+
 export interface Mileage {
   totalKm: number;
   rides: number;
   stationCount: number;
   totalStations: number;
+  lines: VisitedLine[];
   rank: string;
   nextRank: string | null;
   kmToNext: number; // 次のランクまでの営業キロ(いちばん上のランクなら 0)
@@ -54,7 +65,7 @@ export const rankFor = (totalKm: number) => {
   };
 };
 
-export const computeMileage = async (rides: RideRecord[]): Promise<Mileage> => {
+export const computeMileage = async (rides: RideRecord[], dailyDates: string[] = []): Promise<Mileage> => {
   const lines: Record<string, LineData> = {};
   const LINE_CODES = visibleLineCodes(ALL_LINE_CODES);
   for (const code of LINE_CODES) lines[code] = await loadLineData(code);
@@ -91,11 +102,24 @@ export const computeMileage = async (rides: RideRecord[]): Promise<Mileage> => {
   });
 
   total = Math.round(total * 10) / 10;
+
+  // 駅の並び(駅ナンバー・路線の色)は、列車位置の画面と同じもの。起動を重くしないよう、ここで読み込む
+  const { LINES_DATA } = await import('../components/TrainLocationTab');
+  for (const date of dailyDates) stations.add(dailyStationOf(date, LINES_DATA).station.name);
+  const visited = new Set([...stations].map(normalizeStationName));
+  const stationList: VisitedLine[] = LINES_DATA.map((l) => ({
+    code: l.code,
+    name: l.name,
+    color: l.color,
+    stations: l.stations.map((s) => ({ code: s.code ?? s.id, name: s.name, visited: visited.has(normalizeStationName(s.name)) })),
+  }));
   return {
     totalKm: total,
     rides: rides.length,
-    stationCount: stations.size,
+    // 一覧で色が付く駅の数と、同じにする
+    stationCount: new Set(stationList.flatMap((l) => l.stations.filter((s) => s.visited).map((s) => s.name))).size,
     totalStations,
+    lines: stationList,
     ...rankFor(total),
     log,
   };

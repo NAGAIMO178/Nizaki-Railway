@@ -77,4 +77,18 @@ describe('今日の一駅の10pt(claimDailyStation)', () => {
     now += 24 * 60 * 60 * 1000;
     expect(account().dailyStation).toEqual({ date: '2026-12-20', claimed: false });
   });
+
+  it('同期の返事に、受け取った日の一覧が入る(古い日も。ほかの会員の分と、ほかの種類の行は入れない)', () => {
+    gas.readMemberOrders = () => [];
+    gas.readMemberRides = () => [];
+    gas.readEventJoinedAt = () => null;
+    const account = () => gas.buildAccountData('M1', gas.readMemberPoints('M1'), { codes: [] }, { stage: 1, stamps: [], cleared: false });
+    expect(account().dailyStationDates).toEqual([]);
+    rows.push(['2026/12/05 08:00:00', 'M1', 'daily', 'daily:2026-12-05', 10, '今日の一駅']);
+    rows.push(['2026/12/06 08:00:00', 'M2', 'daily', 'daily:2026-12-06', 10, '今日の一駅']);
+    rows.push(['2026/12/07 08:00:00', 'M1', 'event', 'event:daily', 10, 'ほか']);
+    claim();
+    expect(account().dailyStationDates).toEqual(['2026-12-05', '2026-12-19']);
+    expect(rows.filter((r) => r[1] === 'M1' && r[2] === 'daily')).toHaveLength(2); // 返すだけで、書き足さない
+  });
 });

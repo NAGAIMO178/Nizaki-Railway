@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, Route } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, Route } from 'lucide-react';
 import { Mileage, RANKS } from '../utils/mileage';
+import { VisitedStationsPage } from './VisitedStationsPage';
 
 // マイレージと乗車記録(マイページ。公開後だけ出る)
 export const MileageCard: React.FC<{ mileage: Mileage }> = ({ mileage: m }) => {
   const [open, setOpen] = useState(false);
+  const [stationsOpen, setStationsOpen] = useState(false);
   const shown = m.log.slice(0, 30);
 
   return (
@@ -26,9 +28,17 @@ export const MileageCard: React.FC<{ mileage: Mileage }> = ({ mileage: m }) => {
           <div>
             乗車 <span className="font-bold text-[#221C35]">{m.rides}</span> 回
           </div>
-          <div>
-            訪れた駅 <span className="font-bold text-[#221C35]">{m.stationCount}</span> / {m.totalStations}
-          </div>
+          <button
+            type="button"
+            onClick={() => setStationsOpen(true)}
+            aria-haspopup="dialog"
+            className="mt-1 inline-flex items-center gap-0.5 rounded-full border border-[#C9BEE6] py-1 pl-2.5 pr-1.5 text-[#5B21B6] hover:bg-[#F4F1FB] cursor-pointer"
+          >
+            <span>
+              訪れた駅 <span className="font-bold">{m.stationCount}</span> / {m.totalStations}
+            </span>
+            <ChevronRight className="w-3 h-3" />
+          </button>
         </div>
       </div>
 
@@ -84,6 +94,8 @@ export const MileageCard: React.FC<{ mileage: Mileage }> = ({ mileage: m }) => {
           {m.rides > shown.length && <div className="text-[10px] text-[#B4ADC4] pt-1">新しい{shown.length}件を表示しています(距離の累計は、すべての乗車の分です)</div>}
         </div>
       )}
+
+      {stationsOpen && <VisitedStationsPage mileage={m} onClose={() => setStationsOpen(false)} />}
     </div>
   );
 };

@@ -4576,6 +4576,14 @@ function readMemberRides(memberId) {
   return rides.slice(0, RIDE_LOG_LIMIT).map(function (r) { delete r.sortKey; return r; });
 }
 
+// 「今日の一駅」を受け取った日の一覧(台帳の名札 daily:日付 から)。「訪れた駅」に数える。どの駅かは、アプリが日付から決める
+function dailyStationDates(ledger) {
+  return Object.keys(ledger.keys)
+    .filter(function (k) { return /^daily:\d{4}-\d{2}-\d{2}$/.test(k); })
+    .map(function (k) { return k.slice(6); })
+    .sort();
+}
+
 function buildAccountData(memberId, ledger, coupons, mystery) {
   const today = jstDateKey();
   return {
@@ -4590,6 +4598,7 @@ function buildAccountData(memberId, ledger, coupons, mystery) {
     eventTareCleared: !!ledger.keys[EVENT_TARE_KEY],
     eventTareJoinedAt: readEventJoinedAt(memberId),
     dailyStation: { date: today, claimed: !!ledger.keys['daily:' + today] },
+    dailyStationDates: dailyStationDates(ledger),
     mystery: { stage: mystery.stage, stamps: mystery.stamps, cleared: mystery.cleared },
     orders: readMemberOrders(memberId),
     rides: readMemberRides(memberId)
