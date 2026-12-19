@@ -72,6 +72,7 @@ import {
   FORECAST_PRESETS,
   getExpiryOptions,
 } from '../utils/disruptionManager';
+import { splitForecastNote } from '../utils/disruptionText';
 
 interface AdminConsoleModalProps {
   isOpen: boolean;
@@ -2244,6 +2245,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                             const remainMs = fc.expiresAtTimestamp ? fc.expiresAtTimestamp - Date.now() : 0;
                             const remainHours = Math.floor(remainMs / 3600000);
                             const remainMins = Math.floor((remainMs % 3600000) / 60000);
+                            const { body, note } = splitForecastNote(fc.description);
 
                             return (
                               <div
@@ -2277,8 +2279,9 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                                     {fc.headline}
                                   </div>
                                   <p className="text-[10px] text-slate-300 line-clamp-2 leading-relaxed">
-                                    {fc.description}
+                                    {body}
                                   </p>
+                                  {note && <p className="text-[9px] text-slate-500 leading-relaxed">{note}</p>}
                                 </div>
 
                                 <div className="flex items-center gap-1.5 shrink-0">

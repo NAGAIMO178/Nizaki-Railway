@@ -2,8 +2,14 @@
 // 断り書きは、カードの下に1つだけ。文の中の印は載せず、保存ずみの文に入っている印は、画面に出すときに取り除く(保存は、そのまま)
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 vi.mock('../src/utils/accountApi', () => ({ callGas: vi.fn() }));
+
+import { StatusCard } from '../src/components/StatusCard';
+import { FORECAST_PRESETS } from '../src/utils/disruptionPresets';
+import { splitForecastNote } from '../src/utils/disruptionText';
 
 import { callGas } from '../src/utils/accountApi';
 import {
@@ -173,5 +179,44 @@ describe('画面の注意書きと、運休の注記', () => {
     const tab = read('src/components/TrainLocationTab.tsx');
     expect(tab).not.toContain('運休となった列車は表示していません');
     expect(tab).not.toContain('hidesTrains');
+  });
+});
+
+describe('予報の本文の頭の注記は、本文の下に、小さく出す', () => {
+  const NOTE = '※実際の気象や運行の情報とは一切関係ありません。';
+  const forecastHtml = (description: string) => {
+    const spy = vi.spyOn(disruptionManager, 'getStatusSummary').mockReturnValue({
+      updatedAt: '',
+      hasDelay: false,
+      summary: '',
+      lines: [],
+      forecasts: [{ id: 'f1', lineName: '神埼線', section: '全線', severity: 'warning', headline: '見出し', expectedPeriod: '本日', description } as never],
+    });
+    const html = renderToStaticMarkup(React.createElement(StatusCard, { lines: [] }));
+    spy.mockRestore();
+    return html;
+  };
+
+  it('定型文は8件とも、注記と直後の空行を本文から外す(保存する文は変えない)', () => {
+    for (const p of FORECAST_PRESETS) {
+      const saved = p.generateDescription('神埼線', '本日', '全線');
+      const { body, note } = splitForecastNote(saved);
+      expect(note, p.category).toBe(NOTE);
+      expect(`${note}\n\n${body}`, p.category).toBe(saved);
+    }
+  });
+
+  it('カードは、本文のあとに、注記を1回だけ出す', () => {
+    const html = forecastHtml(`${NOTE}\n\n大雨の本文です。`);
+    expect(html.split(NOTE)).toHaveLength(2);
+    expect(html).toContain('>大雨の本文です。</p>');
+    expect(html.indexOf(NOTE)).toBeGreaterThan(html.indexOf('大雨の本文です。'));
+  });
+
+  it('注記が頭に無い本文は、そのまま出して、何も足さない', () => {
+    for (const text of ['手入力の本文です。', `本文のあとに書いた場合。${NOTE}`]) {
+      expect(splitForecastNote(text)).toEqual({ body: text, note: '' });
+    }
+    expect(forecastHtml('手入力の本文です。')).not.toContain('一切関係ありません。</p>');
   });
 });

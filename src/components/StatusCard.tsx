@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { CheckCircle2, AlertTriangle, ChevronDown, ChevronUp, RefreshCw, AlertCircle, Info, ShieldAlert } from 'lucide-react';
 import { TrainLine } from '../types';
 import { disruptionManager, DisruptionSummaryResponse, OperationForecast } from '../utils/disruptionManager';
+import { splitForecastNote } from '../utils/disruptionText';
 
 interface StatusCardProps {
   lines: TrainLine[];
@@ -62,6 +63,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({ lines }) => {
         <div className="space-y-1.5 animate-fadeIn">
           {activeForecasts.map((forecast) => {
             const isWarning = forecast.severity === 'warning' || forecast.severity === 'critical';
+            const { body, note } = splitForecastNote(forecast.description);
             return (
               <div
                 key={forecast.id}
@@ -114,8 +116,9 @@ export const StatusCard: React.FC<StatusCardProps> = ({ lines }) => {
 
                     {/* Full Description */}
                     <p className="text-[11px] text-slate-700 leading-relaxed pt-0.5">
-                      {forecast.description}
+                      {body}
                     </p>
+                    {note && <p className="text-[9px] text-[#857D99] leading-relaxed">{note}</p>}
                   </div>
                 </div>
               </div>
