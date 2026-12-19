@@ -6,6 +6,9 @@ import { NPointPayRow } from './NPointPayRow';
 import { exceedsOrderTotal, MAX_ORDER_TOTAL, withinLimits } from '../utils/cartLimits';
 import { isLaunched } from '../utils/launch';
 import { CompletionModal, CompletionRow } from './CompletionModal';
+import { handleImageError } from '../utils/imageFallback';
+import { calcDeliveryAddPoints } from '../utils/points';
+import { DELIVERY_AFTER_DEPARTURE_MIN } from '../utils/useReservationWatcher';
 import { DeliverySeatList } from './SeatList';
 
 import { useBackClose } from '../utils/backClose';
@@ -25,6 +28,9 @@ interface EDeliveryModalProps {
   // N-POINT で払う(1pt=1円。公開後で、クラウドが基準の会員だけ。渡されなければ、使う欄を出さない)
   pointBalance?: number;
   onSpendPoints?: (orderId: string, points: number, title: string) => Promise<{ ok: boolean; message: string }>;
+  // クラウドが基準の会員の、サーバーとの確認の状態(渡されなければ、N-POINTの行を出さない)
+  pointState?: 'ok' | 'checking' | 'unverified';
+  awardsPoints?: boolean; // この注文でポイントが付くか(付かないときは「もらえるポイント」を出さない)
 }
 
 export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
@@ -42,6 +48,8 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
   onCouponUsed,
   pointBalance,
   onSpendPoints,
+  pointState,
+  awardsPoints = false,
 }) => {
   const [cart, setCart] = useState<{ [key: string]: number }>(() => initialCart || {});
   // 複数席の予約で、商品ごとに、先頭の席以外へ届ける個数({ 商品: { 席: 個数 } })。指定のない分は、先頭の席へ届ける
@@ -124,6 +132,12 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
   const overOrderTotal = isLaunched() && !!activeOrder && exceedsOrderTotal(activeOrder.totalPrice + (activeOrder.pointsUsed ?? 0), finalTotalPrice);
   const pointsMax = Math.min(pointBalance ?? 0, finalTotalPrice);
   const pointsToUse = usePoints && canUsePoints ? Math.min(pointsAmount, pointsMax) : 0;
+  const payTotal = finalTotalPrice - pointsToUse;
+  // 予約に足す注文なので、払う額の3%(切り捨て)。サーバー(GAS)・端末の付け方と同じ
+  const earned = awardsPoints && isLaunched() && activeOrder && !isNotMegu && !hasBlockedItems && !overOrderTotal ? calcDeliveryAddPoints(payTotal) : 0;
+  const pointUnavailable =
+    pointState === 'checking' ? '確認中' : pointState === 'unverified' ? '確認できません' : (pointBalance ?? 0) <= 0 ? '残高 0pt' : undefined;
+  const deliveryStation = (activeOrder?.boardingStation || activeOrder?.deliveryStation || '').replace(/駅$/, '');
 
   const handleApplyCoupon = () => {
     const code = couponCodeInput.trim().toUpperCase().replace(/\s+/g, '');
@@ -301,10 +315,17 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
                 </div>
               )}
 
-              {/* 列車・号車・座席は1行 */}
+              {/* 列車・号車・座席と、お届けの時刻 */}
               {activeOrder && (
-                <div className="text-sm font-bold text-[#221C35] break-words max-h-20 overflow-y-auto">
-                  {shortTrainName(activeOrder.trainName)} {activeOrder.carNo}号車 {formatSeats(activeOrder.seatNo)}
+                <div className="space-y-0.5">
+                  <div className="text-sm font-bold text-[#221C35] break-words max-h-20 overflow-y-auto">
+                    {shortTrainName(activeOrder.trainName)} {activeOrder.carNo}号車 {formatSeats(activeOrder.seatNo)}
+                  </div>
+                  {!isNotMegu && deliveryStation && activeOrder.departureTime && (
+                    <div className="text-[11px] text-[#6B6380]">
+                      {deliveryStation} {activeOrder.departureTime}発車後、{DELIVERY_AFTER_DEPARTURE_MIN}分ごろお届け
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -326,10 +347,20 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
 
               {/* 今回注文する品 */}
               {selectedItems.length > 0 && (
-                <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                <div className="space-y-2 max-h-56 overflow-y-auto">
                   {selectedItems.map(({ item, quantity }) => (
-                    <div key={item.id} className="flex items-baseline justify-between gap-3 text-sm">
-                      <span className="min-w-0 font-bold text-[#221C35]">
+                    <div key={item.id} className="flex items-center gap-3 text-sm">
+                      <img
+                        src={item.image}
+                        width={640}
+                        height={349}
+                        decoding="async"
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="w-12 h-12 object-cover rounded-lg shrink-0 border border-[#E6E2EE] text-[0px]"
+                        onError={handleImageError}
+                      />
+                      <span className="min-w-0 flex-1 font-bold text-[#221C35] break-words">
                         {item.name} ×{quantity}
                       </span>
                       <span className="shrink-0 font-bold text-[#221C35] tabular-nums">¥{(item.price * quantity).toLocaleString()}</span>
@@ -394,13 +425,33 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
                 </div>
               )}
 
+              {/* N-POINTで払う(使えないときも、理由が分かるように出す) */}
+              {pointState && (
+                <NPointPayRow
+                  balance={pointBalance ?? 0}
+                  max={pointsMax}
+                  on={usePoints}
+                  amount={pointsAmount}
+                  unavailable={pointUnavailable}
+                  onToggle={(on) => {
+                    setUsePoints(on);
+                    if (on) setPointsAmount(pointsMax);
+                    setSpendError(null);
+                  }}
+                  onAmountChange={(n) => {
+                    setPointsAmount(n);
+                    setSpendError(null);
+                  }}
+                />
+              )}
+
               {/* クーポン(ふだんは閉じている。適用中は、コードと割引額を1行で出す) */}
               {appliedDeliveryCoupon ? (
                 <div className="flex items-center justify-between gap-3 text-xs">
                   <span className="min-w-0 font-bold text-emerald-700 flex items-center gap-1">
                     <Check className="w-3.5 h-3.5 shrink-0" />
                     <span>
-                      クーポン {appliedDeliveryCoupon.code}({appliedDeliveryCoupon.discount}%OFF) −¥{discountAmount.toLocaleString()}
+                      クーポン {appliedDeliveryCoupon.code}({appliedDeliveryCoupon.discount}%OFF)
                     </span>
                   </span>
                   <button type="button" onClick={() => setAppliedDeliveryCoupon(null)} className="shrink-0 py-1 px-2 -mr-2 font-bold text-[#6B6380] underline cursor-pointer">
@@ -450,24 +501,6 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
                 </div>
               )}
 
-              {/* N-POINTで払う */}
-              {canUsePoints && finalTotalPrice > 0 && (
-                <NPointPayRow
-                  balance={pointBalance ?? 0}
-                  max={pointsMax}
-                  on={usePoints}
-                  amount={pointsAmount}
-                  onToggle={(on) => {
-                    setUsePoints(on);
-                    if (on) setPointsAmount(pointsMax);
-                    setSpendError(null);
-                  }}
-                  onAmountChange={(n) => {
-                    setPointsAmount(n);
-                    setSpendError(null);
-                  }}
-                />
-              )}
               {spendError && (
                 <div className="text-[11px] font-bold text-rose-600 bg-rose-50 rounded-xl px-3 py-2" role="alert">
                   {spendError}
@@ -479,9 +512,40 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
                 </div>
               )}
 
+              {/* 内訳 */}
+              {selectedItems.length > 0 && (
+                <dl className="border-t border-[#E6E2EE] pt-3 space-y-1 text-xs tabular-nums">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-[#6B6380]">小計</dt>
+                    <dd className="font-bold">¥{rawTotalPrice.toLocaleString()}</dd>
+                  </div>
+                  {discountAmount > 0 && (
+                    <div className="flex justify-between gap-3 text-emerald-700">
+                      <dt>クーポン</dt>
+                      <dd className="font-bold">−¥{discountAmount.toLocaleString()}</dd>
+                    </div>
+                  )}
+                  {pointsToUse > 0 && (
+                    <div className="flex justify-between gap-3 text-emerald-700">
+                      <dt>N-POINT利用</dt>
+                      <dd className="font-bold">−¥{pointsToUse.toLocaleString()}</dd>
+                    </div>
+                  )}
+                  <div className="flex justify-between gap-3 items-baseline">
+                    <dt className="font-bold">合計</dt>
+                    <dd className="text-lg font-black">¥{payTotal.toLocaleString()}</dd>
+                  </div>
+                  {earned > 0 && (
+                    <div className="flex justify-between gap-3 text-[#5B21B6]">
+                      <dt>もらえるポイント</dt>
+                      <dd className="font-bold">+{earned.toLocaleString()}pt</dd>
+                    </div>
+                  )}
+                </dl>
+              )}
+
               {/* 確定ボタン(幅いっぱい。金額は、ボタンの中) */}
-              <div className="space-y-1.5">
-                {pointsToUse > 0 && <div className="text-right text-[11px] font-bold text-emerald-600 tabular-nums">N-POINT利用 −¥{pointsToUse.toLocaleString()}</div>}
+              <div>
                 <button
                   type="submit"
                   disabled={selectedItems.length === 0 || isNotMegu || hasNoOrder || hasBlockedItems || overOrderTotal || spending}
@@ -497,7 +561,7 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
                     ? '上限を超えるため注文できません'
                     : selectedItems.length === 0
                     ? '商品を選択してください'
-                    : `¥${(finalTotalPrice - pointsToUse).toLocaleString()} で${activeOrder && activeOrder.items && activeOrder.items.length > 0 ? '追加注文する' : '注文する'}`}
+                    : `¥${payTotal.toLocaleString()} で${activeOrder && activeOrder.items && activeOrder.items.length > 0 ? '追加注文する' : '注文する'}`}
                 </button>
               </div>
           </form>

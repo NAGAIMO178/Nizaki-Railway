@@ -7,12 +7,14 @@ interface NPointPayRowProps {
   amount: number; // 使うポイント(1pt=1円)
   onToggle: (on: boolean) => void;
   onAmountChange: (amount: number) => void;
+  unavailable?: string; // 使えないとき、残高の代わりに出す短い言葉(「残高 0pt」「確認中」など)。このときは切り替えられない
 }
 
 const clamp = (n: number, max: number) => Math.max(0, Math.min(n, max));
 
 // 「N-POINTを使う」の切り替えと、使う額(1pt単位。「ぜんぶ」で上限まで)。予約と、デリバリーの注文で使う
-export const NPointPayRow: React.FC<NPointPayRowProps> = ({ balance, max, on, amount, onToggle, onAmountChange }) => {
+export const NPointPayRow: React.FC<NPointPayRowProps> = ({ balance, max, on: wanted, amount, onToggle, onAmountChange, unavailable }) => {
+  const on = wanted && !unavailable;
   const shown = clamp(amount, max);
   const [text, setText] = useState(String(shown));
 
@@ -28,13 +30,14 @@ export const NPointPayRow: React.FC<NPointPayRowProps> = ({ balance, max, on, am
         role="switch"
         aria-checked={on}
         onClick={() => onToggle(!on)}
-        className="w-full flex items-center justify-between gap-3 px-3 py-2 cursor-pointer text-left"
+        disabled={!!unavailable}
+        className="w-full flex items-center justify-between gap-3 px-3 py-2 cursor-pointer text-left disabled:cursor-default"
       >
         <span className="min-w-0 flex flex-wrap items-baseline gap-x-2">
           <span className="text-xs font-bold text-[#221C35]">N-POINTを使う</span>
-          <span className="text-[11px] text-[#6B6380]">残高 {balance.toLocaleString()}pt ・ 1pt=1円</span>
+          <span className="text-[11px] text-[#6B6380]">{unavailable ?? `残高 ${balance.toLocaleString()}pt ・ 1pt=1円`}</span>
         </span>
-        <span className={`shrink-0 w-10 h-6 rounded-full p-0.5 transition-colors ${on ? 'bg-[#5B21B6]' : 'bg-[#C4BCD8]'}`}>
+        <span className={`shrink-0 w-10 h-6 rounded-full p-0.5 transition-colors ${on ? 'bg-[#5B21B6]' : 'bg-[#C4BCD8]'} ${unavailable ? 'opacity-50' : ''}`}>
           <span className={`block w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${on ? 'translate-x-4' : ''}`} />
         </span>
       </button>
