@@ -579,6 +579,17 @@
     var d = (i - cur + n) % n;
     return d > n / 2 ? d - n : d;
   }
+  // 期間の決まっている告知(data-until)は、その時刻を過ぎたら、画像と下の見出しを一緒に外す(点の数も、見出しの順も、ずれない)
+  function dropExpired(slides, caps, now) {
+    for (var i = slides.length - 1; i >= 0; i--) {
+      var until = slides[i].getAttribute('data-until');
+      if (!until || now < Date.parse(until)) continue;
+      slides[i].remove();
+      caps[i].remove();
+      slides.splice(i, 1);
+      caps.splice(i, 1);
+    }
+  }
   function setupSlides() {
     var root = byId('hero');
     if (!root) return;
@@ -586,6 +597,7 @@
     var caps = Array.prototype.slice.call(root.querySelectorAll('.cap'));
     var pager = root.querySelector('.pager');
     var box = byId('hero-dots');
+    dropExpired(slides, caps, Date.now());
     var n = slides.length;
     var cur = 0;
     var timer = 0;
@@ -755,7 +767,7 @@
   }
 
   // テストと、画面の確認(運行情報の3つの印を出してみる)に使う
-  window.NizakiSite = { LINES: LINES, LOOP_KM: LOOP_KM, EXPRESS: EXPRESS, displayType: displayType, expressStops: expressStops, TRAINS: TRAINS, trainRows: trainRows, stopPattern: stopPattern, lineKm: lineKm, statusOf: statusOf, renderStatus: renderStatus, stationInfo: stationInfo, otherLinesOf: otherLinesOf, stationHref: stationHref, slideOffset: slideOffset, splitLatin: splitLatin, STOP_NOTES: STOP_NOTES };
+  window.NizakiSite = { LINES: LINES, LOOP_KM: LOOP_KM, EXPRESS: EXPRESS, displayType: displayType, expressStops: expressStops, TRAINS: TRAINS, trainRows: trainRows, stopPattern: stopPattern, lineKm: lineKm, statusOf: statusOf, renderStatus: renderStatus, stationInfo: stationInfo, otherLinesOf: otherLinesOf, stationHref: stationHref, slideOffset: slideOffset, dropExpired: dropExpired, splitLatin: splitLatin, STOP_NOTES: STOP_NOTES };
 
   if (typeof document !== 'undefined' && document.getElementById) start();
 })();

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { checkForUpdate, delayUntilRecheck, isDismissed } from '../utils/updateNotice';
+import { reloadApp } from '../utils/startTab';
 
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -69,7 +70,7 @@ export const UpdatePrompt: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => window.location.reload()}
+            onClick={reloadApp}
             className="cursor-pointer rounded-md bg-[#5B21B6] px-4 py-2 text-sm font-bold text-white hover:bg-[#4C1D95]"
           >
             今すぐ更新

@@ -16,8 +16,8 @@ import { useNotices } from './utils/useNotices';
 import { LazyOnOpen } from './components/LazyOnOpen';
 import { LazyBoundary } from './components/LazyBoundary';
 import { lazyScreen, prefetchScreens } from './utils/lazyScreen';
-import { LaunchWelcome, LAUNCH_BONUS_ID, WelcomeStep } from './components/LaunchWelcome';
-import { startTabFromSearch, urlWithoutGo } from './utils/startTab';
+import { LaunchWelcome, isLaunchTourSeen, LAUNCH_BONUS_ID, WelcomeStep } from './components/LaunchWelcome';
+import { keepGoOnReload, opensNewYear, startTabFromSearch, urlWithoutGo } from './utils/startTab';
 import { MOCK_LINES, MOCK_EQUIP_ITEMS } from './data/mockData';
 import { POINT_CODES, normalizePointCode } from './data/pointCodes';
 import { isOrderExpired } from './utils/orderExpiry';
@@ -84,7 +84,8 @@ const normEmail = (email?: string | null) => (email || '').trim().toLowerCase();
 
 export default function App() {
   // 公式サイトからのリンク(?go=…)で開いたときは、そのタブから始める。指定は一度使ったら URL から外す
-  const [startTab] = useState(() => startTabFromSearch(window.location.search));
+  const [startNewYear] = useState(() => isLaunched() && opensNewYear(window.location.search, Date.now())); // 告知からは、イベントの中の初日の出号へ
+  const [startTab] = useState<TabType | null>(() => (startNewYear ? 'events' : startTabFromSearch(window.location.search)));
   const [activeTab, setActiveTab] = useState<TabType>(startTab ?? 'home');
   // 公開日の案内は、ホームなどを開き直すので、閉じたあとに、指定のタブへ一度だけ戻す
   const startTabRef = React.useRef(startTab);
@@ -550,7 +551,11 @@ export default function App() {
   // 公開記念イベント(公開後だけ)
   const [eventTareOpen, setEventTareOpen] = useState(false);
   const [eventTareTick, setEventTareTick] = useState(0);
-  const [newYearPageOpen, setNewYearPageOpen] = useState(false); // 元日の臨時特急の予約(イベントのタブの中)
+  const [newYearPageOpen, setNewYearPageOpen] = useState(startNewYear); // 元日の臨時特急の予約(イベントのタブの中)
+  // 告知から来て、まだこの画面にいる(または最初の案内の途中)なら、更新などの読み込み直しのあとも、ここへ
+  React.useEffect(() => {
+    keepGoOnReload(startNewYear && newYearPageOpen && (activeTab === 'events' || !isLaunchTourSeen()) ? 'hinode' : null);
+  }, [startNewYear, newYearPageOpen, activeTab]);
   const [isNPointModalOpen, setIsNPointModalOpen] = useState(false);
   const [isRouteMapModalOpen, setIsRouteMapModalOpen] = useState(false);
   const [isQRCodeModalOpen, setIsQRCodeModalOpen] = useState(false);

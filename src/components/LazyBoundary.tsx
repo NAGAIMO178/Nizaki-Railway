@@ -1,4 +1,5 @@
 import React, { Suspense } from 'react';
+import { reloadApp } from '../utils/startTab';
 
 // 画面のファイルを読み込めなかったときの表示(通信が弱いときや、更新の直後)
 export const LoadFailed: React.FC<{ overlay?: boolean }> = ({ overlay = false }) => {
@@ -7,7 +8,7 @@ export const LoadFailed: React.FC<{ overlay?: boolean }> = ({ overlay = false })
       <p className="text-xs text-[#6B6380] mb-3">読み込めませんでした</p>
       <button
         type="button"
-        onClick={() => window.location.reload()}
+        onClick={() => reloadApp()}
         className="bg-[#5B21B6] hover:bg-[#4C1D95] text-white text-xs font-bold px-4 py-2 rounded-xl transition-all cursor-pointer"
       >
         再読み込み
