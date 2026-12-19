@@ -19,6 +19,7 @@ import {
   newYearPrice,
   openStops,
 } from '../utils/newYearTrain';
+import { fetchNewYearSeats, isNewYearSoldOut, type SeatsByCar } from '../utils/newYearSeats';
 import { hasSameTrainOrder, RULE_MESSAGES, type RuleRefusal } from '../utils/reservationRules';
 import { getSeatClassLabel, MAX_SEATS, seatCountOf, formatSeats } from '../utils/seatUtils';
 import { newOrderId } from '../utils/orderId';
@@ -89,10 +90,13 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<RuleRefusal | null>(null);
-  const [takenSeats, setTakenSeats] = useState<Record<number, string[]>>({});
+  const [takenByTrain, setTakenByTrain] = useState<Record<number, SeatsByCar>>({}); // 予約のときに断られた席(列車ごと)
+  const [bookedByTrain, setBookedByTrain] = useState<Record<number, SeatsByCar>>({}); // サーバーにある予約の席(開いた列車だけ)
   const [done, setDone] = useState<ActiveOrder | null>(null);
 
   const train: NewYearTrain | undefined = NEW_YEAR_TRAINS.find((t) => t.no === trainNo);
+  // 満席かは、問い合わせた列車(と、断られた席がある列車)だけ、分かる
+  const soldOut = (t: NewYearTrain) => isNewYearSoldOut(t.name, bookedByTrain[t.no] ?? {}, takenByTrain[t.no]);
   const stops = train ? openStops(train, now) : [];
   const stop = stops.find((s) => s.station === boarding) ?? stops[0];
   const price = stop ? newYearPrice(stop.station, seatType) : undefined;
@@ -106,11 +110,13 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
     setSeatCount(n);
   };
 
-  const selectTrain = (no: number) => {
-    setTrainNo((v) => (v === no ? null : no));
+  const selectTrain = (t: NewYearTrain) => {
+    const opening = trainNo !== t.no;
+    setTrainNo(opening ? t.no : null);
     setBoarding('');
-    setTakenSeats({});
     setNotice(null);
+    // 6両分の問い合わせは、列車を開いたときだけ(一覧を開くだけでは、呼ばない)
+    if (opening) void fetchNewYearSeats(t.name).then((seats) => setBookedByTrain((prev) => ({ ...prev, [t.no]: seats })));
   };
 
   // 予約の数の上限と、同じ列車の予約(端末で分かる分)。止めるときは、知らせを出して true
@@ -131,7 +137,7 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
   };
 
   const openSeats = () => {
-    if (!train || !stop || !newYearAccepting(Date.now())) return;
+    if (!train || !stop || !newYearAccepting(Date.now()) || soldOut(train)) return;
     if (!isLoggedIn) {
       onRequireLogin('特急券の予約・座席指定を確定するには、NIZAKI IDログインが必要です。');
       return;
@@ -183,7 +189,10 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
       const rejected = await bookingGate?.submit(order);
       if (rejected) {
         if (rejected.code === 'seat_taken') {
-          setTakenSeats((prev) => ({ ...prev, [carNo]: [...new Set([...(prev[carNo] ?? []), ...seatNo.split(',').map((x) => x.trim())])] }));
+          setTakenByTrain((prev) => {
+            const cars = prev[train.no] ?? {};
+            return { ...prev, [train.no]: { ...cars, [carNo]: [...new Set([...(cars[carNo] ?? []), ...seatNo.split(',').map((x) => x.trim())])] } };
+          });
         }
         setRefusal(rejected);
         return;
@@ -219,6 +228,7 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
       {NEW_YEAR_TRAINS.map((t) => {
         const open = openStops(t, now).length > 0;
         const selected = accepting && open && t.no === trainNo;
+        const full = accepting && open && soldOut(t);
         const first = t.stops[0];
         return (
           <div key={t.no} className={`bg-white rounded-2xl border ${selected ? 'border-[#5B21B6]' : 'border-[#E6E2EE]'}`}>
@@ -226,10 +236,12 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
               type="button"
               aria-expanded={selected}
               disabled={!accepting || !open}
-              onClick={() => selectTrain(t.no)}
+              onClick={() => selectTrain(t)}
               className={`w-full px-4 py-3 flex items-center gap-3 text-left cursor-pointer disabled:cursor-default ${open ? '' : 'opacity-45'}`}
             >
-              <span className="shrink-0 w-10 text-sm font-black text-[#5B21B6]">{t.no}号</span>
+              <span className="shrink-0 w-10 text-sm font-black text-[#5B21B6]">
+                {t.no}号{full && <span className="block text-[11px] text-rose-700">満席</span>}
+              </span>
               <span className="min-w-0 flex-1 flex flex-wrap items-baseline gap-x-2 tabular-nums">
                 <span className="text-sm font-bold">
                   {first.station} {first.time}
@@ -242,7 +254,13 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
               {accepting && <ChevronDown className={`w-4 h-4 shrink-0 text-[#857D99] transition-transform ${selected ? 'rotate-180' : ''}`} />}
             </button>
 
-            {selected && stop && price && (
+            {selected && full && (
+              <p className="pb-4 text-center text-sm font-black text-rose-700" role="status">
+                満席になりました
+              </p>
+            )}
+
+            {selected && !full && stop && price && (
               <div className="px-4 pb-4 space-y-3">
                 <div role="group" aria-label="乗車駅" className="grid grid-cols-3 gap-1.5">
                   {t.stops.map((s) => {
@@ -271,10 +289,7 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
                       key={type}
                       type="button"
                       aria-pressed={seatType === type}
-                      onClick={() => {
-                        setSeatType(type);
-                        setTakenSeats({});
-                      }}
+                      onClick={() => setSeatType(type)}
                       className={chip(seatType === type)}
                     >
                       <span className="block">{getSeatClassLabel(type)}</span>
@@ -332,7 +347,7 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
         maxSeats={MAX_SEATS}
         onSeatCountChange={changeSeatCount}
         onConfirmSeat={confirmSeat}
-        takenSeats={takenSeats}
+        takenSeats={train ? takenByTrain[train.no] : undefined}
       />
 
       {refusal && (
