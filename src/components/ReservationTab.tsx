@@ -7,13 +7,10 @@ import {
   Armchair,
   CheckCircle2,
   UtensilsCrossed,
-  Clock,
   MapPin,
   AlertCircle,
   Plus,
   ChevronLeft,
-  Trash2,
-  ArrowRight,
   AlertTriangle,
   X,
   CreditCard,
@@ -23,7 +20,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { ActiveOrder, EquipItem } from '../types';
-import { getSeatClassLabel, getSeatClassRibbon, canUseDelivery, MAX_SEATS, freeSeatNo, hasSeatList, seatCountOf, seatLabel, formatSeats } from '../utils/seatUtils';
+import { getSeatClassLabel, canUseDelivery, MAX_SEATS, freeSeatNo, hasSeatList, seatCountOf, seatLabel, formatSeats } from '../utils/seatUtils';
 import { DeliverySeatList, SeatList } from './SeatList';
 import { MOCK_EQUIP_ITEMS } from '../data/mockData';
 import { SeatSelectionModal } from './SeatSelectionModal';
@@ -355,14 +352,6 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
   };
 
   // 出発・到着時刻(HH:mm)から乗車時間(分)を求める(日またぎにも対応)
-  const minutesBetween = (dep?: string, arr?: string): number | null => {
-    if (!dep || !arr) return null;
-    const [h1, m1] = dep.split(':').map(Number);
-    const [h2, m2] = arr.split(':').map(Number);
-    if ([h1, m1, h2, m2].some(Number.isNaN)) return null;
-    const diff = h2 * 60 + m2 - (h1 * 60 + m1);
-    return diff >= 0 ? diff : diff + 24 * 60;
-  };
 
   // 乗車区間の営業キロ(ダイヤの駅間距離から)
   const calculateDistance = (start: string, end: string) =>
@@ -591,28 +580,85 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
       {activeOrder && !adding ? (
         <div className="space-y-3.5">
           {onSelectOrder && <OrderPicker orders={orders} selectedId={activeOrder.orderId} onSelect={onSelectOrder} />}
-          {/* Main Reserved Train & Departure Info Card */}
-          <div className="bg-white rounded-2xl p-5 shadow-xs border border-[#5B21B6]/30 space-y-4 relative overflow-hidden">
-            {/* Background Accent Decorative Ribbon */}
-            {isLaunched() ? (
-              // 公開後: 席種の名前だけ。利用済みのときは、濃い灰色で、利用の状態に変わる
-              <div
-                className={`absolute top-0 right-0 text-white rounded-bl-xl shadow-xs ${
-                  ribbon.used ? 'bg-[#3F3A4D] text-xs font-black px-3.5 py-1.5 flex items-center gap-1' : 'bg-gradient-to-l from-[#5B21B6] to-[#7C3AED] text-[10px] font-extrabold px-3 py-1'
-                }`}
-              >
-                {ribbon.used && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
-                <span>{ribbon.text}</span>
+          {/* 予約カード: 列車と席種 → 区間 → 座席 → (注文した品) → お支払い合計 → ボタン */}
+          <div className="bg-white rounded-2xl p-5 shadow-xs border border-[#5B21B6]/30 space-y-4">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="min-w-0 text-base font-black text-[#221C35]">{activeOrder.trainName}</h3>
+                {isLaunched() && ribbon.used ? (
+                  // 利用済み(一部だけのときは「一部利用済み」)は、濃い灰色の札で、席種の名前の代わりに出す
+                  <span className="shrink-0 bg-[#3F3A4D] text-white text-xs font-black px-2.5 py-1 rounded-lg flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                    <span>{ribbon.text}</span>
+                  </span>
+                ) : (
+                  <span className="shrink-0 text-xs font-bold text-[#5B21B6]">{getSeatClassLabel(activeOrder.seatType)}</span>
+                )}
               </div>
-            ) : (
-              <div className="absolute top-0 right-0 bg-gradient-to-l from-[#5B21B6] to-[#7C3AED] text-white text-[10px] font-extrabold px-3 py-1 rounded-bl-xl shadow-xs">
-                {getSeatClassRibbon(activeOrder.seatType)}
+              <div className="flex flex-wrap items-baseline gap-x-2 text-lg font-black text-[#221C35] tabular-nums">
+                <span>{stripEki(activeOrder.boardingStation || activeOrder.deliveryStation || '—')} {activeOrder.departureTime || '—'}</span>
+                <span className="text-[#857D99] font-bold">→</span>
+                <span>{stripEki(activeOrder.destinationStation || '—')} {activeOrder.arrivalTime || '—'}</span>
               </div>
-            )}
+              {hasSeatList(activeOrder.seatNo) ? (
+                <div className="flex items-start gap-2 text-sm font-bold text-[#221C35]">
+                  <span className="shrink-0">{activeOrder.carNo}号車</span>
+                  <SeatList seatNo={activeOrder.seatNo} />
+                </div>
+              ) : (
+                <div className="text-sm font-bold text-[#221C35] break-words">
+                  {activeOrder.carNo}号車 {formatSeats(activeOrder.seatNo)}
+                </div>
+              )}
+            </div>
 
-            <div className="pt-1">
-              <div className="text-[10px] text-[#6B6380] font-bold flex items-center gap-1.5">
-                <span>予約コード:</span>
+            <div className="border-t border-[#E6E2EE] pt-3 space-y-2">
+              {/* 注文した品(めぐシートで、注文があるときだけ)。複数席は、どの席に何を届けるか */}
+              {canUseDelivery(activeOrder.seatType) && activeOrder.items && activeOrder.items.length > 0 && (
+                <div className="space-y-1 pb-1">
+                  {hasSeatList(activeOrder.seatNo) ? (
+                    <DeliverySeatList order={activeOrder} />
+                  ) : (
+                    activeOrder.items.map(({ item, quantity }) => (
+                      <div key={item.id} className="flex items-baseline justify-between gap-3 text-xs">
+                        <span className="min-w-0 font-bold text-[#221C35]">{item.name} ×{quantity}</span>
+                        <span className="shrink-0 text-[#6B6380] tabular-nums">¥{(item.price * quantity).toLocaleString()}</span>
+                      </div>
+                    ))
+                  )}
+                  <div className="text-[11px] text-[#6B6380]">{(activeOrder.estimatedDeliveryTime || '').replace(/\s+/g, '')}お届け</div>
+                </div>
+              )}
+
+              {/* お支払い合計(N-POINT で払った分も含めた総額) */}
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="text-[#6B6380] font-medium">お支払い合計</span>
+                <span className="text-base font-black text-[#221C35] tabular-nums">¥{orderPaidTotal(activeOrder).toLocaleString()}</span>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              {onOpenQRCode && (
+                <button
+                  type="button"
+                  onClick={onOpenQRCode}
+                  className="w-full py-4 rounded-xl bg-[#5B21B6] hover:bg-[#4C1D95] text-white text-base font-black transition-all flex items-center justify-center gap-2 shadow-2xs cursor-pointer"
+                >
+                  <QrCode className="w-5 h-5" />
+                  <span>QR乗車券</span>
+                </button>
+              )}
+              {canUseDelivery(activeOrder.seatType) && (
+                <button
+                  type="button"
+                  onClick={onOpenDeliveryCatalog}
+                  className="w-full py-2.5 rounded-xl bg-[#EFE8FA] hover:bg-[#E0D5F5] text-[#5B21B6] border border-[#DDD6FE] text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <UtensilsCrossed className="w-3.5 h-3.5" />
+                  <span>お弁当を注文</span>
+                </button>
+              )}
+              <div className="flex items-center justify-between gap-3">
                 <button
                   type="button"
                   onClick={() => {
@@ -620,190 +666,33 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
                     setCopiedCode(true);
                     setTimeout(() => setCopiedCode(false), 2000);
                   }}
-                  className="font-mono font-black text-[#5B21B6] bg-[#EFE8FA] hover:bg-[#E0D5F5] px-2 py-0.5 rounded border border-[#DDD6FE] cursor-pointer transition-all inline-flex items-center gap-1"
+                  className="min-w-0 py-1.5 text-[11px] text-[#6B6380] cursor-pointer flex items-center gap-1.5"
                   title="タップでコピーしてLINEに送信"
                 >
-                  <span>{activeOrder.orderId}</span>
-                  {copiedCode ? <Check className="w-3 h-3 text-emerald-600" /> : <span className="text-[9px] text-[#6B6380] font-normal">コピー</span>}
+                  <span className="font-mono font-bold truncate">{activeOrder.orderId}</span>
+                  {copiedCode ? <Check className="w-3 h-3 shrink-0 text-emerald-600" /> : <span className="shrink-0 text-[10px] underline">コピー</span>}
                 </button>
-                {onOpenQRCode && (
-                  <button
-                    type="button"
-                    onClick={onOpenQRCode}
-                    className="ml-auto font-black text-[#5B21B6] bg-[#EFE8FA] hover:bg-[#E0D5F5] px-2 py-0.5 rounded border border-[#DDD6FE] cursor-pointer transition-all inline-flex items-center gap-1"
-                  >
-                    <QrCode className="w-3 h-3" />
-                    <span>QR乗車券</span>
-                  </button>
-                )}
-              </div>
-              <h3 className="text-base font-black text-[#5B21B6] flex items-center gap-1.5 mt-0.5">
-                <Armchair className="w-5 h-5 text-[#5B21B6]" />
-                <span>{activeOrder.trainName}</span>
-              </h3>
-            </div>
-
-            {/* Departure & Arrival Time Board */}
-            <div className="bg-[#F6F4FA] p-3.5 rounded-xl border border-[#E0D7F3] space-y-2">
-              <div className="text-[11px] text-[#6B6380] font-bold flex items-center justify-between">
-                <span>ご乗車区間・時刻</span>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 pt-1">
-                {/* Boarding Station & Departure Time */}
-                <div className="text-left">
-                  <div className="text-xs text-[#6B6380]">乗車駅</div>
-                  <div className="text-base font-black text-[#221C35]">{activeOrder.boardingStation || activeOrder.deliveryStation || '—'}</div>
-                  <div className="text-xs font-black text-[#5B21B6] flex items-center gap-1 mt-0.5">
-                    <Clock className="w-3.5 h-3.5 text-[#5B21B6]" />
-                    <span>出発時刻 {activeOrder.departureTime || '—'}</span>
-                  </div>
-                </div>
-
-                <div className="flex flex-col items-center px-2">
-                  <span className="text-[10px] text-[#857D99] font-bold">
-                    {minutesBetween(activeOrder.departureTime, activeOrder.arrivalTime) ?? '—'}分
-                  </span>
-                  <ArrowRight className="w-5 h-5 text-[#5B21B6]" />
-                </div>
-
-                {/* Destination Station */}
-                <div className="text-right">
-                  <div className="text-xs text-[#6B6380]">降車駅</div>
-                  <div className="text-base font-black text-[#221C35]">{activeOrder.destinationStation || '—'}</div>
-                  <div className="text-xs font-bold text-[#6B6380] mt-0.5">
-                    到着 {activeOrder.arrivalTime || '—'}
-                  </div>
-                </div>
-              </div>
-
-              {/* Car & Seat Number */}
-              <div className="pt-2 border-t border-[#E6E2EE] flex items-start justify-between gap-3 text-xs">
-                <span className="text-[#6B6380] font-medium py-1">ご着席位置</span>
-                {hasSeatList(activeOrder.seatNo) ? (
-                  <div className="min-w-0 flex flex-col items-end gap-1">
-                    <span className="font-extrabold text-[#221C35]">
-                      {activeOrder.carNo}号車 ({getSeatClassLabel(activeOrder.seatType)})
-                    </span>
-                    <SeatList seatNo={activeOrder.seatNo} className="justify-end" />
-                  </div>
-                ) : (
-                  <span className="font-extrabold text-[#221C35] bg-white px-2.5 py-1 rounded-lg border border-[#D1C9E3] min-w-0 break-words">
-                    {activeOrder.carNo}号車 ({getSeatClassLabel(activeOrder.seatType)}) {formatSeats(activeOrder.seatNo)}
-                    {seatCountOf(activeOrder.seatNo) === 1 && '（窓側）'}
-                  </span>
-                )}
-              </div>
-
-              {/* お支払い合計(N-POINT で払った分も含めた総額) */}
-              <div className="pt-2 border-t border-[#E6E2EE] flex items-center justify-between gap-3 text-xs">
-                <span className="text-[#6B6380] font-medium">お支払い合計</span>
-                <span className="font-extrabold text-[#221C35] text-sm">¥{orderPaidTotal(activeOrder).toLocaleString()}</span>
+                <button
+                  type="button"
+                  onClick={() => setIsCancelModalOpen(true)}
+                  className="shrink-0 py-1.5 px-2 -mr-2 text-[11px] font-bold text-rose-700 underline cursor-pointer"
+                >
+                  キャンセル
+                </button>
               </div>
             </div>
-
-            {/* ─────────────────────────────────────────────────────────────
-                2. デリバリー予定のお弁当・商品表示欄
-               ───────────────────────────────────────────────────────────── */}
-            {canUseDelivery(activeOrder.seatType) ? (
-            <div className="space-y-2.5 pt-1">
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-extrabold text-[#221C35] flex items-center gap-1.5">
-                  <UtensilsCrossed className="w-4 h-4 text-[#5B21B6]" />
-                  <span>デリバリー予定のお弁当・商品</span>
-                </h4>
-                <span className="text-[10px] text-[#5B21B6] font-bold bg-[#EFE8FA] px-2 py-0.5 rounded border border-[#5B21B6]/20">
-                  {activeOrder.estimatedDeliveryTime}お届け
-                </span>
-              </div>
-
-              {activeOrder.items && activeOrder.items.length > 0 ? (
-                <div className="space-y-2">
-                  {activeOrder.items.map(({ item, quantity }) => (
-                    <div
-                      key={item.id}
-                      className="bg-[#F9F8FD] p-2.5 rounded-xl border border-[#E6E2EE] flex items-center justify-between gap-2.5"
-                    >
-                      <img
-                        src={item.image}
-                        width={640}
-                        height={349}
-                        loading="lazy"
-                        decoding="async"
-                        alt={item.name}
-                        referrerPolicy="no-referrer"
-                        className="w-11 h-11 object-cover rounded-lg shrink-0 border border-[#E6E2EE]"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="font-bold text-[#221C35] text-xs leading-snug line-clamp-1">
-                          {item.name}
-                        </div>
-                        <div className="text-[11px] text-[#6B6380] mt-0.5 flex items-center gap-2">
-                          <span>数量: <strong className="text-[#221C35]">{quantity}個</strong></span>
-                          <span>¥{(item.price * quantity).toLocaleString()}</span>
-                        </div>
-                      </div>
-                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-lg shrink-0">
-                        準備中
-                      </span>
-                    </div>
-                  ))}
-                  <DeliverySeatList order={activeOrder} className="bg-[#F9F8FD] p-2.5 rounded-xl border border-[#E6E2EE]" />
-                </div>
-              ) : (
-                <div className="p-3.5 rounded-xl bg-[#F9F8FD] border border-dashed border-[#D1C9E3] text-center space-y-2">
-                  <p className="text-xs text-[#6B6380]">
-                    現在、車内デリバリーのお弁当・ドリンクは選択されていません。
-                  </p>
-                  <button
-                    onClick={onOpenDeliveryCatalog}
-                    className="text-xs font-bold text-[#5B21B6] bg-[#EFE8FA] hover:bg-[#E0D5F5] border border-[#DDD6FE] px-3 py-1.5 rounded-lg transition-all inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>お弁当・ドリンクを追加注文する</span>
-                  </button>
-                </div>
-              )}
-            </div>
-            ) : (
-              <div className="p-3 rounded-xl bg-[#F9F8FD] border border-dashed border-[#D1C9E3] text-center text-[11px] text-[#6B6380]">
-                車内デリバリーは、めぐシートのお客様専用です
-              </div>
-            )}
-
-            {/* Action buttons inside Reserved Card */}
-            <div className="pt-2 border-t border-[#E6E2EE] flex items-center gap-2">
-              {canUseDelivery(activeOrder.seatType) && (
-              <button
-                onClick={onOpenDeliveryCatalog}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-[#5B21B6] hover:bg-[#4C1D95] text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
-              >
-                <UtensilsCrossed className="w-3.5 h-3.5" />
-                <span>お弁当・商品を追加変更</span>
-              </button>
-              )}
-
-              <button
-                onClick={() => setIsCancelModalOpen(true)}
-                className="py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer shrink-0"
-                title="予約をキャンセル"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>キャンセル</span>
-              </button>
-            </div>
-
-            {canAddOrder && (
-              <button
-                type="button"
-                onClick={() => setAdding(true)}
-                className="w-full py-2.5 px-3 rounded-xl bg-[#EFE8FA] hover:bg-[#E0D5F5] text-[#5B21B6] border border-[#DDD6FE] text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>予約を追加</span>
-              </button>
-            )}
           </div>
+
+          {canAddOrder && (
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="w-full py-2 text-[#5B21B6] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>予約を追加</span>
+            </button>
+          )}
         </div>
       ) : (
         /* 未予約フォーム */

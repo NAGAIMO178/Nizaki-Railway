@@ -90,13 +90,13 @@ describe('直通の特急(めぐり)', () => {
 });
 
 describe('発車のリマインドの文', () => {
-  const base = { trainName: '特急Nライナー 3号', boarding: '東京', carNo: 3, seatNo: '5A' };
-  it('番線が分かるときは、座席の前に、番線を入れる', () => {
-    const text = remindText({ ...base, platform: '2' }, 10);
-    expect(text).toBe('ご予約の特急Nライナー 3号は、あと約10分で東京駅を発車します(2番線・3号車 5A)。');
+  const base = { trainName: '特急Nライナー 3号' };
+  it('短い列車名と、残りの分。番線が分かるときは、後ろに付ける', () => {
+    expect(remindText({ ...base, platform: '2' }, 10)).toBe('Nライナー3号 あと10分・2番線');
+    expect(remindText({ trainName: '特急めぐり 39号', platform: '3' }, 26)).toBe('めぐり39号 あと26分・3番線');
   });
-  it('番線が無いときは、今までと同じ文', () => {
-    expect(remindText(base, 10)).toBe('ご予約の特急Nライナー 3号は、あと約10分で東京駅を発車します(3号車 5A)。');
+  it('番線が無いときは、番線を書かない', () => {
+    expect(remindText(base, 10)).toBe('Nライナー3号 あと10分');
     expect(remindText({ ...base, platform: undefined }, 30)).not.toContain('番線');
   });
 });

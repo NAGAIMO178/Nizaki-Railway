@@ -35,6 +35,9 @@ export function getItemRestrictionLabel(item: EquipItem): string {
   return `${(item.onlySeatTypes || []).map((t) => getSeatClassLabel(t)).join('・')}限定`;
 }
 
+// 短い列車名(発車の知らせ・注文の確認で使う): 「特急めぐり 39号」→「めぐり39号」
+export const shortTrainName = (trainName: string): string => String(trainName ?? '').replace(/^特急/, '').replace(/\s+/g, '');
+
 // 予約カードの帯に出す文言(めぐシートだけ「（プレミアム）」を付ける従来の表記)
 export function getSeatClassRibbon(seatType?: SeatClass): string {
   return `${getSeatClassRibbonName(seatType)} 予約確定`;
