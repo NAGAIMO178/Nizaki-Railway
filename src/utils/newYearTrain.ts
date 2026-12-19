@@ -62,15 +62,19 @@ export const newYearTimeMs = (hhmm: string): number => {
 
 // 受付の開始と終了は、日本時間で決める(端末のタイムゾーンに左右されない)
 export const NEW_YEAR_BOOKING_OPENS_MS = Date.parse('2026-12-20T10:00:00+09:00');
-export const NEW_YEAR_BOOKING_OPENS_LABEL = '12/20(日) 10:00 受付開始';
+export const NEW_YEAR_BOOKING_CLOSES_MS = Date.parse('2026-12-30T00:00:00+09:00'); // 12/29の23:59まで
+export const NEW_YEAR_BOOKING_PERIOD_LABEL = '12/20(日) 10:00〜12/29(火) 受付';
+export const NEW_YEAR_BOOKING_CLOSED_LABEL = '受付は終了しました';
 export const newYearBookingStarted = (nowMs: number): boolean => nowMs >= NEW_YEAR_BOOKING_OPENS_MS;
+export const newYearBookingClosed = (nowMs: number): boolean => nowMs >= NEW_YEAR_BOOKING_CLOSES_MS;
+export const newYearAccepting = (nowMs: number): boolean => newYearBookingStarted(nowMs) && !newYearBookingClosed(nowMs);
 // 乗る駅の発車時刻を、過ぎたか
 export const newYearDeparted = (hhmm: string, nowMs: number): boolean => nowMs >= Date.parse(`${NEW_YEAR_DATE}T${hhmm}:00+09:00`);
 
-// まだ発車していない乗車駅(予約できるのは、受付を始めてから、乗る駅の発車時刻まで)
+// まだ発車していない乗車駅(予約できるのは、受付の期間の中で、乗る駅の発車時刻まで)
 export const openStops = (t: NewYearTrain, nowMs: number) => t.stops.filter((s) => !newYearDeparted(s.time, nowMs));
 
-// 入口を出すか(どれか1本でも、発車前のあいだ。受付の開始前から出す)
+// 入口を出すか(どれか1本でも、発車前のあいだ。受付の開始前と、締め切りのあとも出す)
 export const newYearOpen = (nowMs: number): boolean => NEW_YEAR_TRAINS.some((t) => openStops(t, nowMs).length > 0);
 
 // 1席の運賃と特急料金

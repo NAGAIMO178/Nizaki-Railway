@@ -2,14 +2,18 @@ import React, { useEffect, useState } from 'react';
 import { Armchair, ChevronLeft, ChevronDown, Sunrise } from 'lucide-react';
 import type { ActiveOrder } from '../types';
 import {
-  NEW_YEAR_BOOKING_OPENS_LABEL,
+  NEW_YEAR_BOOKING_CLOSED_LABEL,
+  NEW_YEAR_BOOKING_CLOSES_MS,
   NEW_YEAR_BOOKING_OPENS_MS,
+  NEW_YEAR_BOOKING_PERIOD_LABEL,
   NEW_YEAR_DATE,
   NEW_YEAR_DATE_LABEL,
   NEW_YEAR_DESTINATION,
   NEW_YEAR_TRAINS,
   NewYearSeatType,
   NewYearTrain,
+  newYearAccepting,
+  newYearBookingClosed,
   newYearBookingStarted,
   newYearDeparted,
   newYearPrice,
@@ -62,15 +66,17 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 10000);
-    // 受付の開始は、10秒ごとを待たずに、その時刻に切り替える
-    const wait = NEW_YEAR_BOOKING_OPENS_MS - Date.now();
-    const opening = wait > 0 ? setTimeout(() => setNow(Date.now()), wait) : undefined;
+    // 受付の開始と締め切りは、10秒ごとを待たずに、その時刻に切り替える
+    const edges = [NEW_YEAR_BOOKING_OPENS_MS, NEW_YEAR_BOOKING_CLOSES_MS]
+      .filter((at) => at > Date.now())
+      .map((at) => setTimeout(() => setNow(Date.now()), at - Date.now()));
     return () => {
       clearInterval(timer);
-      clearTimeout(opening);
+      edges.forEach(clearTimeout);
     };
   }, []);
-  const started = newYearBookingStarted(now);
+  const accepting = newYearAccepting(now);
+  const periodText = !newYearBookingStarted(now) ? NEW_YEAR_BOOKING_PERIOD_LABEL : newYearBookingClosed(now) ? NEW_YEAR_BOOKING_CLOSED_LABEL : '';
   useBackClose(true, onBack);
 
   const [trainNo, setTrainNo] = useState<number | null>(null);
@@ -125,7 +131,7 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
   };
 
   const openSeats = () => {
-    if (!train || !stop || !newYearBookingStarted(Date.now())) return;
+    if (!train || !stop || !newYearAccepting(Date.now())) return;
     if (!isLoggedIn) {
       onRequireLogin('特急券の予約・座席指定を確定するには、NIZAKI IDログインが必要です。');
       return;
@@ -135,8 +141,8 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
   };
 
   const confirmSeat = async ({ carNo, seatNo }: { carNo: number; seatNo: string }) => {
-    // 確定の直前にも、受付の時間内かを確かめる
-    if (!train || !stop || busy || !newYearBookingStarted(Date.now()) || newYearDeparted(stop.time, Date.now()) || blocked(train.name)) return;
+    // 確定の直前にも、受付の期間内かを確かめる
+    if (!train || !stop || busy || !newYearAccepting(Date.now()) || newYearDeparted(stop.time, Date.now()) || blocked(train.name)) return;
     const orderId = newOrderId();
     const count = Math.min(seatCountOf(seatNo), MAX_SEATS);
     const amount = newYearPrice(stop.station, seatType).total * count;
@@ -208,18 +214,18 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
         </div>
       </div>
 
-      {!started && <p className="text-center text-sm font-black text-[#5B21B6]">{NEW_YEAR_BOOKING_OPENS_LABEL}</p>}
+      {periodText && <p className="text-center text-sm font-black text-[#5B21B6]">{periodText}</p>}
 
       {NEW_YEAR_TRAINS.map((t) => {
         const open = openStops(t, now).length > 0;
-        const selected = started && open && t.no === trainNo;
+        const selected = accepting && open && t.no === trainNo;
         const first = t.stops[0];
         return (
           <div key={t.no} className={`bg-white rounded-2xl border ${selected ? 'border-[#5B21B6]' : 'border-[#E6E2EE]'}`}>
             <button
               type="button"
               aria-expanded={selected}
-              disabled={!started || !open}
+              disabled={!accepting || !open}
               onClick={() => selectTrain(t.no)}
               className={`w-full px-4 py-3 flex items-center gap-3 text-left cursor-pointer disabled:cursor-default ${open ? '' : 'opacity-45'}`}
             >
@@ -233,7 +239,7 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
                   {NEW_YEAR_DESTINATION} {t.arrival}
                 </span>
               </span>
-              {started && <ChevronDown className={`w-4 h-4 shrink-0 text-[#857D99] transition-transform ${selected ? 'rotate-180' : ''}`} />}
+              {accepting && <ChevronDown className={`w-4 h-4 shrink-0 text-[#857D99] transition-transform ${selected ? 'rotate-180' : ''}`} />}
             </button>
 
             {selected && stop && price && (
