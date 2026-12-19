@@ -9,7 +9,7 @@ import { EXPRESS_TYPES, expressSourceLines, findExpressTrips, getCachedLineData,
 import { departurePlatform, platformLabel } from './platform';
 import { getNotificationPermissionState, sendLocalPushNotification } from './pushNotification';
 import { isPushEnabled } from './notifySettings';
-import { formatSeats } from './seatUtils';
+import { formatSeats, shortTrainName } from './seatUtils';
 
 const SCAN_INTERVAL_MS = 30 * 1000;
 const NOTICE_SHOW_MS = 20 * 1000;
@@ -80,9 +80,9 @@ export const writeNotified = (orderId: string, keys: Set<string>) => {
   }
 };
 
-// 発車のリマインドの文(番線が分かるときは、座席の前に「2番線」を入れる)
-export const remindText = (r: { trainName: string; boarding: string; carNo: number; seatNo: string; platform?: string }, mins: number): string =>
-  `ご予約の${r.trainName}は、あと約${mins}分で${r.boarding}駅を発車します(${[platformLabel(r.platform), `${r.carNo}号車 ${formatSeats(r.seatNo)}`].filter((x) => x).join('・')})。`;
+// 発車のリマインドの文(画面の帯と端末の通知で同じ文。通知は、題が「発車のお知らせ」)。番線が分かるときは、後ろに「・2番線」を付ける
+export const remindText = (r: { trainName: string; platform?: string }, mins: number): string =>
+  [`${shortTrainName(r.trainName)} あと${mins}分`, platformLabel(r.platform)].filter((x) => x).join('・');
 
 // 予約から、ダイヤ上の列車を探す(特急の名前・乗る駅・降りる駅・日付から)
 export const resolveOrder = async (order: ActiveOrder): Promise<Resolved | null> => {

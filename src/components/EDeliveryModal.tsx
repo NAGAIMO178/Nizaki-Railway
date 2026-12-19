@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
-import { X, UtensilsCrossed, Check, ShoppingBag, AlertCircle, Tag } from 'lucide-react';
+import { X, Check, ChevronRight, AlertCircle } from 'lucide-react';
 import { EquipItem, ActiveOrder } from '../types';
-import { getSeatClassLabel, canOrderItem, canUseDelivery, getItemRestrictionLabel, effectiveAllocation, formatSeats, seatDisplayName, splitSeats, tapSeatAllocation, untapSeatAllocation } from '../utils/seatUtils';
-import { handleImageError } from '../utils/imageFallback';
+import { getSeatClassLabel, canOrderItem, canUseDelivery, getItemRestrictionLabel, effectiveAllocation, formatSeats, seatDisplayName, shortTrainName, splitSeats, tapSeatAllocation, untapSeatAllocation } from '../utils/seatUtils';
 import { NPointPayRow } from './NPointPayRow';
 import { exceedsOrderTotal, MAX_ORDER_TOTAL, withinLimits } from '../utils/cartLimits';
 import { isLaunched } from '../utils/launch';
@@ -52,11 +51,14 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
   const [couponCodeInput, setCouponCodeInput] = useState('');
   const [appliedDeliveryCoupon, setAppliedDeliveryCoupon] = useState<{ code: string; label: string; discount: number } | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
+  const [couponOpen, setCouponOpen] = useState(false); // クーポン欄を開いているか
 
   React.useEffect(() => {
     if (isOpen) {
       setCart(initialCart || {});
       setSeatAlloc({});
+      setCouponOpen(false);
+      setCouponError(null);
     }
   }, [isOpen, initialCart, activeOrder]);
 
@@ -224,6 +226,7 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
     setCompleted(null);
     setCart({});
     setAppliedDeliveryCoupon(null);
+    setCouponOpen(false);
     setUsePoints(false);
     onClose();
     onFinish?.();
@@ -239,25 +242,12 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-900/50 backdrop-blur-sm animate-fadeIn">
       <div className="bg-white text-[#221C35] w-full max-w-lg rounded-3xl border border-[#E6E2EE] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] pc:max-w-[640px] pc:max-h-[85vh]">
         {/* Modal Header */}
-        <div className="bg-gradient-to-r from-[#F5F2FA] via-[#EFE8FA] to-[#F5F2FA] p-4 border-b border-[#E6E2EE] flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#5B21B6] text-white flex items-center justify-center shrink-0 shadow-xs">
-              <UtensilsCrossed className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-[10px] text-[#5B21B6] font-extrabold uppercase tracking-wider whitespace-nowrap truncate">
-                E-DELIVERY （車内デリバリー）
-              </div>
-              <h3 className="text-sm sm:text-base font-black text-[#221C35] leading-tight line-clamp-2">
-                車内デリバリー注文の購入確定
-              </h3>
-            </div>
-          </div>
-
+        <div className="px-5 py-3 border-b border-[#E6E2EE] flex items-center justify-between shrink-0">
+          <h3 className="text-base font-black text-[#221C35]">注文の確認</h3>
           <button
             onClick={onClose}
             aria-label="閉じる"
-            className="p-2 rounded-full hover:bg-black/5 text-[#857D99] hover:text-[#221C35] transition-colors cursor-pointer shrink-0 ml-2"
+            className="p-2 -mr-2 rounded-full hover:bg-black/5 text-[#857D99] hover:text-[#221C35] transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -311,174 +301,42 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
                 </div>
               )}
 
-              {/* Step 1: Seat Info */}
-              <div className="bg-[#F9F8FD] p-4 rounded-2xl border border-[#E6E2EE] space-y-3">
-                <div className="font-extrabold text-[#5B21B6] flex items-center justify-between text-xs gap-2">
-                  <span className="whitespace-nowrap">① ご乗車・座席情報</span>
-                  {activeOrder ? (
-                    <span className="text-[10px] text-[#5B21B6] bg-[#EFE8FA] px-2 py-0.5 rounded border border-[#5B21B6]/20 font-bold whitespace-nowrap">
-                      予約連携済み
-                    </span>
+              {/* 列車・号車・座席は1行 */}
+              {activeOrder && (
+                <div className="text-sm font-bold text-[#221C35] break-words max-h-20 overflow-y-auto">
+                  {shortTrainName(activeOrder.trainName)} {activeOrder.carNo}号車 {formatSeats(activeOrder.seatNo)}
+                </div>
+              )}
+
+              {/* 注文済みの品(追加で注文するとき) */}
+              {activeOrder && activeOrder.items && activeOrder.items.length > 0 && (
+                <div className="space-y-1 text-[#6B6380]">
+                  <div className="text-[11px] font-bold">注文済み</div>
+                  {multiSeat ? (
+                    <DeliverySeatList order={activeOrder} />
                   ) : (
-                    <span className="text-[10px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-300 font-bold whitespace-nowrap">
-                      予約なし
-                    </span>
+                    activeOrder.items.map(({ item, quantity }) => (
+                      <div key={item.id} className="text-xs">
+                        {item.name} ×{quantity}
+                      </div>
+                    ))
                   )}
                 </div>
+              )}
 
-                <div className="grid grid-cols-1 gap-2.5">
-                  <div>
-                    <label className="text-[10px] font-bold text-[#6B6380] block mb-1 whitespace-nowrap">乗車列車</label>
-                    <input
-                      type="text"
-                      readOnly
-                      value={activeOrder ? activeOrder.trainName : '—'}
-                      className="w-full bg-white border border-[#D1C9E3] rounded-xl px-3 py-2 text-xs text-[#221C35] font-bold shadow-2xs"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="text-[10px] font-bold text-[#6B6380] block mb-1 whitespace-nowrap">号車</label>
-                      <input
-                        type="text"
-                        readOnly
-                        value={
-                          activeOrder
-                            ? `${activeOrder.carNo}号車 (${getSeatClassLabel(activeOrder.seatType)})`
-                            : '—'
-                        }
-                        className="w-full bg-white border border-[#D1C9E3] rounded-xl px-3 py-2 text-xs text-[#221C35] font-bold shadow-2xs"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-[10px] font-bold text-[#6B6380] block mb-1 whitespace-nowrap">座席番号</label>
-                      {multiSeat && activeOrder ? (
-                        <div className="w-full bg-white border border-[#D1C9E3] rounded-xl px-3 py-2 text-xs text-[#221C35] font-bold shadow-2xs break-words max-h-20 overflow-y-auto">
-                          {formatSeats(activeOrder.seatNo)}
-                        </div>
-                      ) : (
-                        <input
-                          type="text"
-                          readOnly
-                          value={activeOrder ? formatSeats(activeOrder.seatNo) : '—'}
-                          className="w-full bg-white border border-[#D1C9E3] rounded-xl px-3 py-2 text-xs text-[#221C35] font-bold shadow-2xs"
-                        />
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Step 2: Selected Items & Purchased Items Summary */}
-              <div className="space-y-3">
-                {/* 既存の購入済み商品リスト */}
-                {activeOrder && activeOrder.items && activeOrder.items.length > 0 && (
-                  <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3 space-y-2">
-                    <div className="font-extrabold text-[#065F46] flex items-center justify-between text-xs gap-2">
-                      <span className="flex items-center gap-1.5 whitespace-nowrap">
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        【購入済み】現在配送手配中の商品 ({activeOrder.items.reduce((s, i) => s + i.quantity, 0)}点)
+              {/* 今回注文する品 */}
+              {selectedItems.length > 0 && (
+                <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                  {selectedItems.map(({ item, quantity }) => (
+                    <div key={item.id} className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="min-w-0 font-bold text-[#221C35]">
+                        {item.name} ×{quantity}
                       </span>
-                      <span className="text-[10px] text-emerald-800 bg-emerald-100 font-bold px-2 py-0.5 rounded-md border border-emerald-300 whitespace-nowrap">
-                        注文確定済み
-                      </span>
+                      <span className="shrink-0 font-bold text-[#221C35] tabular-nums">¥{(item.price * quantity).toLocaleString()}</span>
                     </div>
-
-                    <div className="space-y-1.5">
-                      {activeOrder.items.map(({ item, quantity }) => (
-                        <div
-                          key={item.id}
-                          className="bg-white p-2.5 rounded-xl border border-emerald-200/80 flex items-center justify-between gap-2 shadow-2xs"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <img
-                              src={item.image}
-                              width={640}
-                              height={349}
-                              loading="lazy"
-                              decoding="async"
-                              alt=""
-                              referrerPolicy="no-referrer"
-                              className="w-10 h-10 object-cover rounded-lg shrink-0 border border-emerald-100 text-[0px]"
-                              onError={handleImageError}
-                            />
-                            <div className="min-w-0 flex-1">
-                              <div className="font-bold text-[#221C35] text-xs leading-snug truncate">{item.name}</div>
-                              <div className="text-emerald-700 font-mono font-black text-[11px]">
-                                ¥{item.price.toLocaleString()}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="bg-emerald-100 text-emerald-800 font-bold px-2.5 py-1 rounded-lg shrink-0 text-xs flex items-center gap-1 border border-emerald-300">
-                            <span className="text-[9px] text-emerald-700">購入数:</span>
-                            <span className="font-mono font-black">{quantity}個</span>
-                          </div>
-                        </div>
-                      ))}
-                      {multiSeat && <DeliverySeatList order={activeOrder} className="bg-white p-2.5 rounded-xl border border-emerald-200/80" />}
-                    </div>
-                  </div>
-                )}
-
-                {/* 今回追加する注文商品（デリバリータブで選択済みの商品） */}
-                <div className="space-y-2.5">
-                  <div className="font-extrabold text-[#221C35] flex items-center justify-between text-xs gap-2">
-                    <span className="whitespace-nowrap">
-                      {activeOrder && activeOrder.items && activeOrder.items.length > 0
-                        ? '② 今回追加するお弁当・商品（デリバリータブ選択分）'
-                        : '② ご注文商品（めぐシートの座席へお届け）'}
-                    </span>
-                    <span className="text-[10px] text-[#5B21B6] bg-[#EFE8FA] px-2 py-0.5 rounded font-bold whitespace-nowrap">
-                      保温パックでお届け
-                    </span>
-                  </div>
-
-                  {selectedItems.length > 0 ? (
-                    <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                      {selectedItems.map(({ item, quantity }) => (
-                        <div
-                          key={item.id}
-                          className="bg-white p-2.5 rounded-xl border border-[#D1C9E3] flex items-center justify-between gap-2 shadow-2xs"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                            <img
-                              src={item.image}
-                              width={640}
-                              height={349}
-                              loading="lazy"
-                              decoding="async"
-                              alt=""
-                              referrerPolicy="no-referrer"
-                              className="w-10 h-10 object-cover rounded-lg shrink-0 border border-[#E6E2EE] text-[0px]"
-                              onError={handleImageError}
-                            />
-                            <div className="min-w-0 flex-1">
-                              <div className="font-bold text-[#221C35] text-xs leading-snug truncate">{item.name}</div>
-                              <div className="text-[#5B21B6] font-mono font-black text-[11px]">
-                                ¥{item.price.toLocaleString()} × {quantity}個 = ¥{(item.price * quantity).toLocaleString()}
-                              </div>
-                            </div>
-                          </div>
-                          <span className="bg-[#EFE8FA] text-[#5B21B6] font-mono font-extrabold px-2 py-1 rounded-lg text-xs border border-[#5B21B6]/20 shrink-0">
-                            {quantity}点
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="bg-[#FAF9FC] border border-[#DDD6FE] rounded-2xl p-4 text-center space-y-2">
-                      <ShoppingBag className="w-7 h-7 text-[#5B21B6] mx-auto opacity-70" />
-                      <div className="font-extrabold text-xs text-[#221C35]">デリバリー商品が選択されていません</div>
-                      <p className="text-[11px] text-[#6B6380] leading-relaxed">
-                        商品は「エキップ（E-DELIVERY）」タブのカタログよりお選びいただけます。
-                      </p>
-                    </div>
-                  )}
+                  ))}
                 </div>
-              </div>
+              )}
 
               {/* 複数席: 商品ごとに、届ける席の札を選ぶ(先頭の席に、最初から全部入っている) */}
               {multiSeat && selectedItems.length > 0 && (
@@ -536,68 +394,61 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
                 </div>
               )}
 
-              {/* Coupon Section for Delivery */}
-              <div className="bg-[#F9F8FD] p-3.5 rounded-2xl border border-[#E6E2EE] space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="font-extrabold text-[#5B21B6] flex items-center gap-1.5">
-                    <Tag className="w-3.5 h-3.5" />
-                    <span>デリバリー割引クーポン</span>
-                  </div>
-                  {appliedDeliveryCoupon && (
-                    <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-md">
-                      {appliedDeliveryCoupon.discount}%OFF適用中
+              {/* クーポン(ふだんは閉じている。適用中は、コードと割引額を1行で出す) */}
+              {appliedDeliveryCoupon ? (
+                <div className="flex items-center justify-between gap-3 text-xs">
+                  <span className="min-w-0 font-bold text-emerald-700 flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      クーポン {appliedDeliveryCoupon.code}({appliedDeliveryCoupon.discount}%OFF) −¥{discountAmount.toLocaleString()}
                     </span>
-                  )}
+                  </span>
+                  <button type="button" onClick={() => setAppliedDeliveryCoupon(null)} className="shrink-0 py-1 px-2 -mr-2 font-bold text-[#6B6380] underline cursor-pointer">
+                    解除
+                  </button>
                 </div>
-
-                {appliedDeliveryCoupon ? (
-                  <div className="bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-xs font-black text-emerald-900 flex items-center gap-1">
-                        <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span>{appliedDeliveryCoupon.code}</span>
-                      </div>
-                      <div className="text-[11px] text-emerald-700 font-medium">
-                        {appliedDeliveryCoupon.label}（-¥{discountAmount.toLocaleString()}）
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setAppliedDeliveryCoupon(null)}
-                      className="p-1 rounded-lg text-emerald-700 hover:bg-emerald-100 transition-all cursor-pointer text-xs font-bold shrink-0"
-                    >
-                      解除
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-1">
+              ) : (
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    aria-expanded={couponOpen || !!couponError}
+                    onClick={() => {
+                      setCouponOpen(!(couponOpen || couponError));
+                      setCouponError(null);
+                    }}
+                    className="py-1 text-xs font-bold text-[#5B21B6] flex items-center gap-0.5 cursor-pointer"
+                  >
+                    <span>クーポンを使う</span>
+                    <ChevronRight className={`w-4 h-4 transition-transform ${couponOpen || couponError ? 'rotate-90' : ''}`} />
+                  </button>
+                  {(couponOpen || couponError) && (
                     <div className="flex items-center gap-1.5">
                       <input
                         type="text"
                         value={couponCodeInput}
                         onChange={(e) => {
                           setCouponCodeInput(e.target.value);
-                          if (couponError) setCouponError(null);
+                          if (couponError) {
+                            setCouponError(null);
+                            setCouponOpen(true);
+                          }
                         }}
                         placeholder="クーポンコードを入力"
-                        className="flex-1 bg-white border border-[#D1C9E3] rounded-xl px-3 py-1.5 text-xs font-mono font-bold text-[#221C35] focus:outline-none focus:border-[#5B21B6] placeholder:text-gray-400"
+                        aria-label="クーポンコード"
+                        className="flex-1 min-w-0 bg-white border border-[#D1C9E3] rounded-xl px-3 py-1.5 text-xs font-mono font-bold text-[#221C35] focus:outline-none focus:border-[#5B21B6] placeholder:text-gray-400"
                       />
                       <button
                         type="button"
                         onClick={handleApplyCoupon}
-                        className="bg-[#5B21B6] hover:bg-[#4C1D95] text-white text-xs font-bold px-3 py-1.5 rounded-xl transition-all cursor-pointer shrink-0 shadow-2xs"
+                        className="bg-[#5B21B6] hover:bg-[#4C1D95] text-white text-xs font-bold px-3 py-1.5 rounded-xl transition-all cursor-pointer shrink-0"
                       >
                         適用
                       </button>
                     </div>
-                    {couponError && (
-                      <div className="text-[10px] font-bold text-rose-600 px-1">
-                        {couponError}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
+                  )}
+                  {couponError && <div className="text-[10px] font-bold text-rose-600 px-1">{couponError}</div>}
+                </div>
+              )}
 
               {/* N-POINTで払う */}
               {canUsePoints && finalTotalPrice > 0 && (
@@ -628,50 +479,25 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
                 </div>
               )}
 
-              {/* Step 3: Total & Order Submit Button */}
-              <div className="pt-3 border-t border-[#E6E2EE] flex items-center justify-between gap-3 text-xs sm:text-sm">
-                <div className="shrink-0">
-                  <div className="text-[10px] font-bold text-[#6B6380] whitespace-nowrap">
-                    {activeOrder && activeOrder.items && activeOrder.items.length > 0
-                      ? '今回追加のお支払い額'
-                      : 'お支払い合計 (N-POINT対象)'}
-                  </div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-xl sm:text-2xl font-black text-[#5B21B6] font-mono whitespace-nowrap">
-                      ¥{(finalTotalPrice - pointsToUse).toLocaleString()}
-                    </span>
-                    {discountAmount > 0 && (
-                      <span className="text-xs text-gray-400 line-through font-mono">
-                        ¥{rawTotalPrice.toLocaleString()}
-                      </span>
-                    )}
-                  </div>
-                  {pointsToUse > 0 && (
-                    <div className="text-[10px] font-bold text-emerald-600 font-mono">N-POINT利用 -¥{pointsToUse.toLocaleString()}</div>
-                  )}
-                </div>
-
+              {/* 確定ボタン(幅いっぱい。金額は、ボタンの中) */}
+              <div className="space-y-1.5">
+                {pointsToUse > 0 && <div className="text-right text-[11px] font-bold text-emerald-600 tabular-nums">N-POINT利用 −¥{pointsToUse.toLocaleString()}</div>}
                 <button
                   type="submit"
                   disabled={selectedItems.length === 0 || isNotMegu || hasNoOrder || hasBlockedItems || overOrderTotal || spending}
-                  className="bg-[#5B21B6] hover:bg-[#4C1D95] disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm py-3 px-5 rounded-xl shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all whitespace-nowrap shrink-0"
+                  className="w-full bg-[#5B21B6] hover:bg-[#4C1D95] disabled:opacity-40 text-white font-black text-base py-3.5 px-4 rounded-xl shadow-md cursor-pointer transition-all"
                 >
-                  <ShoppingBag className="w-4 h-4 text-white shrink-0" />
-                  <span className="whitespace-nowrap">
-                    {isNotMegu
-                      ? 'めぐシート以外は注文できません'
-                      : hasNoOrder
-                      ? 'めぐシートの予約が必要'
-                      : hasBlockedItems
-                      ? '注文できない商品があります'
-                      : overOrderTotal
-                      ? '上限を超えるため注文できません'
-                      : selectedItems.length === 0
-                      ? '商品を選択してください'
-                      : activeOrder && activeOrder.items && activeOrder.items.length > 0
-                      ? '追加注文を確定する'
-                      : 'デリバリーの購入を確定する'}
-                  </span>
+                  {isNotMegu
+                    ? 'めぐシート以外は注文できません'
+                    : hasNoOrder
+                    ? 'めぐシートの予約が必要'
+                    : hasBlockedItems
+                    ? '注文できない商品があります'
+                    : overOrderTotal
+                    ? '上限を超えるため注文できません'
+                    : selectedItems.length === 0
+                    ? '商品を選択してください'
+                    : `¥${(finalTotalPrice - pointsToUse).toLocaleString()} で${activeOrder && activeOrder.items && activeOrder.items.length > 0 ? '追加注文する' : '注文する'}`}
                 </button>
               </div>
           </form>
