@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { ShoppingBag } from 'lucide-react';
 import { PhoneContainer } from './components/PhoneContainer';
 import { Header } from './components/Header';
 import { StatusCard } from './components/StatusCard';
@@ -31,6 +30,9 @@ import { fetchAndCacheTicket, summarizeTicket, TicketSummary } from './utils/tic
 import { calcDeliveryAddPoints, calcReservationPoints } from './utils/points';
 import LaunchCountdown from './components/LaunchCountdown';
 import { useCloudAccount } from './utils/useCloudAccount';
+import { DailyStationEntry } from './components/DailyStationEntry';
+import { DAILY_STATION_OPENED_KEY, dailyDot, useJstToday } from './utils/dailyStation';
+import { safeStorage } from './utils/safeStorage';
 import { joinEventTare, rewardIdFromTitle } from './utils/cloudAccount';
 import { clearMemberDataFromDevice } from './utils/memberData';
 import { sendReservationWithRetry } from './utils/reservationSync';
@@ -53,6 +55,7 @@ const EquipTab = lazyScreen<typeof import('./components/EquipTab').EquipTab>(() 
 const EventsTab = lazyScreen<typeof import('./components/EventsTab').EventsTab>(() => import('./components/EventsTab'), 'EventsTab');
 const SettingsTab = lazyScreen<typeof import('./components/SettingsTab').SettingsTab>(() => import('./components/SettingsTab'), 'SettingsTab');
 const EventTarePage = lazyScreen<typeof import('./components/EventTarePage').EventTarePage>(() => import('./components/EventTarePage'), 'EventTarePage');
+const DailyStationPage = lazyScreen<typeof import('./components/DailyStationPage').DailyStationPage>(() => import('./components/DailyStationPage'), 'DailyStationPage');
 const EDeliveryModal = lazyScreen<typeof import('./components/EDeliveryModal').EDeliveryModal>(() => import('./components/EDeliveryModal'), 'EDeliveryModal');
 const NPointModal = lazyScreen<typeof import('./components/NPointModal').NPointModal>(() => import('./components/NPointModal'), 'NPointModal');
 const RouteMapModal = lazyScreen<typeof import('./components/RouteMapModal').RouteMapModal>(() => import('./components/RouteMapModal'), 'RouteMapModal');
@@ -88,7 +91,7 @@ export default function App() {
 
   // ホームを出したあと、手が空いたときに、ほかの画面を裏で読み込んでおく(開いたときに待たずに出る)。管理者画面とミステリーは、使う人が少ないので、先読みしない
   React.useEffect(
-    () => prefetchScreens([ReservationTab, EventsTab, TimetableTab, TrainLocationTab, EquipTab, SettingsTab, LoginModal, MyPageModal, NPointModal, RouteMapModal, EDeliveryModal, isLaunched() ? TicketQRModal : QRCodeModal]),
+    () => prefetchScreens([ReservationTab, EventsTab, TimetableTab, TrainLocationTab, EquipTab, SettingsTab, LoginModal, MyPageModal, NPointModal, RouteMapModal, EDeliveryModal, DailyStationPage, isLaunched() ? TicketQRModal : QRCodeModal]),
     [],
   );
   // 予約タブの中の切り替え(特急券・座席 / デリバリー)と、ヘッダーのメニュー
@@ -889,6 +892,17 @@ export default function App() {
     }
   };
 
+  // 今日の一駅
+  const today = useJstToday();
+  const [dailyStationOpen, setDailyStationOpen] = useState(false);
+  const [dailyOpenedDate, setDailyOpenedDate] = useState(() => safeStorage.getItem(DAILY_STATION_OPENED_KEY));
+  const dailyStationDot = dailyDot({ member: cloudOn, daily: cloud.account?.dailyStation, today, openedDate: dailyOpenedDate });
+  const openDailyStation = () => {
+    safeStorage.setItem(DAILY_STATION_OPENED_KEY, today);
+    setDailyOpenedDate(today);
+    setDailyStationOpen(true);
+  };
+
   // ヘッダーの「神埼線アプリ」: 開いているモーダルを閉じて、ホームへ
   const goHome = () => {
     setIsMenuOpen(false);
@@ -902,6 +916,7 @@ export default function App() {
     setIsRouteMapModalOpen(false);
     setIsQRCodeModalOpen(false);
     setIsMyPageOpen(false);
+    setDailyStationOpen(false);
     setActiveTab('home');
   };
 
@@ -978,6 +993,9 @@ export default function App() {
       <main className="flex-1 w-full bg-[#F4F3F8] text-[#221C35] overflow-y-auto pc:overflow-y-visible">
         {activeTab === 'home' && (
           <div className="max-w-md mx-auto px-4 py-4 pb-24 space-y-3.5 animate-fadeIn">
+            {/* 今日の一駅(入口はここだけ) */}
+            <DailyStationEntry today={today} dot={dailyStationDot} onOpen={openDailyStation} />
+
             {/* 1. Top Operation Status Area (運行情報) */}
             <StatusCard
               lines={MOCK_LINES}
@@ -994,21 +1012,7 @@ export default function App() {
               }}
             />
 
-            {/* 3. Bottom Single Button: Brand Deep Purple Delivery Order Button */}
-            <div className="pt-2">
-              <button
-                onClick={() => {
-                  setReservationView('delivery');
-                  setActiveTab('reservation');
-                }}
-                className="w-full py-3.5 px-6 rounded-xl bg-[#5B21B6] hover:bg-[#4C1D95] text-white font-bold text-sm shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <ShoppingBag className="w-4 h-4 text-white" />
-                <span>デリバリー注文</span>
-              </button>
-            </div>
-
-            {/* 4. マイ駅登録 (設置: デリバリー注文の下) */}
+            {/* 3. マイ駅登録 */}
             <MyStationRegisterCard
               registeredStations={registeredStations}
               onUpdateRegisteredStations={setRegisteredStations}
@@ -1254,6 +1258,22 @@ export default function App() {
           )}
         </LazyOnOpen>
       )}
+
+      {/* 今日の一駅 */}
+      <LazyOnOpen open={dailyStationOpen}>
+        {dailyStationOpen && (
+          <DailyStationPage
+            today={today}
+            member={cloudOn}
+            ready={cloud.ready}
+            error={cloud.error}
+            daily={cloud.account?.dailyStation}
+            onClaim={cloud.claimDailyStation}
+            onRequireLogin={handleRequireLogin}
+            onClose={() => setDailyStationOpen(false)}
+          />
+        )}
+      </LazyOnOpen>
 
       {/* Interactive Modals */}
       <LazyOnOpen open={isEDeliveryModalOpen}>

@@ -9,6 +9,7 @@ import { createSyncGate } from './syncGate';
 import {
   CloudAccount,
   MysteryProgress,
+  claimDailyStationApi,
   collectLocalData,
   earnEventReward,
   mergeMysteryProgress,
@@ -33,6 +34,8 @@ export interface CloudApi {
   // 受け取れたか(added)と、付いたポイント。通信できなかったときは null
   earnEvent: (rewardId: string) => Promise<{ added: boolean; points: number } | null>;
   redeemCode: (code: string) => Promise<{ ok: boolean; message: string }>;
+  // 「今日の一駅」の10ptを受け取る。受け取り済み(別の端末を含む)でも ok: true
+  claimDailyStation: () => Promise<{ ok: boolean; message?: string }>;
   // 予約の支払いに使う(予約を確定する前に呼ぶ)。使えなかったときは、ok: false と、理由
   spendPoints: (orderId: string, points: number, title: string) => Promise<{ ok: boolean; message: string }>;
   markCouponUsed: (code: string) => void;
@@ -197,6 +200,28 @@ export function useCloudAccount(user: UserProfile | null): CloudApi {
     [refresh, gate]
   );
 
+  const claimDailyStation = useCallback(async () => {
+    const failed = { ok: false, message: '通信できませんでした。しばらくしてからもう一度お試しください。' };
+    if (!(await gate.ensure())) return failed;
+    const t = tokenRef.current;
+    if (!t) return { ok: false, message: 'ログインしてください。' };
+    try {
+      const r = await claimDailyStationApi(t);
+      if (!r.ok) return r;
+      // 残高と、受け取り済みの印を、すぐ画面に反映して、全体の同期は裏で行う
+      setAccount((prev) => {
+        if (!prev) return prev;
+        const next = { ...prev, balance: r.balance, dailyStation: { date: r.date, claimed: true } };
+        if (memberRef.current) writeCache(memberRef.current, next);
+        return next;
+      });
+      void refresh();
+      return { ok: true };
+    } catch {
+      return failed;
+    }
+  }, [refresh, gate]);
+
   const spendPoints = useCallback(
     async (orderId: string, points: number, title: string) => {
       const failed = { ok: false, message: '通信できませんでした。しばらくしてからもう一度お試しください。' };
@@ -261,5 +286,5 @@ export function useCloudAccount(user: UserProfile | null): CloudApi {
     }, 600);
   }, [gate]);
 
-  return { active, ready, error, account, refresh, earnEvent, redeemCode, spendPoints, markCouponUsed, pushMystery };
+  return { active, ready, error, account, refresh, earnEvent, redeemCode, claimDailyStation, spendPoints, markCouponUsed, pushMystery };
 }
