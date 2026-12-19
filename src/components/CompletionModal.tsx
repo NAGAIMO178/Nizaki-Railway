@@ -14,10 +14,11 @@ interface CompletionModalProps {
   buttonLabel: string;
   onClose: () => void;
   secondary?: { label: string; onClick: () => void }; // 主ボタンの上に出す、副ボタン
+  children?: React.ReactNode; // 明細の下に足す中身
 }
 
 // 予約完了・デリバリー完了で使う、同じ作りの画面
-export const CompletionModal: React.FC<CompletionModalProps> = ({ title, orderId, rows, buttonLabel, onClose, secondary }) => {
+export const CompletionModal: React.FC<CompletionModalProps> = ({ title, orderId, rows, buttonLabel, onClose, secondary, children }) => {
   useBackClose(true, onClose); // 出ているあいだ、「戻る」で閉じる
   return (
   <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fadeIn" role="dialog" aria-modal="true" aria-label={title}>
@@ -39,6 +40,8 @@ export const CompletionModal: React.FC<CompletionModalProps> = ({ title, orderId
           </div>
         ))}
       </div>
+
+      {children && <div className="mt-4">{children}</div>}
 
       {secondary && (
         <button

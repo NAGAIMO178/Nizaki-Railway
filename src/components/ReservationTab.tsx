@@ -44,6 +44,7 @@ import { isLaunched } from '../utils/launch';
 import { TicketSummary, reservationRibbon } from '../utils/ticketApi';
 import { calculateFare } from '../utils/fare';
 import { CompletionModal } from './CompletionModal';
+import { NewYearStampQrButton } from './NewYearStampQr';
 import { calcCancelPenalty } from '../utils/cancelPenalty';
 import { pickCurrentTrip, trainEnded } from '../utils/reservationTrain';
 import { resolveOrder } from '../utils/useReservationWatcher';
@@ -706,6 +707,7 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
                     )}
                   </div>
                 )}
+                {isNewYearTrain(activeOrder.trainName) && <NewYearStampQrButton />}
                 {canAddOrder && (
                   <button
                     type="button"

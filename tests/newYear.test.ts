@@ -11,6 +11,8 @@ vi.mock('../src/utils/accountApi', () => ({ callGas: vi.fn(async () => ({ status
 import { HatsuhinodePage } from '../src/components/HatsuhinodePage';
 import { ReservationTab } from '../src/components/ReservationTab';
 import { EventsTab } from '../src/components/EventsTab';
+import { CompletionModal } from '../src/components/CompletionModal';
+import { NewYearStampQr } from '../src/components/NewYearStampQr';
 import {
   findNewYearTrain,
   isNewYearTrain,
@@ -236,6 +238,29 @@ describe('画面', () => {
     for (const word of ['臨時特急 初日の出1号', '1月1日', '03:10', '05:40', '宇都宮', '大洗', '150']) expect(html).toContain(word);
     expect(html).not.toContain('お弁当を注文');
     expect(html).not.toContain('番線');
+    expect(html).toContain('記念スタンプ(LINE)'); // 記念スタンプのQRを開き直すボタン
+    expect(html).not.toContain('newyear-stamp-qr.png'); // 押すまでは、出さない
+  });
+  it('記念スタンプのボタンは、ほかの列車の予約と、予約が無いとき(取消後)には出さない', () => {
+    const other = { ...order, trainName: '特急めぐり 1号', reservedDate: '2026-12-25' };
+    for (const o of [other, null]) {
+      const html = renderToStaticMarkup(
+        React.createElement(ReservationTab, { activeOrder: o, orders: o ? [o] : [], onOpenDeliveryCatalog: noop, onConfirmOrder: noop, onCancelOrder: noop }),
+      );
+      expect(html).not.toContain('記念スタンプ');
+    }
+  });
+  it('記念スタンプは、見出し・QR・読み取り方の1文だけ。完了画面の明細の下に入る', () => {
+    const qr = renderToStaticMarkup(React.createElement(NewYearStampQr));
+    expect(qr.replace(/<[^>]+>/g, '|').split('|').filter(Boolean)).toEqual(['記念スタンプ(LINE)', 'パソコンで表示して、スマホのカメラで読み取るのがおすすめです。']);
+    expect(qr).toContain('newyear-stamp-qr.png');
+    const png = fs.readFileSync(path.resolve(__dirname, '..', 'public', 'newyear-stamp-qr.png'));
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([800, 800]); // 下の帯を切り落とした正方形
+    const done = renderToStaticMarkup(
+      React.createElement(CompletionModal, { title: '予約しました', orderId: 'EQ-1', rows: [{ label: '座席', value: '2号車 1A' }], buttonLabel: '予約内容を確認する', onClose: noop, children: React.createElement(NewYearStampQr) }),
+    );
+    expect(done.indexOf('<img')).toBeGreaterThan(done.indexOf('2号車 1A'));
+    expect(done.indexOf('<img')).toBeLessThan(done.indexOf('予約内容を確認する'));
   });
 });
 

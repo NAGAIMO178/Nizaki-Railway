@@ -28,6 +28,7 @@ import { useBackClose } from '../utils/backClose';
 import { SeatSelectionModal } from './SeatSelectionModal';
 import { NPointPayRow } from './NPointPayRow';
 import { CompletionModal } from './CompletionModal';
+import { NewYearStampQr } from './NewYearStampQr';
 
 interface HatsuhinodePageProps {
   onBack: () => void;
@@ -399,7 +400,9 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
             { label: '区間', value: `${done.boardingStation} → ${done.destinationStation}` },
             { label: '座席', value: `${done.carNo}号車 ${formatSeats(done.seatNo)}` },
           ]}
-        />
+        >
+          <NewYearStampQr />
+        </CompletionModal>
       )}
     </div>
   );
