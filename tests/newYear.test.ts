@@ -193,6 +193,9 @@ describe('画面', () => {
     expect(html.match(/disabled=""/g)).toHaveLength(NEW_YEAR_TRAINS.length);
     expect(html).not.toContain('座席を選んで予約する');
   });
+  it('見出しに、行き先と日の出の時刻', () => {
+    expect(pageAt('2026-12-20T10:00:00+09:00')).toContain('1月1日 大洗行き・日の出 6:48');
+  });
   it('10:00から、列車を開ける', () => {
     const html = pageAt('2026-12-20T10:00:00+09:00');
     expect(html).not.toContain('受付開始');
