@@ -38,6 +38,7 @@ export interface CloudAccount {
   eventTareCleared: boolean; // 公開記念イベントのごほうびを受け取り済みか(サーバーが決める)
   eventTareJoinedAt: number | null; // 公開記念イベントに参加した時刻(ミリ秒。サーバーの時刻。未参加は null)
   dailyStation?: DailyStationStatus; // 「今日の一駅」を今日受け取ったか(対応前のサーバーは返さない)
+  dailyStationDates?: string[]; // 「今日の一駅」を受け取った日の一覧(対応前のサーバーは返さない)
   mystery: MysteryProgress;
   orders: OrderHistoryItem[];
   rides: RideRecord[];
@@ -175,6 +176,7 @@ interface RawAccount {
   eventTareCleared?: boolean;
   eventTareJoinedAt?: number | null;
   dailyStation?: DailyStationStatus;
+  dailyStationDates?: string[];
   mystery: MysteryProgress;
   orders: OrderHistoryItem[];
   rides?: RideRecord[];
@@ -208,6 +210,7 @@ const toAccount = (raw: RawAccount): CloudAccount => ({
   eventTareCleared: raw.eventTareCleared ?? false,
   eventTareJoinedAt: typeof raw.eventTareJoinedAt === 'number' && raw.eventTareJoinedAt > 0 ? raw.eventTareJoinedAt : null,
   dailyStation: raw.dailyStation && typeof raw.dailyStation.date === 'string' ? { date: raw.dailyStation.date, claimed: !!raw.dailyStation.claimed } : undefined,
+  dailyStationDates: Array.isArray(raw.dailyStationDates) ? raw.dailyStationDates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) : undefined,
   mystery: raw.mystery,
   orders: raw.orders,
   rides: raw.rides ?? [],

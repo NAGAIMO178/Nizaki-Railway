@@ -216,7 +216,13 @@ export function useCloudAccount(user: UserProfile | null): CloudApi {
       // 残高と、受け取り済みの印を、すぐ画面に反映して、全体の同期は裏で行う
       setAccount((prev) => {
         if (!prev) return prev;
-        const next = { ...prev, balance: r.balance, dailyStation: { date: r.date, claimed: true } };
+        const dates = prev.dailyStationDates; // 受け取った駅は、すぐ「訪れた駅」に数える
+        const next = {
+          ...prev,
+          balance: r.balance,
+          dailyStation: { date: r.date, claimed: true },
+          dailyStationDates: dates && !dates.includes(r.date) ? [...dates, r.date] : dates,
+        };
         if (memberRef.current) writeCache(memberRef.current, next);
         return next;
       });
