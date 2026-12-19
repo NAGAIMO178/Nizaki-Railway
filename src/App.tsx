@@ -37,10 +37,11 @@ import { latestSessionToken, onSessionExpired } from './utils/sessionToken';
 import { joinEventTare, rewardIdFromTitle } from './utils/cloudAccount';
 import { clearMemberDataFromDevice } from './utils/memberData';
 import { sendReservationWithRetry } from './utils/reservationSync';
-import { buildReservationOrder, orderSignature, refusalOf, RULE_MESSAGES, fetchMyReservations, hasReachedOrderLimit, hasSameTrainOrder, orderLimitFor, pickReservationsToImport, serverReservationToOrder, type RuleRefusal, type ServerReservation } from './utils/reservationRules';
+import { buildReservationOrder, orderSignature, refusalOf, RULE_MESSAGES, fetchMyReservations, hasReachedOrderLimit, hasSameTrainOrder, orderLimitFor, MAX_ORDERS_PER_MEMBER, pickReservationsToImport, serverReservationToOrder, type RuleRefusal, type ServerReservation } from './utils/reservationRules';
 import { useDelayNotifyLines, useDelayNotifyMode } from './utils/delayNotifySettings';
 import { useDelayWatcher } from './utils/useDelayWatcher';
-import { newYearOpen } from './utils/newYearTrain';
+import { isNewYearTrain, newYearOpen } from './utils/newYearTrain';
+import { releaseTrialSeats } from './utils/trialSeats';
 import { useReservationWatcher } from './utils/useReservationWatcher';
 import { computeMileage, Mileage } from './utils/mileage';
 import { readEventProgress, setEventCleared } from './utils/eventTare';
@@ -827,6 +828,9 @@ export default function App() {
       if (noneLeft) writeStoredOrders(localStorage, ownerEmail, []);
     } catch (e) {}
 
+    // お試し会員の初日の出号は、サーバーで押さえた席を返す
+    if (cancelId && !sessionToken && isNewYearTrain(target?.trainName)) void releaseTrialSeats(cancelId);
+
     if (cancelId && sessionToken) {
       const onCloud = cloudOnRef.current;
       callGas('cancelReservation', { sessionToken, orderId: cancelId, ...(onCloud ? { awardPoints: true } : {}) })
@@ -1184,8 +1188,10 @@ export default function App() {
                     setActiveTab('reservation');
                   }}
                   orders={orders}
-                  orderLimit={orderLimitFor(rulesOnServer)}
-                  maxOrders={orderLimitFor(isLaunched() && !!sessionToken)}
+                  // お試し会員の初日の出号は、サーバーの決まり(2列車まで)に合わせて、2件まで
+                  orderLimit={sessionToken ? orderLimitFor(rulesOnServer) : MAX_ORDERS_PER_MEMBER}
+                  maxOrders={sessionToken ? orderLimitFor(isLaunched()) : MAX_ORDERS_PER_MEMBER}
+                  trial={!sessionToken}
                   serverChecking={cloudOn && !cloud.ready && !cloud.error}
                   isLoggedIn={isLoggedIn}
                   onRequireLogin={handleRequireLogin}

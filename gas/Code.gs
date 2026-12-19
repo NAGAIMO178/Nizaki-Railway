@@ -202,6 +202,13 @@ function doPost(e) {
     if (json.action === 'getOccupiedSeats') {
       return handleGetOccupiedSeats(json.date, json.trainName, json.carNo);
     }
+    // 初日の出号の、お試し会員(ログインなし)の席を押さえる・返す。受け付けるのは、決まった5本・受付の期間だけ
+    if (json.action === 'holdTrialSeats') {
+      return handleHoldTrialSeats(json);
+    }
+    if (json.action === 'releaseTrialSeats') {
+      return handleReleaseTrialSeats(json.deviceId, json.receipt);
+    }
 
     // ①.66 ご意見・不具合(アプリのフォーム)。送るのは、ログインなしでできる。管理用は、サーバー側で、管理トークンを確かめる
     if (json.action === 'submitFeedback') {
@@ -956,6 +963,13 @@ function handleGetOccupiedSeats(date, trainName, carNo) {
         });
       }
     }
+    // 初日の出号は、お試し会員が押さえた席も(端末番号は返さない)
+    if (isNewYearRide(d, train)) {
+      readTrialRows().forEach(function (t) {
+        if (t.train !== train || t.car !== car) return;
+        t.seats.forEach(function (seat) { seats.push({ seat: seat, from: null, to: null }); });
+      });
+    }
     try {
       cache.put(key, JSON.stringify(seats), OCCUPIED_CACHE_SECONDS);
     } catch (ignored) {
@@ -964,6 +978,149 @@ function handleGetOccupiedSeats(date, trainName, carNo) {
     return createJsonResponse({ status: 'success', seats: seats });
   } catch (err) {
     return internalErrorResponse('getOccupiedSeats', err);
+  }
+}
+
+// ---- 初日の出号の、お試し会員(ログインなし)の席 ----
+// 会員の予約の台帳・ポイントには混ぜず、別のシートに置く。残すのは、下の6列だけ(名前などは、受け取らない)。
+// 席を手で空けるときは、このシートの行を消す(30秒ほどで反映)。
+const SHEET_TRIAL_SEATS = 'お試し予約席';
+const TRIAL_SEAT_HEADERS = ['日時', '列車名', '号車', '席', '端末番号', '控え番号'];
+const NEW_YEAR_DATE = '2027-01-01';
+const NEW_YEAR_TRAIN_NAMES = [1, 3, 5, 7, 9].map(function (n) { return '臨時特急 初日の出' + n + '号'; });
+const TRIAL_OPENS_AT = '2026-12-20T10:00:00+09:00';
+const TRIAL_CLOSES_AT = '2026-12-30T00:00:00+09:00'; // 12/29の23:59まで
+// 1端末が、いま押さえていられる数(取り消すと戻る)
+const TRIAL_MAX_TRAINS = 2;
+const TRIAL_MAX_SEATS_PER_TRAIN = 6;
+const TRIAL_MAX_SEATS = 12;
+
+function isNewYearRide(date, trainName) {
+  return date === NEW_YEAR_DATE && NEW_YEAR_TRAIN_NAMES.indexOf(trainName) !== -1;
+}
+
+// 1号車は 1〜8列の A〜C、2〜6号車は 1〜10列の A〜D
+function isNewYearSeat(carNo, seat) {
+  const m = /^([1-9]|10)([A-D])$/.exec(seat);
+  if (!m) return false;
+  return carNo === 1 ? Number(m[1]) <= 8 && m[2] !== 'D' : true;
+}
+
+function readTrialRows() {
+  const sheet = getDataSpreadsheet().getSheetByName(SHEET_TRIAL_SEATS);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return sheet.getDataRange().getValues().slice(1).map(function (r, i) {
+    return { row: i + 2, train: String(r[1]), car: Number(r[2]), seats: seatList(r[3]), device: String(r[4]), receipt: String(r[5]) };
+  });
+}
+
+function trialSeatsOverlap(rows, trainName, carNo, seats) {
+  return rows.some(function (t) {
+    return t.train === trainName && t.car === carNo && seats.some(function (x) { return t.seats.indexOf(x) !== -1; });
+  });
+}
+
+// 会員の予約が、お試し会員の席と重なるか(呼ぶ側が、ロックを持っていること)
+function hasTrialSeatConflict(values) {
+  if (!isNewYearRide(values['予約日'], values['列車名'])) return false;
+  return trialSeatsOverlap(readTrialRows(), values['列車名'], Number(values['号車']), seatList(values['座席番号']));
+}
+
+function clearOccupiedCache(trainName, carNo) {
+  try {
+    CacheService.getScriptCache().remove('occupied_' + NEW_YEAR_DATE + '|' + trainName + '|' + carNo);
+  } catch (ignored) {
+    // 消せなくても、30秒で切れる
+  }
+}
+
+function trialError(code, message) {
+  return createJsonResponse({ status: 'error', code: code, message: message });
+}
+
+function handleHoldTrialSeats(json) {
+  const deviceId = String(json.deviceId || '');
+  const receipt = String(json.receipt || '');
+  const train = String(json.trainName || '');
+  const car = Number(json.carNo);
+  const seats = String(json.seatNo || '').slice(0, 60).split(',').map(function (v) { return v.trim(); });
+  if (
+    !/^[A-Za-z0-9-]{16,64}$/.test(deviceId) || !/^[A-Za-z0-9-]{3,40}$/.test(receipt) ||
+    !isNewYearRide(json.date, train) || [1, 2, 3, 4, 5, 6].indexOf(car) === -1 ||
+    seats.length > TRIAL_MAX_SEATS_PER_TRAIN ||
+    !seats.every(function (x, i) { return isNewYearSeat(car, x) && seats.indexOf(x) === i; })
+  ) {
+    return trialError('invalid', '予約内容が正しくありません。');
+  }
+  const now = new Date().getTime();
+  if (now < Date.parse(TRIAL_OPENS_AT) || now >= Date.parse(TRIAL_CLOSES_AT)) return trialError('closed', '受付の時間外です。');
+
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+  } catch (err) {
+    return trialError('busy', '混み合っています。しばらくしてからもう一度お試しください。');
+  }
+  try {
+    const rows = readTrialRows();
+    const same = rows.filter(function (t) { return t.receipt === receipt; });
+    if (same.length > 0) {
+      // 同じ中身の送り直しは、成功にする
+      const t = same[0];
+      return t.device === deviceId && t.train === train && t.car === car && t.seats.join(',') === seats.join(',')
+        ? createJsonResponse({ status: 'success' })
+        : trialError('invalid', '予約内容が正しくありません。');
+    }
+
+    const mine = rows.filter(function (t) { return t.device === deviceId; });
+    const count = function (list) { return list.reduce(function (n, t) { return n + t.seats.length; }, 0); };
+    const trains = mine.map(function (t) { return t.train; }).filter(function (v, i, all) { return all.indexOf(v) === i; });
+    if (trains.indexOf(train) === -1 && trains.length >= TRIAL_MAX_TRAINS) {
+      return trialError('trial_limit', 'お試しの予約は、' + TRIAL_MAX_TRAINS + '列車までです。');
+    }
+    if (count(mine.filter(function (t) { return t.train === train; })) + seats.length > TRIAL_MAX_SEATS_PER_TRAIN) {
+      return trialError('trial_limit', 'お試しの予約は、1列車' + TRIAL_MAX_SEATS_PER_TRAIN + '席までです。');
+    }
+    if (count(mine) + seats.length > TRIAL_MAX_SEATS) {
+      return trialError('trial_limit', 'お試しの予約は、合計' + TRIAL_MAX_SEATS + '席までです。');
+    }
+
+    const members = getDataSpreadsheet().getSheetByName(SHEET_RESERVATIONS);
+    const data = members && members.getLastRow() >= 2 ? members.getDataRange().getValues() : null;
+    const values = { '座席番号': seats.join(','), '予約日': NEW_YEAR_DATE, '列車名': train, '号車': car };
+    if (trialSeatsOverlap(rows, train, car, seats) || (data && hasSeatConflict(data[0], data, '', values, seatRange('', '')))) {
+      return trialError('seat_taken', 'その座席は、すでに予約されています。');
+    }
+
+    const sheet = getOrCreateSheetWithHeaders(SHEET_TRIAL_SEATS, TRIAL_SEAT_HEADERS, [1, 4, 5, 6]);
+    sheet.appendRow([nowText(), train, car, seats.join(','), sheetSafe(deviceId), sheetSafe(receipt)]);
+    clearOccupiedCache(train, car);
+    return createJsonResponse({ status: 'success' });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// 端末番号と控え番号の両方が合う行だけを、消す
+function handleReleaseTrialSeats(deviceId, receipt) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+  } catch (err) {
+    return trialError('busy', '混み合っています。しばらくしてからもう一度お試しください。');
+  }
+  try {
+    const found = readTrialRows().filter(function (t) { return t.device === String(deviceId || '') && t.receipt === String(receipt || ''); });
+    if (found.length > 0) {
+      const sheet = getDataSpreadsheet().getSheetByName(SHEET_TRIAL_SEATS);
+      found.slice().reverse().forEach(function (t) {
+        sheet.deleteRow(t.row);
+        clearOccupiedCache(t.train, t.car);
+      });
+    }
+    return createJsonResponse({ status: 'success' });
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -1059,7 +1216,7 @@ function handleCreateReservation(sessionToken, order, awardPoints) {
     }
 
     // 公開後のアプリ: 同じ席の、重なる区間の予約は断る(ほかの会員も含む。自分の予約番号の更新は、自分の行を除いて調べる)
-    if (awardPoints && ENFORCE_SEAT_CONFLICT && hasSeatConflict(headers, data, values['予約番号'], values, stopRange)) {
+    if (awardPoints && ENFORCE_SEAT_CONFLICT && (hasSeatConflict(headers, data, values['予約番号'], values, stopRange) || hasTrialSeatConflict(values))) {
       // 新しい予約が断られたときは、その予約番号のために引いた N-POINT を戻す(すでにある予約の更新が断られたときは、予約が残っているので、戻さない)
       const refunded = targetRow === -1 ? refundSpentPoints(memberId, values['予約番号']) : 0;
       return createJsonResponse(refusalWithRefund({ status: 'error', code: 'seat_taken', message: 'その座席は、すでに予約されています。' }, refunded));
