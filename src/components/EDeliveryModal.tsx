@@ -356,8 +356,8 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
                     <div key={item.id} className="flex items-center gap-3 text-sm">
                       <img
                         src={item.image}
-                        width={640}
-                        height={349}
+                        width={600}
+                        height={600}
                         decoding="async"
                         alt=""
                         referrerPolicy="no-referrer"
