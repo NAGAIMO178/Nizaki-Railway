@@ -41,7 +41,7 @@ export const CompletionModal: React.FC<CompletionModalProps> = ({ title, orderId
         ))}
       </div>
 
-      {children}
+      {children && <div className="mt-4">{children}</div>}
 
       {secondary && (
         <button
