@@ -29,6 +29,7 @@ import {
   newYearOpen,
   newYearPrice,
   openStops,
+  listStop,
 } from '../src/utils/newYearTrain';
 import { fetchNewYearSeats, isNewYearSoldOut, NEW_YEAR_CARS } from '../src/utils/newYearSeats';
 import { generateOccupiedSeats } from '../src/utils/seatUtils';
@@ -156,6 +157,27 @@ describe('受付の期限と、日をまたぐ扱い', () => {
     expect(newYearOpen(jst('2026-12-19T12:00'))).toBe(true); // 開始前も、入口は出す
     expect(newYearOpen(jst('2027-01-01T05:48'))).toBe(true);
     expect(newYearOpen(jst('2027-01-01T05:49'))).toBe(false);
+  });
+  it('一覧の行は、選んだ乗る駅の発車時刻を出す。止まらない列車は、いつもの始発駅のまま薄くする', () => {
+    const rows = (boarding: string, nowMs = jst('2026-12-21T12:00')) =>
+      NEW_YEAR_TRAINS.map((t) => {
+        const r = listStop(t, boarding, nowMs);
+        return `${t.no}号 ${r.station} ${r.time}${r.offRoute ? ' 薄' : ''}`;
+      });
+    expect(rows('')).toEqual(['1号 宇都宮 03:10', '3号 大宮 04:23', '5号 横浜 04:36', '7号 新宿 04:59', '9号 東京 05:12']); // 何も選ばない
+    expect(rows('松戸')).toEqual(['1号 松戸 04:53', '3号 松戸 05:01', '5号 松戸 05:09', '7号 松戸 05:17', '9号 松戸 05:25']);
+    expect(rows('東京')).toEqual(['1号 宇都宮 03:10 薄', '3号 大宮 04:23 薄', '5号 東京 04:57', '7号 東京 05:05', '9号 東京 05:12']);
+    // 選んだ駅の発車が済んだ列車は、止まらない列車と同じ扱い(予約に進めない駅を、行に出さない)
+    expect(listStop(NEW_YEAR_TRAINS[0], '松戸', jst('2027-01-01T04:53'))).toEqual({ station: '宇都宮', time: '03:10', offRoute: true });
+    expect(listStop(NEW_YEAR_TRAINS[0], '松戸', jst('2027-01-01T04:52'))).toEqual({ station: '松戸', time: '04:53', offRoute: false });
+    // 大洗の到着時刻は、行に出す値のまま(駅の選択で変わらない)
+    expect(NEW_YEAR_TRAINS.map((t) => t.arrival)).toEqual(['05:40', '05:48', '05:56', '06:04', '06:12']);
+  });
+  it('列車を開き直しても、選んだ乗る駅は、残る(列車ごとに忘れない)', () => {
+    const page = fs.readFileSync(path.resolve(__dirname, '../src/components/HatsuhinodePage.tsx'), 'utf-8');
+    const select = page.slice(page.indexOf('const selectTrain'), page.indexOf('// 予約の数の上限'));
+    expect(select).not.toContain('setBoarding');
+    expect(page).toContain('listStop(t, boarding, now)');
   });
   it('「あと○分」は、24時間を切ってから。前の日からまたいで数える', () => {
     expect(untilDeparture(order, at(12, 30, 12, 0))).toBeUndefined();
