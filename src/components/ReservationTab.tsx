@@ -44,12 +44,13 @@ import { isLaunched } from '../utils/launch';
 import { TicketSummary, reservationRibbon } from '../utils/ticketApi';
 import { calculateFare } from '../utils/fare';
 import { CompletionModal } from './CompletionModal';
+import { NewYearStampQrButton } from './NewYearStampQr';
 import { calcCancelPenalty } from '../utils/cancelPenalty';
 import { pickCurrentTrip, trainEnded } from '../utils/reservationTrain';
 import { resolveOrder } from '../utils/useReservationWatcher';
 import { rideMinutes, untilDeparture } from '../utils/reservationCard';
 import { newOrderId } from '../utils/orderId';
-import { isNewYearTrain, NEW_YEAR_DATE_LABEL, NEW_YEAR_STAMP_NOTE } from '../utils/newYearTrain';
+import { isNewYearTrain, NEW_YEAR_DATE_LABEL } from '../utils/newYearTrain';
 
 import { useBackClose } from '../utils/backClose';
 // 列車位置の特急の詳細から、予約画面を、その列車を選んだ状態で開くための指定(公開後だけ。key が変わるたびに適用する)
@@ -706,7 +707,7 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
                     )}
                   </div>
                 )}
-                {isNewYearTrain(activeOrder.trainName) && <p className="text-center text-xs font-bold text-[#5B21B6] break-keep">{NEW_YEAR_STAMP_NOTE}</p>}
+                {isNewYearTrain(activeOrder.trainName) && <NewYearStampQrButton />}
                 {canAddOrder && (
                   <button
                     type="button"
