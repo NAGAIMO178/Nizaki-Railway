@@ -10,6 +10,7 @@ import {
   NEW_YEAR_DATE_LABEL,
   NEW_YEAR_DESTINATION,
   NEW_YEAR_TRAINS,
+  listStop,
   NewYearSeatType,
   NewYearTrain,
   newYearAccepting,
@@ -116,8 +117,7 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
 
   const selectTrain = (t: NewYearTrain) => {
     const opening = trainNo !== t.no;
-    setTrainNo(opening ? t.no : null);
-    setBoarding('');
+    setTrainNo(opening ? t.no : null); // 選んだ乗る駅は、ほかの列車を開いても残す(止まらない列車では、その列車の始発駅になる)
     setNotice(null);
     // 6両分の問い合わせは、列車を開いたときだけ(一覧を開くだけでは、呼ばない)
     if (opening) void fetchNewYearSeats(t.name).then((seats) => setBookedByTrain((prev) => ({ ...prev, [t.no]: seats })));
@@ -246,7 +246,7 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
         const open = openStops(t, now).length > 0;
         const selected = accepting && open && t.no === trainNo;
         const full = accepting && open && soldOut(t);
-        const first = t.stops[0];
+        const shown = listStop(t, boarding, now);
         return (
           <div key={t.no} className={`bg-white rounded-2xl border ${selected ? 'border-[#5B21B6]' : 'border-[#E6E2EE]'}`}>
             <button
@@ -254,14 +254,14 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
               aria-expanded={selected}
               disabled={!accepting || !open}
               onClick={() => selectTrain(t)}
-              className={`w-full px-4 py-3 flex items-center gap-3 text-left cursor-pointer disabled:cursor-default ${open ? '' : 'opacity-45'}`}
+              className={`w-full px-4 py-3 flex items-center gap-3 text-left cursor-pointer disabled:cursor-default ${open && !shown.offRoute ? '' : 'opacity-45'}`}
             >
               <span className="shrink-0 w-10 text-sm font-black text-[#5B21B6]">
                 {t.no}号{full && <span className="block text-[11px] text-rose-700">満席</span>}
               </span>
               <span className="min-w-0 flex-1 flex flex-wrap items-baseline gap-x-2 tabular-nums">
                 <span className="text-sm font-bold">
-                  {first.station} {first.time}
+                  {shown.station} {shown.time}
                 </span>
                 <span className="text-xs text-[#857D99]">→</span>
                 <span className="text-sm font-bold">

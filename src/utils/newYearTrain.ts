@@ -74,6 +74,13 @@ export const newYearDeparted = (hhmm: string, nowMs: number): boolean => nowMs >
 // まだ発車していない乗車駅(予約できるのは、受付の期間の中で、乗る駅の発車時刻まで)
 export const openStops = (t: NewYearTrain, nowMs: number) => t.stops.filter((s) => !newYearDeparted(s.time, nowMs));
 
+// 一覧の閉じている行に出す、乗る駅と発車時刻。選んだ駅に止まる列車(その駅がまだ発車前)は、その駅と時刻。
+// 止まらない列車(と、その駅が発車ずみの列車)は、いつもの始発駅のまま、offRoute(薄くする)
+export const listStop = (t: NewYearTrain, boarding: string, nowMs: number): { station: string; time: string; offRoute: boolean } => {
+  const picked = boarding ? openStops(t, nowMs).find((s) => s.station === boarding) : undefined;
+  return { ...(picked ?? t.stops[0]), offRoute: !!boarding && !picked };
+};
+
 // 入口を出すか(どれか1本でも、発車前のあいだ。受付の開始前と、締め切りのあとも出す)
 export const newYearOpen = (nowMs: number): boolean => NEW_YEAR_TRAINS.some((t) => openStops(t, nowMs).length > 0);
 
