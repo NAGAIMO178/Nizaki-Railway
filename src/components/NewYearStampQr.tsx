@@ -3,24 +3,32 @@ import { createPortal } from 'react-dom';
 import { useBackClose } from '../utils/backClose';
 import { isDesktopMouseDevice, readDeviceHints } from '../utils/imageSave';
 
-// 初日の出号を予約した人に出す、記念のLINEショップカードのQRコード。呼ぶ側が、初日の出号の予約があるときだけ出す
+// 初日の出号を予約した人に出す、記念のLINEショップカード。呼ぶ側が、初日の出号の予約があるときだけ出す
+// PCはQRコード(スマホで読み取る)、スマホ・タブレットはそのまま開くボタン。画面の幅では見分けない。迷う端末は、スマホ・タブレット扱い
 const TITLE = '記念スタンプ(LINE)';
-// QRの下の最後の一文は、端末で変える(画面の幅では見分けない)。PCには合言葉を出さない。迷う端末は、スマホ・タブレット扱い
-const DESKTOP_NOTE = '特典の画面の「使用済みにする」は、押して大丈夫です。';
-const TOUCH_NOTE = 'トークで「壁紙ゲット2027」と送ると、壁紙が届きます。';
+const CARD_URL = 'https://u.lin.ee/624yltE'; // QRコードの中身と同じ
+const USE_NOTE = '特典の画面の「使用済みにする」は、押して大丈夫です。';
 
 export const NewYearStampQr: React.FC = () => (
   <div className="text-center">
     <h4 className="text-sm font-black text-[#221C35]">{TITLE}</h4>
-    <img
-      src={`${import.meta.env.BASE_URL}newyear-stamp-qr.png`}
-      alt="記念スタンプのQRコード"
-      width={800}
-      height={800}
-      className="mx-auto mt-2 w-52 max-w-full h-auto rounded-xl border border-[#E6E2EE]"
-    />
-    <p className="mt-2 text-[11px] text-[#6B6380] leading-relaxed text-balance">パソコンで表示して、スマホのカメラで読み取るのがおすすめです。</p>
-    <p className="mt-1 text-[11px] text-[#6B6380] leading-relaxed text-balance break-keep">{isDesktopMouseDevice(readDeviceHints()) ? DESKTOP_NOTE : TOUCH_NOTE}</p>
+    {isDesktopMouseDevice(readDeviceHints()) ? (
+      <>
+        <img
+          src={`${import.meta.env.BASE_URL}newyear-stamp-qr.png`}
+          alt="記念スタンプのQRコード"
+          width={800}
+          height={800}
+          className="mx-auto mt-2 w-52 max-w-full h-auto rounded-xl border border-[#E6E2EE]"
+        />
+        <p className="mt-2 text-[11px] text-[#6B6380] leading-relaxed text-balance">パソコンで表示して、スマホのカメラで読み取るのがおすすめです。</p>
+      </>
+    ) : (
+      <a href={CARD_URL} target="_blank" rel="noopener noreferrer" className="mt-2 block w-full py-3 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white text-sm font-bold no-underline">
+        LINEで受け取る
+      </a>
+    )}
+    <p className="mt-2 text-[11px] text-[#6B6380] leading-relaxed text-balance break-keep">{USE_NOTE}</p>
   </div>
 );
 
