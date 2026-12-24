@@ -458,16 +458,23 @@ function isReservationRowExpired(headers, row) {
   const toText = function (v, pattern) {
     return v instanceof Date ? Utilities.formatDate(v, 'Asia/Tokyo', pattern) : String(v || '');
   };
-  const date = toText(row[dateIdx], 'yyyy-MM-dd');
-  const arrival = toText(row[arrIdx], 'HH:mm');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{1,2}:\d{2}$/.test(arrival)) return false;
+  const at = reservationArrivalMs(
+    toText(row[dateIdx], 'yyyy-MM-dd'),
+    depIdx === -1 ? '' : toText(row[depIdx], 'HH:mm'),
+    toText(row[arrIdx], 'HH:mm')
+  );
+  return at !== null && Date.now() >= at;
+}
+
+// 予約の到着時刻(ミリ秒)。日付か到着時刻が読めなければ null。到着が出発より早い時刻なら、翌日
+function reservationArrivalMs(date, departure, arrival) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{1,2}:\d{2}$/.test(arrival)) return null;
   let ts = new Date(date + 'T' + (arrival.length === 4 ? '0' + arrival : arrival) + ':00+09:00').getTime();
-  const departure = depIdx === -1 ? '' : toText(row[depIdx], 'HH:mm');
   if (/^\d{1,2}:\d{2}$/.test(departure)) {
     const toMin = function (t) { const p = t.split(':'); return Number(p[0]) * 60 + Number(p[1]); };
     if (toMin(arrival) < toMin(departure)) ts += 24 * 60 * 60 * 1000;
   }
-  return Date.now() >= ts;
+  return ts;
 }
 
 /**
@@ -1286,7 +1293,9 @@ function handleCreateReservation(sessionToken, order, awardPoints) {
       const pointsTotal = Math.min(values['合計金額'], POINT_BASIS_CAP);
       const pointsFrom = previousTotal === null ? null : Math.min(Math.max(previousTotal, previousBasis), POINT_BASIS_CAP);
       saveReservationDetail(sheet, targetRow, order, Math.max(pointsTotal, pointsFrom || 0));
-      awardReservationPoints(memberId, String(order.orderId), pointsTotal, pointsFrom, limitText(order.trainName, 60));
+      // 還元率は、付ける時点のランク(この台帳の乗車済みの予約から数える)
+      const percent = mileageSummary(rankRidesFrom(headers, data, memberId)).percent;
+      awardReservationPoints(memberId, String(order.orderId), pointsTotal, pointsFrom, limitText(order.trainName, 60), percent);
     }
 
     return createJsonResponse({ status: 'success' });
@@ -2205,7 +2214,8 @@ function findMemberById(memberId) {
   const lineCol = headers.indexOf('LINE_USER_ID');
   for (let i = 1; i < data.length; i++) {
     if (String(data[i][idCol]) === String(memberId)) {
-      return { memberId: String(memberId), lineUserId: lineCol !== -1 ? data[i][lineCol] : '' };
+      const regCol = headers.indexOf('登録日時');
+      return { memberId: String(memberId), lineUserId: lineCol !== -1 ? data[i][lineCol] : '', registeredAt: regCol !== -1 ? cellText(data[i][regCol]) : '' };
     }
   }
   return null;
@@ -4231,7 +4241,7 @@ const EVENT_REWARD_TABLE = {
   mashin: { points: 300, title: 'ミステリートレイン完全制覇' },
   launch2: { points: 300, title: 'NIZAKI 2.0 公開記念ボーナス' }
 };
-const RESERVATION_POINT_RATE = 0.03;
+const RESERVATION_POINT_RATE = 0.03; // レギュラーの還元率(上のランクは MEMBER_RANKS)
 const RESERVATION_POINT_MIN = 50;
 // 申告の金額を信じすぎないための上限(ポイントの決まりは変えない。ふつうの予約は、ここに届かない)
 const POINT_BASIS_CAP = 100000;          // 1つの予約で、ポイントを計算する合計金額の上限
@@ -4584,13 +4594,13 @@ function dailyStationDates(ledger) {
     .sort();
 }
 
-function buildAccountData(memberId, ledger, coupons, mystery) {
+function buildAccountData(memberId, ledger, coupons, mystery, mileage) {
   const today = jstDateKey();
   return {
     initialized: true,
     migrated: !!ledger.keys['migration'],
     balance: ledgerBalance(ledger),
-    history: ledger.rows.slice(-HISTORY_LIMIT).reverse().map(function (r) {
+    history: ledger.rows.filter(function (r) { return r.kind !== 'rankbase'; }).slice(-HISTORY_LIMIT).reverse().map(function (r) {
       return { date: r.ts, title: r.title, points: r.points, kind: r.kind };
     }),
     usedCoupons: coupons.codes.slice(),
@@ -4601,8 +4611,172 @@ function buildAccountData(memberId, ledger, coupons, mystery) {
     dailyStationDates: dailyStationDates(ledger),
     mystery: { stage: mystery.stage, stamps: mystery.stamps, cleared: mystery.cleared },
     orders: readMemberOrders(memberId),
-    rides: readMemberRides(memberId)
+    rides: readMemberRides(memberId),
+    mileageRank: mileage
   };
+}
+
+// ---- マイレージのランク(累計の営業キロだけで決める) ----
+// 距離は、この台帳(予約台帳)の乗車済みの予約から、サーバーが数える。端末が送る距離・ランクは使わない。
+// 境目と還元率は、アプリの src/utils/mileage.ts の RANKS と同じにする(tests/rank.test.ts が見張る)。
+const MEMBER_RANKS = [
+  { id: 'regular', name: 'レギュラー', km: 0, percent: 3, bonus: 0 },
+  { id: 'silver', name: 'シルバー', km: 300, percent: 4, bonus: 100 },
+  { id: 'gold', name: 'ゴールド', km: 800, percent: 5, bonus: 300 },
+  { id: 'platinum', name: 'プラチナ', km: 2000, percent: 6, bonus: 500 },
+  { id: 'diamond', name: 'ダイヤモンド', km: 5000, percent: 7, bonus: 1000 },
+];
+const RANK_MEMORIAL_POINTS = 300; // ランク改定の記念(改定より前に登録した会員に、1回だけ)
+// 改定の時点(ミリ秒)。この版のサーバーが、最初に同期を受けたときに、1回だけ書く
+const RANK_REVISION_PROPERTY = 'RANK_REVISION_AT_MS';
+
+// 駅ごとの営業キロ(アプリのダイヤ public/data/dia-2/master-tk.json と同じ。並びは、アプリが路線を探す順)
+const RIDE_LINE_KM = {
+  Y: [['東京', 0], ['浅草', 5], ['北千住', 8.6], ['足立', 10.2], ['草加', 18.9], ['越谷レイクタウン', 24.5], ['七光台', 35.4], ['北春日部', 45.4], ['地下鉄岩槻', 51.9], ['蓮田', 56.9], ['丸山', 65.1], ['大宮', 67.6], ['朝霞台', 78.4], ['新座', 81.6], ['ひばりヶ丘', 87.4], ['田無', 90.2], ['武蔵境', 93.1], ['中三鷹', 95.5], ['調布', 99.2], ['生田', 103.4], ['溝の口', 110.1], ['新横浜', 120.4], ['横浜', 125.1]],
+  NI: [['東京', 0], ['新橋', 1.8], ['品川', 6.5], ['大井町', 8.9], ['平和島', 12.1], ['地下鉄蒲田', 14.6], ['川崎', 18.5], ['鶴見', 21.7], ['横浜', 28.7]],
+  SC: [['東京', 0], ['南千住', 6.5], ['北千住', 8.4], ['綾瀬', 11], ['松戸', 19], ['柏', 29.6], ['七光台', 45.8], ['春日部', 55.4], ['地下鉄岩槻', 61.9], ['大宮公園', 68.1], ['大宮', 70.2], ['さいたま新都心', 71.9], ['南浦和', 78.2], ['川口', 84.9], ['赤羽', 87.5], ['志村坂上', 89.8], ['上板橋', 92], ['小竹向原', 94.3], ['池袋', 97.5], ['新宿', 101.9]],
+  TC: [['松戸', 0], ['新松戸', 5], ['松が丘', 8], ['柏', 11.1], ['守谷', 21.2], ['谷井田', 26.7], ['森の里', 32.7], ['荒川沖', 39.5], ['土浦', 45.9], ['高浜', 58.3], ['茨城空港', 69.8], ['鹿島旭', 79.4], ['大洗', 90.4], ['那珂湊', 94.4], ['平磯', 96.7], ['ひたちなか海浜公園', 101.8], ['久慈川', 110.7], ['大甕', 113.8], ['東大沼', 117], ['多賀', 119.1], ['会瀬', 122.4], ['日立', 124.2]],
+  TK: [['大宮', 0], ['羽貫', 11.1], ['加須', 24], ['古河', 37], ['八俣', 47.7], ['下妻', 60.4], ['騰波ノ江', 65.1], ['新治', 80.8], ['栃木県総合運動公園', 106.6], ['群馬製作所', 109.7], ['宇都宮', 113.1], ['清原', 120.7], ['高根沢', 127.8]],
+};
+const RIDE_LOOP_KM = { SC: 108.1 }; // 環状線の一周(短く着く向きの距離を使う)
+const RIDE_EXPRESS_LINE = { '特急あやみ': 'SC', '特急Nライナー': 'Y', '特急すみかぜ': 'TK' };
+// 元日の臨時特急の、大洗までの営業キロ(アプリの src/utils/newYearTrain.ts の KM_TO_OARAI と同じ)
+const RIDE_NEW_YEAR_PREFIX = '臨時特急 初日の出';
+const RIDE_NEW_YEAR_KM = { '宇都宮': 254.7, '古河': 178.6, '大宮': 141.6, '春日部': 126.8, '柏': 101, '横浜': 138.1, '川崎': 127.9, '品川': 115.9, '新宿': 115.6, '東京': 109.4, '北千住': 101, '松戸': 90.4, '土浦': 44.5 };
+
+function rideStationName(v) {
+  return String(v === undefined || v === null ? '' : v).replace(/駅$/, '').replace(/（.*?）/g, '').trim();
+}
+
+function stationsDistanceKm(stations, from, to, loopKm) {
+  let a = -1;
+  let b = -1;
+  for (let i = 0; i < stations.length; i++) {
+    if (stations[i][0] === from) a = i;
+    if (stations[i][0] === to) b = i;
+  }
+  if (a < 0 || b < 0 || a === b) return 0;
+  const d = Math.abs(stations[b][1] - stations[a][1]);
+  return loopKm ? Math.min(d, loopKm - d) : d;
+}
+
+// 特急めぐり(東京〜日立の直通): 埼千環状線の東京〜松戸と、土浦線をつないだ並び
+function meguriStations() {
+  const sc = RIDE_LINE_KM.SC;
+  const tc = RIDE_LINE_KM.TC;
+  let j = 0;
+  while (sc[j][0] !== '松戸') j++;
+  return sc.slice(0, j + 1).concat(tc.slice(1).map(function (s) { return [s[0], s[1] + sc[j][1]]; }));
+}
+
+// 1回の乗車の営業キロ。アプリの computeMileage と同じ数え方
+function rideDistanceKm(trainName, boarding, destination) {
+  const name = String(trainName === undefined || trainName === null ? '' : trainName);
+  const from = rideStationName(boarding);
+  const to = rideStationName(destination);
+  let km = 0;
+  if (name.indexOf(RIDE_NEW_YEAR_PREFIX) === 0) {
+    km = Object.prototype.hasOwnProperty.call(RIDE_NEW_YEAR_KM, from) ? RIDE_NEW_YEAR_KM[from] : 0;
+  } else if (name.indexOf('特急めぐり') === 0) {
+    km = stationsDistanceKm(meguriStations(), from, to);
+  } else {
+    Object.keys(RIDE_EXPRESS_LINE).forEach(function (label) {
+      if (name.indexOf(label) === 0) km = stationsDistanceKm(RIDE_LINE_KM[RIDE_EXPRESS_LINE[label]], from, to, RIDE_LOOP_KM[RIDE_EXPRESS_LINE[label]]);
+    });
+  }
+  const codes = Object.keys(RIDE_LINE_KM);
+  for (let i = 0; !km && i < codes.length; i++) km = stationsDistanceKm(RIDE_LINE_KM[codes[i]], from, to, RIDE_LOOP_KM[codes[i]]);
+  return Math.round(km * 10) / 10;
+}
+
+// '2026/12/25 10:00:00'(日本時間)を、ミリ秒にする。読めなければ null
+function jstTextMs(text) {
+  const m = /^(\d{4})[\/-](\d{2})[\/-](\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(String(text || ''));
+  return m ? Date.parse(m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':' + m[6] + '+09:00') : null;
+}
+
+// ランクに数える乗車(予約台帳の行から)。取消と、到着前の予約は数えない。
+// 列車・区間・日付は「初回の内容」(あれば)を見る(あとから書き換えて、距離を伸ばせないように)。到着のあとに初めて登録された予約も数えない
+function rankRidesFrom(headers, data, memberId) {
+  const col = {};
+  headers.forEach(function (h, i) { col[h] = i; });
+  const rides = [];
+  for (let i = 1; i < data.length; i++) {
+    const row = data[i];
+    if (String(row[col['会員ID']]) !== memberId) continue;
+    if (String(row[col['ステータス']]) === 'キャンセル') continue;
+    if (!isReservationRowExpired(headers, row)) continue;
+    let first = null;
+    if (col['初回の内容'] !== undefined && row[col['初回の内容']]) {
+      try { first = JSON.parse(String(row[col['初回の内容']])); } catch (err) { first = null; }
+    }
+    if (!first) {
+      first = {
+        train: row[col['列車名']], from: row[col['乗車駅']], to: row[col['降車駅']],
+        date: cellText(row[col['予約日']], 'yyyy-MM-dd'), dep: cellText(row[col['出発時刻']], 'HH:mm')
+      };
+    }
+    const arrivedAt = reservationArrivalMs(String(first.date), String(first.dep), cellText(row[col['到着時刻']], 'HH:mm'));
+    if (arrivedAt === null || Date.now() < arrivedAt) continue;
+    const registeredAt = col['初回登録日時'] !== undefined ? jstTextMs(cellText(row[col['初回登録日時']])) : null;
+    if (registeredAt !== null && registeredAt > arrivedAt) continue;
+    rides.push({ km: rideDistanceKm(first.train, first.from, first.to), arrivedAt: arrivedAt });
+  }
+  return rides;
+}
+
+function readRankRides(memberId) {
+  const sheet = getDataSpreadsheet().getSheetByName(SHEET_RESERVATIONS);
+  if (!sheet) return [];
+  const data = sheet.getDataRange().getValues();
+  return data.length <= 1 ? [] : rankRidesFrom(data[0], data, memberId);
+}
+
+function totalRideKm(rides) {
+  return Math.round(rides.reduce(function (sum, r) { return sum + r.km; }, 0) * 10) / 10;
+}
+
+function rankIndexFor(km) {
+  let index = 0;
+  for (let i = 1; i < MEMBER_RANKS.length; i++) {
+    if (km >= MEMBER_RANKS[i].km) index = i;
+  }
+  return index;
+}
+
+function mileageSummary(rides) {
+  const km = totalRideKm(rides);
+  const rank = MEMBER_RANKS[rankIndexFor(km)];
+  return { km: km, rank: rank.name, percent: rank.percent };
+}
+
+function rankRevisionAtMs() {
+  const props = PropertiesService.getScriptProperties();
+  const saved = Number(props.getProperty(RANK_REVISION_PROPERTY));
+  if (saved > 0) return saved;
+  const now = nowMs();
+  props.setProperty(RANK_REVISION_PROPERTY, String(now));
+  return now;
+}
+
+// 記念ポイントと、ランクアップボーナス。どれも、台帳の名札で1回だけ(呼ぶ側が、ロックを持っていること)。
+// 改定の時点のランクは「基準」として台帳に1回だけ残し(0pt。画面の履歴には出さない)、それより上に上がった分だけ配る
+function grantRankRewards(ledger, memberId, rides) {
+  const revisionAt = rankRevisionAtMs();
+  const member = findMemberById(memberId);
+  const registeredAt = member ? jstTextMs(member.registeredAt) : null;
+  // 登録日時が読めない行は、古い会員(改定より前)として扱う
+  if (member && (registeredAt === null || registeredAt < revisionAt)) {
+    addPointEntry(ledger, memberId, 'rank', 'rank:memorial', RANK_MEMORIAL_POINTS, 'ランク改定記念');
+  }
+  const baseIndex = rankIndexFor(totalRideKm(rides.filter(function (r) { return r.arrivedAt < revisionAt; })));
+  addPointEntry(ledger, memberId, 'rankbase', 'rank:base', 0, String(baseIndex));
+  const base = Number(ledger.keys['rank:base'].title);
+  const current = rankIndexFor(totalRideKm(rides));
+  for (let i = base + 1; i <= current; i++) {
+    const rank = MEMBER_RANKS[i];
+    addPointEntry(ledger, memberId, 'rank', 'rank:up:' + rank.id, rank.bonus, rank.name + 'ランクアップボーナス');
+  }
 }
 
 // ---- 公開されるAPI ----
@@ -4623,8 +4797,16 @@ function handleSyncAccount(sessionToken, local) {
     const coupons = readMemberCoupons(a.memberId);
     usedCouponsFrom(local).forEach(function (c) { addUsedCoupon(coupons, a.memberId, c); });
     const mystery = mergeMystery(a.memberId, local && local.mystery);
+    let mileage = null;
+    try {
+      const rides = readRankRides(a.memberId);
+      grantRankRewards(ledger, a.memberId, rides);
+      mileage = mileageSummary(rides);
+    } catch (err) {
+      Logger.log('ランクの計算に失敗しました: ' + err); // 同期そのものは、止めない(次の同期で、やり直す)
+    }
     // ここに来るのは、ログイン証が有効で、会員がいるときだけ(authMember)。期限を延ばした証を返す
-    return createJsonResponse({ status: 'success', account: buildAccountData(a.memberId, ledger, coupons, mystery), sessionToken: createSessionToken(a.memberId, generation) });
+    return createJsonResponse({ status: 'success', account: buildAccountData(a.memberId, ledger, coupons, mystery, mileage), sessionToken: createSessionToken(a.memberId, generation) });
   });
 }
 
@@ -5002,25 +5184,26 @@ function pointsAwardedToday(ledger) {
   return sum;
 }
 
-function awardReservationPoints(memberId, orderId, total, previousTotal, trainName) {
+function awardReservationPoints(memberId, orderId, total, previousTotal, trainName, rankPercent) {
+  const percent = rankPercent || RESERVATION_POINT_RATE * 100;
   const ledger = readMemberPoints(memberId);
   // 最初の同期(端末のポイントの引き継ぎ)が済む前は、付けない。先に初期化すると、端末のポイントが引き継げなくなる
   if (!ledger.keys['welcome'] && !ledger.keys['migration']) return;
   if (previousTotal === null) {
-    // 新しい予約: 合計金額(N-POINTで払った分は、含まない)の3%(最低50pt)。ぜんぶポイントで払ったときは、付けない
+    // 新しい予約: 合計金額(N-POINTで払った分は、含まない)の、ランクの還元率(最低50pt)。ぜんぶポイントで払ったときは、付けない
     if (total <= 0) return;
-    const points = Math.min(Math.max(RESERVATION_POINT_MIN, Math.floor(total * RESERVATION_POINT_RATE)), DAILY_RESERVATION_POINT_CAP - pointsAwardedToday(ledger));
+    const points = Math.min(Math.max(RESERVATION_POINT_MIN, Math.floor(total * percent / 100)), DAILY_RESERVATION_POINT_CAP - pointsAwardedToday(ledger));
     if (points <= 0) return;
     addPointEntry(ledger, memberId, 'reservation', 'reservation:' + orderId, points, (trainName || '特急列車予約') + ' 乗車・デリバリー利用');
     return;
   }
   if (total > previousTotal) {
-    // デリバリーを足した: 増えた金額の3%(最低はなし。最低50ptは、新しい予約だけ)。金額が変わらない再送では、何も付かない。
-    // 3%が0ptになる少額は、行を作らない
+    // デリバリーを足した: 増えた金額の、ランクの還元率(最低はなし。最低50ptは、新しい予約だけ)。金額が変わらない再送では、何も付かない。
+    // 0ptになる少額は、行を作らない
     const prefix = 'delivery:' + orderId + ':';
     let n = 1;
     Object.keys(ledger.keys).forEach(function (k) { if (k.indexOf(prefix) === 0) n++; });
-    const points = Math.min(Math.floor((total - previousTotal) * RESERVATION_POINT_RATE), DAILY_RESERVATION_POINT_CAP - pointsAwardedToday(ledger));
+    const points = Math.min(Math.floor((total - previousTotal) * percent / 100), DAILY_RESERVATION_POINT_CAP - pointsAwardedToday(ledger));
     if (points <= 0) return;
     addPointEntry(ledger, memberId, 'delivery', prefix + n, points, (trainName || '特急列車予約') + ' 乗車・デリバリー利用');
   }

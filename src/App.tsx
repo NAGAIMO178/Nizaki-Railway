@@ -27,7 +27,7 @@ import { isLaunched } from './utils/launch';
 import { PullRefresh } from './components/PullRefresh';
 import { effectiveAllocation, splitSeats } from './utils/seatUtils';
 import { fetchAndCacheTicket, summarizeTicket, TicketSummary } from './utils/ticketApi';
-import { calcDeliveryAddPoints, calcReservationPoints } from './utils/points';
+import { BASE_POINT_PERCENT, calcDeliveryAddPoints, calcReservationPoints } from './utils/points';
 import LaunchCountdown from './components/LaunchCountdown';
 import { useCloudAccount } from './utils/useCloudAccount';
 import { DailyStationEntry } from './components/DailyStationEntry';
@@ -134,6 +134,8 @@ export default function App() {
   // 公開前は、cloudOn も demoOn も false なので、これまでどおり端末の保存先を使う。
   const cloud = useCloudAccount(currentUser);
   const cloudOn = cloud.active;
+  // 画面に出す・端末で数えるときの還元率。サーバーがランクを返す会員だけ、ランクの値(ほかは3%)
+  const pointPercent = (cloudOn ? cloud.account?.mileageRank?.percent : undefined) ?? BASE_POINT_PERCENT;
   const cloudOnRef = React.useRef(cloudOn);
   cloudOnRef.current = cloudOn;
   // 公開後のデモ会員(ログイン証なし): ポイントは貯められるが、保存しない(画面を開いているあいだだけ)
@@ -745,8 +747,8 @@ export default function App() {
     const earnedPoints =
       owner && !paidAllByPoints
         ? isDeliveryAdd
-          ? calcDeliveryAddPoints(order.totalPrice)
-          : calcReservationPoints(order.totalPrice || 2000)
+          ? calcDeliveryAddPoints(order.totalPrice, pointPercent)
+          : calcReservationPoints(order.totalPrice || 2000, pointPercent)
         : 0;
 
     setOrders((prevOrders) => {
@@ -850,13 +852,14 @@ export default function App() {
   const [mileage, setMileage] = React.useState<Mileage | null>(null);
   const ridesForMileage = cloud.account?.rides;
   const dailyDatesForMileage = cloud.account?.dailyStationDates;
+  const serverKmForMileage = cloud.account?.mileageRank?.km;
   React.useEffect(() => {
     if (!cloudOn || !ridesForMileage) {
       setMileage(null);
       return;
     }
     let alive = true;
-    computeMileage(ridesForMileage, dailyDatesForMileage)
+    computeMileage(ridesForMileage, dailyDatesForMileage, serverKmForMileage)
       .then((m) => {
         if (alive) setMileage(m);
       })
@@ -866,7 +869,7 @@ export default function App() {
     return () => {
       alive = false;
     };
-  }, [cloudOn, ridesForMileage, dailyDatesForMileage]);
+  }, [cloudOn, ridesForMileage, dailyDatesForMileage, serverKmForMileage]);
   // ランクは、マイレージで決まる(公開前や、デモ会員は、これまでの表示のまま)
   const shownUser: UserProfile | null =
     currentUser && cloudOn && mileage ? { ...currentUser, rank: mileage.rank as UserProfile['rank'] } : currentUser;
@@ -1371,6 +1374,7 @@ export default function App() {
           onSpendPoints={cloudOn && cloud.ready && !cloud.error ? cloud.spendPoints : undefined}
           pointState={cloudOn ? (cloud.error ? 'unverified' : cloud.ready ? 'ok' : 'checking') : undefined}
           awardsPoints={demoOn || (cloudOn && cloud.ready && !cloud.error)}
+          pointPercent={pointPercent}
         />
       </LazyOnOpen>
 
@@ -1400,6 +1404,7 @@ export default function App() {
           cloudMode={cloudOn}
           cloudSynced={cloudOn && !!cloud.account && !cloud.error}
           mileage={mileage}
+          pointPercent={pointPercent}
           eventCleared={isLaunched() && eventProgress.cleared}
           ticketSummary={ticketSummary}
           onLogout={handleLogout}
