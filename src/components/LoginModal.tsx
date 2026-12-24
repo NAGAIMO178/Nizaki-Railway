@@ -78,7 +78,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   if (!isOpen) return null;
 
   // 簡単デモログイン（実演用・パスワード不要）
-  const handleQuickLogin = (rank: 'レギュラー' | 'ゴールド' | 'プレミアム' = 'ゴールド') => {
+  const handleQuickLogin = (rank: UserProfile['rank'] = 'ゴールド') => {
     const demoUser: UserProfile = {
       memberId: 'NZ-88219',
       name: 'nizaki.demo',

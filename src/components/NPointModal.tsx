@@ -29,7 +29,7 @@ const EAN_DIGIT_SIZE = 8;
 const EAN_VIEW_HEIGHT = EAN_BAR_HEIGHT + EAN_DIGIT_SIZE + 2;
 
 // 会員ランクの英字表記(カードに表示)
-const RANK_LABEL_EN: Record<string, string> = { レギュラー: 'REGULAR', ゴールド: 'GOLD', プレミアム: 'PREMIUM' };
+const RANK_LABEL_EN: Record<string, string> = { レギュラー: 'REGULAR', シルバー: 'SILVER', ゴールド: 'GOLD', プラチナ: 'PLATINUM', ダイヤモンド: 'DIAMOND' };
 
 export const NPointModal: React.FC<NPointModalProps> = ({
   isOpen,

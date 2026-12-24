@@ -8,11 +8,15 @@ import { RideRecord } from './cloudAccount';
 import { visibleLineCodes } from './tkLine';
 import { isNewYearTrain, KM_TO_OARAI } from './newYearTrain';
 
+// ランクは、累計の営業キロだけで決める。境目と還元率は、サーバー(gas/Code.gs の MEMBER_RANKS)と同じにする
 export const RANKS = [
-  { name: 'レギュラー', km: 0 },
-  { name: 'ゴールド', km: 300 },
-  { name: 'プレミアム', km: 1000 },
+  { name: 'レギュラー', km: 0, percent: 3 },
+  { name: 'シルバー', km: 300, percent: 4 },
+  { name: 'ゴールド', km: 800, percent: 5 },
+  { name: 'プラチナ', km: 2000, percent: 6 },
+  { name: 'ダイヤモンド', km: 5000, percent: 7 },
 ] as const;
+export type RankName = (typeof RANKS)[number]['name'];
 
 export interface RideLog {
   orderId: string;
@@ -65,7 +69,8 @@ export const rankFor = (totalKm: number) => {
   };
 };
 
-export const computeMileage = async (rides: RideRecord[], dailyDates: string[] = []): Promise<Mileage> => {
+// serverKm があれば、累計の営業キロとランクは、サーバーが数えた値を出す(還元率と、表示のランクを、そろえる)
+export const computeMileage = async (rides: RideRecord[], dailyDates: string[] = [], serverKm?: number): Promise<Mileage> => {
   const lines: Record<string, LineData> = {};
   const LINE_CODES = visibleLineCodes(ALL_LINE_CODES);
   for (const code of LINE_CODES) lines[code] = await loadLineData(code);
@@ -101,7 +106,7 @@ export const computeMileage = async (rides: RideRecord[], dailyDates: string[] =
     log.push({ orderId: ride.orderId, date: ride.reservedDate, trainName: ride.trainName, from, to, km, fare: ride.totalPrice });
   });
 
-  total = Math.round(total * 10) / 10;
+  total = serverKm ?? Math.round(total * 10) / 10;
 
   // 駅の並び(駅ナンバー・路線の色)は、列車位置の画面と同じもの。起動を重くしないよう、ここで読み込む
   const { LINES_DATA } = await import('../components/TrainLocationTab');

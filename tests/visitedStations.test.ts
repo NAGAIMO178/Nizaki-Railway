@@ -90,8 +90,8 @@ describe('画面', () => {
 
   it('アプリ: 受け取った日を、マイレージの計算に渡す。受け取った直後にも足す', () => {
     const app = read('src', 'App.tsx');
-    expect(app).toContain('computeMileage(ridesForMileage, dailyDatesForMileage)');
-    expect(app).toContain('[cloudOn, ridesForMileage, dailyDatesForMileage]');
+    expect(app).toContain('computeMileage(ridesForMileage, dailyDatesForMileage, serverKmForMileage)');
+    expect(app).toContain('[cloudOn, ridesForMileage, dailyDatesForMileage, serverKmForMileage]');
     expect(read('src', 'utils', 'useCloudAccount.ts')).toContain('dates && !dates.includes(r.date) ? [...dates, r.date] : dates');
   });
 

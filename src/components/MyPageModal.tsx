@@ -60,6 +60,7 @@ interface MyPageModalProps {
   cloudSynced?: boolean;
   // マイレージと乗車記録(公開後のクラウドの会員だけ)
   mileage?: Mileage | null;
+  pointPercent?: number; // 還元率(ランクで決まる。省くと3%)
   // QR乗車券の状態(公開後。予約のバナーに、「利用済み」の札を出す)
   ticketSummary?: TicketSummary | null;
   // 公開記念イベント「幻のタレ事件」を、クリア済みの会員か(クリア済みのときだけ、上のカードに名札を出す。判定は、イベントの画面と同じ印)
@@ -82,6 +83,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
   cloudMode = false,
   cloudSynced = false,
   mileage = null,
+  pointPercent,
   eventCleared = false,
   ticketSummary = null,
 }) => {
@@ -146,7 +148,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
         amount: `¥${o.totalPrice.toLocaleString()}`,
         // 公開後: 付いたポイント(予約全体。デリバリーの分も含む)を出す。公開前は、これまでの表示
         pointsEarned: isLaunched()
-          ? (o.earnedPoints ?? (o.totalPrice > 0 ? calcReservationPoints(o.totalPrice) : 0))
+          ? (o.earnedPoints ?? (o.totalPrice > 0 ? calcReservationPoints(o.totalPrice, pointPercent) : 0))
           : Math.floor(o.totalPrice * 0.03),
         details: {
           座席種別: getSeatClassLabel(o.seatType),
@@ -232,9 +234,13 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
 
   const getRankBadgeStyle = (rank: string) => {
     switch (rank) {
-      case 'プレミアム':
-        return 'bg-gradient-to-r from-amber-500 to-amber-700 text-white shadow-xs';
+      case 'ダイヤモンド':
+        return 'bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-xs';
+      case 'プラチナ':
+        return 'bg-gradient-to-r from-cyan-100 to-slate-300 text-slate-800 shadow-xs';
       case 'ゴールド':
+        return 'bg-gradient-to-r from-amber-500 to-amber-700 text-white shadow-xs';
+      case 'シルバー':
         return 'bg-gradient-to-r from-[#5B21B6] to-[#7C3AED] text-white shadow-xs';
       default:
         return 'bg-slate-200 text-slate-700';

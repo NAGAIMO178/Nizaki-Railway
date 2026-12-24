@@ -32,6 +32,7 @@ interface EDeliveryModalProps {
   // クラウドが基準の会員の、サーバーとの確認の状態(渡されなければ、N-POINTの行を出さない)
   pointState?: 'ok' | 'checking' | 'unverified';
   awardsPoints?: boolean; // この注文でポイントが付くか(付かないときは「もらえるポイント」を出さない)
+  pointPercent?: number; // 還元率(ランクで決まる。省くと3%)
 }
 
 export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
@@ -51,6 +52,7 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
   onSpendPoints,
   pointState,
   awardsPoints = false,
+  pointPercent,
 }) => {
   const [cart, setCart] = useState<{ [key: string]: number }>(() => initialCart || {});
   // 複数席の予約で、商品ごとに、先頭の席以外へ届ける個数({ 商品: { 席: 個数 } })。指定のない分は、先頭の席へ届ける
@@ -134,8 +136,8 @@ export const EDeliveryModal: React.FC<EDeliveryModalProps> = ({
   const pointsMax = Math.min(pointBalance ?? 0, finalTotalPrice);
   const pointsToUse = usePoints && canUsePoints ? Math.min(pointsAmount, pointsMax) : 0;
   const payTotal = finalTotalPrice - pointsToUse;
-  // 予約に足す注文なので、払う額の3%(切り捨て)。サーバー(GAS)・端末の付け方と同じ
-  const earned = awardsPoints && isLaunched() && activeOrder && !isNotMegu && !hasBlockedItems && !overOrderTotal ? calcDeliveryAddPoints(payTotal) : 0;
+  // 予約に足す注文なので、払う額の還元率分(切り捨て)。サーバー(GAS)・端末の付け方と同じ
+  const earned = awardsPoints && isLaunched() && activeOrder && !isNotMegu && !hasBlockedItems && !overOrderTotal ? calcDeliveryAddPoints(payTotal, pointPercent) : 0;
   const pointUnavailable =
     pointState === 'checking' ? '確認中' : pointState === 'unverified' ? '確認できません' : (pointBalance ?? 0) <= 0 ? '残高 0pt' : undefined;
   const deliveryStation = (activeOrder?.boardingStation || activeOrder?.deliveryStation || '').replace(/駅$/, '');

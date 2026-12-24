@@ -81,7 +81,7 @@ export interface UserProfile {
   memberId: string;
   name: string;
   email: string;
-  rank: 'レギュラー' | 'ゴールド' | 'プレミアム';
+  rank: 'レギュラー' | 'シルバー' | 'ゴールド' | 'プラチナ' | 'ダイヤモンド';
   joinDate: string;
   sessionToken?: string; // GASが発行するログイン証(予約の記録などに使う。デモ会員は無し)
 }

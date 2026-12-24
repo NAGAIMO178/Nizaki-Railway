@@ -42,7 +42,14 @@ export interface CloudAccount {
   mystery: MysteryProgress;
   orders: OrderHistoryItem[];
   rides: RideRecord[];
+  mileageRank?: ServerMileageRank; // サーバーが数えた累計の営業キロ・ランク・還元率(対応前のサーバーは返さない)
   migrated: boolean;
+}
+
+export interface ServerMileageRank {
+  km: number;
+  rank: string;
+  percent: number;
 }
 
 // 端末にある、これまでのデータ(初めてのログインで、サーバーへ1回だけ引き継ぐ)
@@ -180,6 +187,7 @@ interface RawAccount {
   mystery: MysteryProgress;
   orders: OrderHistoryItem[];
   rides?: RideRecord[];
+  mileageRank?: ServerMileageRank | null;
 }
 
 const HISTORY_TYPE: Record<string, PointHistoryItem['type']> = {
@@ -192,6 +200,7 @@ const HISTORY_TYPE: Record<string, PointHistoryItem['type']> = {
   cancel: 'reservation',
   spend: 'reservation',
   daily: 'reservation', // 今日の一駅(マイページの「イベント」には混ぜない)
+  rank: 'reservation', // ランク改定記念・ランクアップボーナス(同じく、混ぜない)
 };
 
 const toAccount = (raw: RawAccount): CloudAccount => ({
@@ -214,6 +223,10 @@ const toAccount = (raw: RawAccount): CloudAccount => ({
   mystery: raw.mystery,
   orders: raw.orders,
   rides: raw.rides ?? [],
+  mileageRank:
+    raw.mileageRank && Number.isFinite(raw.mileageRank.km) && raw.mileageRank.percent >= 3 && raw.mileageRank.percent <= 7
+      ? { km: raw.mileageRank.km, rank: String(raw.mileageRank.rank), percent: raw.mileageRank.percent }
+      : undefined,
 });
 
 interface CloudResponse {
