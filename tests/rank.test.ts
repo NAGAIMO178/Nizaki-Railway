@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { computeMileage, RANKS } from '../src/utils/mileage';
 import { KM_TO_OARAI, NEW_YEAR_TRAINS } from '../src/utils/newYearTrain';
 import { calcDeliveryAddPoints, calcReservationPoints } from '../src/utils/points';
-import { syncAccount } from '../src/utils/cloudAccount';
+import { isRankBaseMarker, syncAccount } from '../src/utils/cloudAccount';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Gas = Record<string, any>;
@@ -335,6 +335,33 @@ describe('画面', () => {
     expect(calcReservationPoints(10000, rank.percent)).toBe(400);
     expect(calcDeliveryAddPoints(2850, rank.percent)).toBe(114);
     expect(calcReservationPoints(1000, rank.percent)).toBe(50);
+  });
+
+  it('ランクの基準の目印の行(0pt)は、履歴に出さない。ほかの0ptの行と残高は、そのまま', async () => {
+    const at = '2026/12/25 07:03:29';
+    reply({
+      ...base,
+      balance: 800,
+      history: [
+        { date: at, title: '3', points: 0, kind: 'rankbase' },
+        { date: at, title: '3', points: 0, kind: 'reservation' }, // 種類が想定と違っても、隠れる
+        { date: at, title: 0, points: 0, kind: '' }, // 題名が数で返っても
+        { date: at, title: 'ランク改定記念', points: 300, kind: 'rank' },
+        { date: at, title: 'お支払い', points: 0, kind: 'spend' },
+        { date: at, title: '3', points: 3, kind: 'code' }, // 0pt でなければ、消さない
+        { date: at, title: '5', points: 0, kind: 'code' }, // ランクの番号でなければ、消さない
+      ],
+    });
+    const account = await syncAccount('t', null);
+    expect(account.history.map((h) => `${h.title} ${h.points}`)).toEqual(['ランク改定記念 300', 'お支払い 0', '3 3', '5 0']);
+    expect(account.balance).toBe(800);
+  });
+
+  it('サーバーの同期の返事にも、目印の行は入らない', () => {
+    addMember('M1', '2026/11/01 10:00:00');
+    const history = sync('M1').history as { title: string; points: number; kind: string }[];
+    expect(history.filter(isRankBaseMarker)).toEqual([]);
+    expect(sheets['ポイント台帳'].grid.some((r) => r[3] === 'rank:base')).toBe(true);
   });
 
   it('累計の営業キロとランクは、サーバーの値を出す', async () => {

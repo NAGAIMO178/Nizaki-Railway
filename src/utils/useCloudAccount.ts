@@ -12,6 +12,7 @@ import {
   claimDailyStationApi,
   collectLocalData,
   earnEventReward,
+  isRankBaseMarker,
   mergeMysteryProgress,
   readDeviceOwner,
   readLocalMystery,
@@ -49,7 +50,10 @@ const cacheKey = (memberId: string) => `${CLOUD_CACHE_PREFIX}${memberId}`;
 const readCache = (memberId: string): CloudAccount | null => {
   try {
     const raw = localStorage.getItem(cacheKey(memberId));
-    return raw ? (JSON.parse(raw) as CloudAccount) : null;
+    if (!raw) return null;
+    const account = JSON.parse(raw) as CloudAccount;
+    // 前の版が残した内容にも、ランクの目印の行があれば、出さない
+    return { ...account, history: (account.history ?? []).filter((h) => !isRankBaseMarker(h)) };
   } catch {
     return null;
   }

@@ -203,11 +203,16 @@ const HISTORY_TYPE: Record<string, PointHistoryItem['type']> = {
   rank: 'reservation', // ランク改定記念・ランクアップボーナス(同じく、混ぜない)
 };
 
+// ランクの改定の基準を残すための目印の行(GAS の名札 rank:base。0pt で、題名はランクの番号 0〜4)は、履歴に出さない。
+// サーバーでも除いているが、本番の返事に入っていたので、アプリでも除く。種類(kind)が違っていても隠れるように、題名でも見る
+export const isRankBaseMarker = (h: { points: number; title: unknown; kind?: string }): boolean =>
+  Number(h.points) === 0 && (h.kind === 'rankbase' || /^[0-4]$/.test(String(h.title).trim()));
+
 const toAccount = (raw: RawAccount): CloudAccount => ({
   balance: raw.balance,
   migrated: raw.migrated,
   // ウェルカムと引き継ぎは、マイページの「イベント」に混ざらないよう、id の頭を pt_init_ にする
-  history: raw.history.map((h, i) => ({
+  history: raw.history.filter((h) => !isRankBaseMarker(h)).map((h, i) => ({
     id: `${h.kind === 'welcome' || h.kind === 'migration' ? 'pt_init_' : 'pt_'}cloud_${i}_${h.date}`,
     title: h.title,
     date: h.date,
