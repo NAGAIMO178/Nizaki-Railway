@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { checkForUpdate, delayUntilRecheck, isDismissed } from '../utils/updateNotice';
 import { reloadApp } from '../utils/startTab';
+import { useFirstLaunchShowing } from '../utils/firstLaunch';
 
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -8,6 +9,7 @@ export const UpdatePrompt: React.FC = () => {
   const [info, setInfo] = useState<{ notes: string[]; version: string } | null>(null);
   // 「あとで」で閉じた版(その版では、もう出さない。新しい版が来たら、また出る)
   const dismissedRef = useRef<string | null>(null);
+  const firstLaunch = useFirstLaunchShowing(); // 初めて開いたときの画面には、重ねない
 
   useEffect(() => {
     let recheckTimer: number | undefined;
@@ -37,7 +39,7 @@ export const UpdatePrompt: React.FC = () => {
     };
   }, []);
 
-  if (info === null) return null;
+  if (info === null || firstLaunch) return null;
   const notes = info.notes;
 
   return (

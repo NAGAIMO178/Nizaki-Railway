@@ -16,6 +16,8 @@ import { useNotices } from './utils/useNotices';
 import { LazyOnOpen } from './components/LazyOnOpen';
 import { LazyBoundary } from './components/LazyBoundary';
 import { lazyScreen, prefetchScreens } from './utils/lazyScreen';
+import { FirstLaunchScreen } from './components/FirstLaunchScreen';
+import { finishFirstLaunch, needsFirstLaunch, setFirstLaunchShowing } from './utils/firstLaunch';
 import { LaunchWelcome, isLaunchTourSeen, LAUNCH_BONUS_ID, WelcomeStep } from './components/LaunchWelcome';
 import { keepGoOnReload, opensNewYear, startTabFromSearch, urlWithoutGo } from './utils/startTab';
 import { MOCK_LINES, MOCK_EQUIP_ITEMS } from './data/mockData';
@@ -83,6 +85,9 @@ const MY_STATIONS_STORAGE_KEY = 'kanzaki_my_stations';
 const normEmail = (email?: string | null) => (email || '').trim().toLowerCase();
 
 export default function App() {
+  // この端末で初めて開いたときの画面。ほかの画面が端末に何かを書く前に、ここで1回だけ決める
+  const [firstLaunch, setFirstLaunch] = useState(() => needsFirstLaunch());
+  const [loginStartMode, setLoginStartMode] = useState<'login' | 'register'>('login');
   // 公式サイトからのリンク(?go=…)で開いたときは、そのタブから始める。指定は一度使ったら URL から外す
   const [startNewYear] = useState(() => isLaunched() && opensNewYear(window.location.search, Date.now())); // 告知からは、イベントの中の初日の出号へ
   const [startTab] = useState<TabType | null>(() => (startNewYear ? 'events' : startTabFromSearch(window.location.search)));
@@ -150,6 +155,25 @@ export default function App() {
     else localStorage.setItem(key, value);
   };
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+
+  // 登録・ログインが済んだら、初めての画面は、もう出さない
+  const finishFirst = () => {
+    finishFirstLaunch();
+    setFirstLaunch(false);
+  };
+  React.useEffect(() => {
+    if (firstLaunch && isLoggedIn) finishFirst();
+  }, [firstLaunch, isLoggedIn]);
+  React.useEffect(() => {
+    setFirstLaunchShowing(firstLaunch);
+    return () => setFirstLaunchShowing(false);
+  }, [firstLaunch]);
+  const openLoginFromFirstLaunch = (mode: 'login' | 'register') => {
+    setLoginStartMode(mode);
+    setLoginReason(undefined);
+    setPendingAction(null);
+    setIsLoginModalOpen(true);
+  };
   const [loginReason, setLoginReason] = useState<string | undefined>(undefined);
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
 
@@ -1256,8 +1280,17 @@ export default function App() {
         hasActiveOrder={orders.length > 0}
       />
 
+      {/* この端末で初めて開いたときの画面。案内やアンケートは、この画面のあと */}
+      {firstLaunch && (
+        <FirstLaunchScreen
+          onStart={finishFirst}
+          onRegister={() => openLoginFromFirstLaunch('register')}
+          onLogin={() => openLoginFromFirstLaunch('login')}
+        />
+      )}
+
       {/* NIZAKI 2.0 公開後だけ: 初めての案内と、公開記念ポイントの受け取り */}
-      <LaunchWelcome
+      {!firstLaunch && <LaunchWelcome
         cloudOn={cloudOn}
         ready={cloud.ready}
         error={cloud.error}
@@ -1276,7 +1309,7 @@ export default function App() {
         }}
         loginOpen={isLoginModalOpen}
         replayKey={welcomeReplayKey}
-      />
+      />}
 
       <MenuDrawer
         isOpen={isMenuOpen}
@@ -1302,7 +1335,7 @@ export default function App() {
       />
       <NoticeSheet isOpen={isNoticeOpen} notices={notice.notices} onClose={() => setIsNoticeOpen(false)} />
       {/* 毎月の満足度アンケート(10日から月末。月に1回だけ) */}
-      <MonthlySurveySheet />
+      {!firstLaunch && <MonthlySurveySheet />}
       <FeedbackSheet
         isOpen={isFeedbackOpen}
         onClose={() => setIsFeedbackOpen(false)}
@@ -1378,17 +1411,21 @@ export default function App() {
         />
       </LazyOnOpen>
 
-      <LazyOnOpen open={isLoginModalOpen}>
-        <LoginModal
-          isOpen={isLoginModalOpen}
-          onClose={() => {
-            setIsLoginModalOpen(false);
-            setPendingAction(null);
-          }}
-          onLogin={handleLogin}
-          reason={loginReason}
-        />
-      </LazyOnOpen>
+      {/* 初めての画面の上に出すときは、重なりの順を、その画面より上にする */}
+      <div className={firstLaunch ? 'relative z-[85]' : undefined}>
+        <LazyOnOpen open={isLoginModalOpen}>
+          <LoginModal
+            isOpen={isLoginModalOpen}
+            onClose={() => {
+              setIsLoginModalOpen(false);
+              setPendingAction(null);
+            }}
+            onLogin={handleLogin}
+            reason={loginReason}
+            startMode={firstLaunch ? loginStartMode : undefined}
+          />
+        </LazyOnOpen>
+      </div>
 
       <LazyOnOpen open={isMyPageOpen}>
         <MyPageModal
