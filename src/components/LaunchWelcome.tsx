@@ -125,11 +125,12 @@ interface LaunchWelcomeProps {
   onLogin: () => void; // 案内の途中から、ログインの画面を開く
   loginOpen: boolean; // ログインの画面が開いているあいだは、案内のカードを隠す(案内の途中の状態は、そのまま)
   replayKey: number; // 増えるたびに、案内を、最初から見せる(メニューの「NIZAKI 2.0 のご案内」)
+  menuOpen?: boolean; // メニューが開いているあいだは、案内のカードを隠す(閉じたら、同じ枚から続ける)
 }
 
 type Result = { kind: 'got'; points: number } | { kind: 'already' } | { kind: 'fail' };
 
-export const LaunchWelcome: React.FC<LaunchWelcomeProps> = ({ cloudOn, ready, error, claimedEvents, isLoggedIn, onClaim, onStep, onClosed, onLogin, loginOpen, replayKey }) => {
+export const LaunchWelcome: React.FC<LaunchWelcomeProps> = ({ cloudOn, ready, error, claimedEvents, isLoggedIn, onClaim, onStep, onClosed, onLogin, loginOpen, replayKey, menuOpen = false }) => {
   const [tourSeen, setTourSeen] = useState(readTourSeen);
   const [bonusLater, setBonusLater] = useState(readBonusLater);
   const [index, setIndex] = useState(0);
@@ -163,6 +164,7 @@ export const LaunchWelcome: React.FC<LaunchWelcomeProps> = ({ cloudOn, ready, er
     setReplaying(true);
     setIndex(0);
     setResult(null);
+    onStepRef.current(SLIDES[0].step); // 1枚目のまま押されたときも、後ろを、1枚目の場所にする
   }, [replayKey]);
 
   // 受け取りの画面は、うしろを暗くして、スクロールさせない。案内のカードのあいだは、後ろの画面を見せる
@@ -177,12 +179,12 @@ export const LaunchWelcome: React.FC<LaunchWelcomeProps> = ({ cloudOn, ready, er
 
   // 案内のカードが出ているあいだ、マイページなどが、カードに重ならないようにする(index.css)
   useEffect(() => {
-    if (!open || onBonusPage || loginOpen) return;
+    if (!open || onBonusPage || loginOpen || menuOpen) return;
     document.body.dataset.welcomeTour = '1';
     return () => {
       delete document.body.dataset.welcomeTour;
     };
-  }, [open, onBonusPage, loginOpen]);
+  }, [open, onBonusPage, loginOpen, menuOpen]);
 
   // 枚が変わるたびに、説明している場所を、後ろで開く。受け取りの画面へ進むときは、ホームへ戻す
   useEffect(() => {
@@ -197,8 +199,8 @@ export const LaunchWelcome: React.FC<LaunchWelcomeProps> = ({ cloudOn, ready, er
   }, [open, onBonusPage, index, cloudOn]);
 
   if (!open) return null;
-  // ログインの画面が開いているあいだは、案内を隠す(ログインが済んだら、同じ枚から続ける)
-  if (loginOpen) return null;
+  // ログインの画面やメニューが開いているあいだは、案内を隠す(閉じたら、同じ枚から続ける)
+  if (loginOpen || menuOpen) return null;
 
   const closeTour = () => {
     if (openedPlaceRef.current) {

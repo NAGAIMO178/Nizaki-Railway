@@ -1309,6 +1309,7 @@ export default function App() {
         }}
         loginOpen={isLoginModalOpen}
         replayKey={welcomeReplayKey}
+        menuOpen={isMenuOpen}
       />}
 
       <MenuDrawer
