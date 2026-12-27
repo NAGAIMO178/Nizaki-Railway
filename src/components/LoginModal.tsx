@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect } from 'react';
 import { X, Mail, ShieldCheck, ArrowRight, Sparkles, KeyRound } from 'lucide-react';
 import nizakiIdLogoWhite from '../assets/images/nizaki-id-logo-white.png';
 import { UserProfile } from '../types';
@@ -20,6 +20,7 @@ interface LoginModalProps {
   onLogin: (user: UserProfile) => void;
   reason?: string;
   onSuccessCallback?: () => void;
+  startMode?: 'login' | 'register'; // 開くときに、どちらの画面から始めるか(指定が無ければ、前のまま)
 }
 
 import { MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, validatePassword } from '../utils/passwordRules';
@@ -34,6 +35,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   onLogin,
   reason,
   onSuccessCallback,
+  startMode,
 }) => {
   const [isRegisterMode, setIsRegisterMode] = useState(false);
   const [registerStep, setRegisterStep] = useState<RegisterStep>('form');
@@ -73,6 +75,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     setIsSubmitting(false);
     setResendCooldown(0);
   };
+
+  useLayoutEffect(() => {
+    if (!isOpen || !startMode) return;
+    setIsRegisterMode(startMode === 'register');
+    setIsResetMode(false);
+  }, [isOpen]);
 
   useBackClose(isOpen, onClose);
   if (!isOpen) return null;

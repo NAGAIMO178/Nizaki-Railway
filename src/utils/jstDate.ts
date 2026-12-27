@@ -46,3 +46,12 @@ export const ledgerDateText = <T,>(value: T, sep: '-' | '/' = '-'): T | string =
   const p = zonedToJst(value);
   return p ? `${p.y}${sep}${p2(p.mo)}${sep}${p2(p.d)}` : value;
 };
+
+// 予約の乗車日が、日本時間の今日でないときの、短い日付('1/1')。今日・乗車日が無い(古い予約)・読めないときは null
+export const otherDayLabel = (reservedDate: unknown, now: number = Date.now()): string | null => {
+  const m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(String(ledgerDateText(reservedDate ?? '')).trim());
+  if (!m) return null;
+  const today = new Date(now + JST_OFFSET_MS);
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  return y === today.getUTCFullYear() && mo === today.getUTCMonth() + 1 && d === today.getUTCDate() ? null : `${mo}/${d}`;
+};
