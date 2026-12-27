@@ -81,7 +81,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   );
 
   return (
-    // 開いた瞬間に出す(ふわっと出すと、背景のぼかしが、遅れて出る)。data-menu-drawer は、案内のカードに合わせて縮める指定(index.css)の対象から外す印
+    // 開いた瞬間に出す(ふわっと出すと、背景のぼかしが、遅れて出る)。data-menu-drawer は、案内のカードに合わせて縮める指定(index.css)の対象から、いつも外す印
     <div data-menu-drawer className="fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="メニュー">
       <div className="w-72 max-w-[82%] h-full bg-white shadow-2xl flex flex-col overflow-y-auto">
         <div className="flex items-center justify-between px-4 py-3 border-b border-[#E6E2EE]">

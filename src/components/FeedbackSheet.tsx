@@ -158,7 +158,7 @@ export const FeedbackSheet: React.FC<FeedbackSheetProps> = ({ isOpen, onClose, d
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-slate-900/40 animate-fadeIn pc:justify-center pc:items-center pc:p-4" role="dialog" aria-modal="true" aria-label="ご意見・不具合">
+    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-slate-900/40 backdrop-blur-xs pc:justify-center pc:items-center pc:p-4" role="dialog" aria-modal="true" aria-label="ご意見・不具合">
       <button type="button" onClick={onClose} className="flex-1 cursor-default pc:absolute pc:inset-0 pc:flex-none" aria-label="ご意見・不具合を閉じる" />
       <div style={drag.style} className="w-full max-w-md mx-auto bg-white rounded-t-3xl shadow-2xl max-h-[85vh] flex flex-col pc:relative pc:max-w-[480px] pc:rounded-3xl">
         <div {...drag.handleProps} className="shrink-0 px-4 pt-3 pb-2 cursor-grab active:cursor-grabbing select-none pc:cursor-default pc:pt-5">
