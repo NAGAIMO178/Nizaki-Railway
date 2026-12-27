@@ -35,7 +35,7 @@ import { EVENT_TARE } from '../utils/eventTare';
 import { TicketSummary, ticketBadgeLabel } from '../utils/ticketApi';
 import { calcReservationPoints } from '../utils/points';
 import { formatJoinDate } from '../utils/joinDate';
-import { ledgerDateText, ledgerDateTimeText } from '../utils/jstDate';
+import { ledgerDateText, ledgerDateTimeText, otherDayLabel } from '../utils/jstDate';
 import { pointTitleText } from '../utils/pointTitle';
 import { PrivacyPolicyModal } from './PrivacyPolicyModal';
 
@@ -132,6 +132,12 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
     }
   };
 
+  // これからの予約の日。乗車日が今日でなければ日付を出す(例: 1/1 乗車予定)。今日と、乗車日の無い古い予約は「本日」
+  const upcomingText = (reservedDate: string | undefined, what: string) => {
+    const day = otherDayLabel(reservedDate);
+    return day ? `${day} ${what}` : `本日${what}`;
+  };
+
   // 動的なアカウント利用履歴データの生成
   const liveOrders = activeOrders ?? (activeOrder ? [activeOrder] : []);
   const unsortedActivities: AccountActivityItem[] = [
@@ -141,7 +147,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
         category: 'ticket' as const,
         title: `${o.trainName} ${seatTitle(o.carNo, o.seatNo)}`,
         subtitle: `${o.boardingStation || '—'} (${o.departureTime || '—'}) → ${o.destinationStation || '—'} (${o.arrivalTime || '—'})`,
-        date: '本日乗車予定',
+        date: upcomingText(o.reservedDate, '乗車予定'),
         at: UPCOMING_AT,
         status: '予約確定・乗車前',
         statusColor: 'emerald',
@@ -163,7 +169,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
           category: 'delivery' as const,
           title: `車内デリバリー注文 (${o.items.length}商品)`,
           subtitle: `${o.items.map((i) => i.item.name).join('、')} (${o.deliveryStation}発車後にお届け)`,
-          date: '本日デリバリー予定',
+          date: upcomingText(o.reservedDate, 'デリバリー予定'),
           at: UPCOMING_AT,
           status: o.status === 'delivered' ? 'お届け済み' : o.status === 'delivering' ? '配達中' : '準備中',
           statusColor: 'purple',
@@ -372,7 +378,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
                   {ticketLabel ? (
                     <span className="shrink-0 text-[11px] bg-[#3F3A4D] text-white font-bold px-1.5 py-0.5 rounded">{ticketLabel}</span>
                   ) : (
-                    <span className="shrink-0 text-[11px] bg-emerald-600 text-white font-bold px-1.5 py-0.5 rounded">本日有効</span>
+                    <span className="shrink-0 text-[11px] bg-emerald-600 text-white font-bold px-1.5 py-0.5 rounded">{otherDayLabel(activeOrder.reservedDate) ?? '本日'}有効</span>
                   )}
                 </div>
               </div>

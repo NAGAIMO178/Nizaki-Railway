@@ -89,10 +89,10 @@ describe('初めて開いた端末かの判定', () => {
 });
 
 describe('初めて開いたときの画面', () => {
-  it('ボタンは、登録せずに始める・会員登録する・ログインの順。説明の文は無い', () => {
+  it('ボタンは、会員登録する・登録せずに始める・ログインの順。説明の文は無い', () => {
     const html = renderToString(createElement(FirstLaunchScreen, { onStart: () => undefined, onRegister: () => undefined, onLogin: () => undefined }));
     const texts = [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]);
-    expect(texts).toEqual(['会員登録せずに始める', '会員登録する', 'ログイン']);
+    expect(texts).toEqual(['会員登録する', '会員登録せずに始める', 'ログイン']);
     expect(html).not.toContain('<p');
     expect(html).toContain('official/img/shamon.png');
   });
