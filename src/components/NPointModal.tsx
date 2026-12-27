@@ -50,7 +50,7 @@ export const NPointModal: React.FC<NPointModalProps> = ({
     if (!isOpen) setHistoryOpen(false);
   }, [isOpen]);
 
-  useBackClose(isOpen, onClose);
+  useBackClose(isOpen, onClose, 'npoint');
   if (!isOpen) return null;
   const history = foldList(pointHistory, historyOpen);
 

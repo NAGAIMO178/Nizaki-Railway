@@ -104,7 +104,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
     if (!isOpen) setHistoryOpen(false);
   }, [isOpen]);
 
-  useBackClose(isOpen && !!currentUser, onClose);
+  useBackClose(isOpen && !!currentUser, onClose, 'mypage');
   if (!isOpen || !currentUser) return null;
 
   const handleDeleteAccount = async () => {

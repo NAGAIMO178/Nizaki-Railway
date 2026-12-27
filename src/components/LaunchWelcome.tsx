@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { isLaunchBonusOpen, isLaunched } from '../utils/launch';
+import { useLayersKey } from '../utils/backClose';
 
 // NIZAKI 2.0 の公開日の案内(公開後だけ出る)。
 //  - 初めて開いたとき、新しい機能を数枚で案内する(端末ごとに1回)。案内は、画面の下のカードで出して、
@@ -62,6 +63,13 @@ const SLIDES: Slide[] = [
     memberOnly: true,
   },
 ];
+
+// 案内が、自分で開いて見せる画面(backClose の名前)
+const TOUR_SCREEN: Partial<Record<WelcomeStep, string>> = { mileage: 'mypage', save: 'npoint' };
+
+// 案内のカードを、画面より手前に出すか。案内が見せている画面だけが開いているときに限る。
+// ほかは、利用者が開いた画面の暗い背景の下に置く(layers は、開いている画面の名前。backClose の layersKey)
+export const cardInFront = (step: WelcomeStep, layers: string): boolean => layers !== '' && layers === TOUR_SCREEN[step];
 
 const readTourSeen = (): boolean => {
   try {
@@ -153,6 +161,9 @@ export const LaunchWelcome: React.FC<LaunchWelcomeProps> = ({ cloudOn, ready, er
   const total = plan.slides + (plan.bonus || result ? 1 : 0);
   const open = launched && (total > 0 || result !== null);
   const onBonusPage = index >= plan.slides;
+  const layers = useLayersKey();
+  const front = !onBonusPage && cardInFront(SLIDES[Math.min(index, SLIDES.length - 1)].step, layers);
+  const behind = layers !== '' && !front; // 利用者が開いた画面の下にある(押せない)
   const onStepRef = useRef(onStep);
   onStepRef.current = onStep;
   const openedPlaceRef = useRef(false); // 案内で、後ろの画面を動かした(終わったら、ホームへ戻す)
@@ -163,6 +174,7 @@ export const LaunchWelcome: React.FC<LaunchWelcomeProps> = ({ cloudOn, ready, er
     setReplaying(true);
     setIndex(0);
     setResult(null);
+    onStepRef.current(SLIDES[0].step); // 1枚目のまま押されたときも、後ろを、1枚目の場所にする
   }, [replayKey]);
 
   // 受け取りの画面は、うしろを暗くして、スクロールさせない。案内のカードのあいだは、後ろの画面を見せる
@@ -175,14 +187,14 @@ export const LaunchWelcome: React.FC<LaunchWelcomeProps> = ({ cloudOn, ready, er
     };
   }, [open, onBonusPage]);
 
-  // 案内のカードが出ているあいだ、マイページなどが、カードに重ならないようにする(index.css)
+  // 案内が見せているマイページなどが、手前のカードに重ならないようにする(index.css)
   useEffect(() => {
-    if (!open || onBonusPage || loginOpen) return;
+    if (!open || !front || loginOpen) return;
     document.body.dataset.welcomeTour = '1';
     return () => {
       delete document.body.dataset.welcomeTour;
     };
-  }, [open, onBonusPage, loginOpen]);
+  }, [open, front, loginOpen]);
 
   // 枚が変わるたびに、説明している場所を、後ろで開く。受け取りの画面へ進むときは、ホームへ戻す
   useEffect(() => {
@@ -251,7 +263,9 @@ export const LaunchWelcome: React.FC<LaunchWelcomeProps> = ({ cloudOn, ready, er
   if (!onBonusPage) {
     return (
       <div
-        className="fixed inset-x-0 bottom-0 z-[90] flex justify-center p-3"
+        // ふだんは、ヘッダー・フッター(z-40)より上で、開く画面(z-45 から)より下。その画面の暗い背景が、カードにも掛かる
+        className={`fixed inset-x-0 bottom-0 flex justify-center p-3 ${front ? 'z-[90]' : 'z-[44]'}`}
+        inert={behind}
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 0.75rem)' }}
       >
         <div role="dialog" aria-label="NIZAKI 2.0 のご案内" className="w-full max-w-sm rounded-2xl border border-[#E6E2EE] bg-white p-4 shadow-2xl pc:max-w-[384px]">

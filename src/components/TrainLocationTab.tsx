@@ -251,8 +251,8 @@ export const TrainLocationTab: React.FC<TrainLocationTabProps> = ({ onOpenReserv
   };
   const trainSheetDrag = useDragToDismiss(clearTrainSelection);
   // 駅・列車のシートが開いているあいだ、「戻る」で閉じる(束ねた札のシートも)
-  useBackClose(selectedTrain !== null || selectedGroup !== null, clearTrainSelection);
-  useBackClose(selectedStation !== null, () => setSelectedStation(null));
+  useBackClose(selectedTrain !== null || selectedGroup !== null, clearTrainSelection, 'inline');
+  useBackClose(selectedStation !== null, () => setSelectedStation(null), 'inline');
 
   // PC の幅: 何も選んでいないときは、図を中央に。選ぶと、図が左へ動き、右に詳細が出る。閉じるときは、詳細が右へ消えるまで(0.3秒)、中身を残す
   const detailOpen = selectedTrain !== null || selectedGroup !== null || selectedStation !== null;

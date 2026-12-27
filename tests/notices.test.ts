@@ -205,7 +205,7 @@ describe('作りは、ほかのシートと同じ(段階3): スマホは下か�
   const s = read('src/components/NoticeSheet.tsx');
   it('スマホ: 下から出る・上だけ丸い・高さは85%まで・つまみ', () => {
     const phone = s.replace(/ pc:[^\s"'`}]+/g, '');
-    expect(phone).toContain('className="fixed inset-0 z-50 flex flex-col justify-end bg-slate-900/40 animate-fadeIn"');
+    expect(phone).toContain('className="fixed inset-0 z-50 flex flex-col justify-end bg-slate-900/40 backdrop-blur-xs"');
     expect(phone).toContain('className="w-full max-w-md mx-auto bg-white rounded-t-3xl shadow-2xl max-h-[85vh] flex flex-col"');
     expect(phone).toContain('<div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-[#D1C9E3]" />');
   });

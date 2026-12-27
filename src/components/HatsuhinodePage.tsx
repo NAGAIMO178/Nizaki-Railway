@@ -83,7 +83,7 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
   }, []);
   const accepting = newYearAccepting(now);
   const periodText = !newYearBookingStarted(now) ? NEW_YEAR_BOOKING_PERIOD_LABEL : newYearBookingClosed(now) ? NEW_YEAR_BOOKING_CLOSED_LABEL : '';
-  useBackClose(true, onBack);
+  useBackClose(true, onBack, 'inline');
 
   const [trainNo, setTrainNo] = useState<number | null>(null);
   const [boarding, setBoarding] = useState('');

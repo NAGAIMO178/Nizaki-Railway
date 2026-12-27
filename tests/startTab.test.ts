@@ -73,6 +73,6 @@ describe('公式サイトの初日の出号の告知からの ?go=hinode', () =>
       expect(code, f[1]).not.toContain('location.reload()');
     }
     // 戻る操作は、初日の出号の画面が自分で受けて、イベントのタブへ
-    expect(read('src', 'components', 'HatsuhinodePage.tsx')).toContain('useBackClose(true, onBack);');
+    expect(read('src', 'components', 'HatsuhinodePage.tsx')).toContain("useBackClose(true, onBack, 'inline');");
   });
 });
