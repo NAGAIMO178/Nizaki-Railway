@@ -24,6 +24,7 @@ interface LoginModalProps {
 }
 
 import { MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, validatePassword } from '../utils/passwordRules';
+import { trackEvent } from '../utils/analytics';
 
 type RegisterStep = 'form' | 'line-wait';
 // パスワードを忘れたとき(再設定): メールを入れる → 合言葉をLINEに送る → コードと新しいパスワードを入れる
@@ -129,6 +130,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           joinDate: result.user.joinDate,
           sessionToken: result.sessionToken,
         };
+        trackEvent('login');
         onLogin(user);
         resetAll();
         onClose();
@@ -172,6 +174,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     try {
       const result = await startLineVerification();
       if (result.status === 'success' && result.token) {
+        if (registerStep === 'form') trackEvent('sign_up_start'); // 合言葉の再発行は、数えない
         setLineToken(result.token);
         setOtpCode('');
         setRegisterStep('line-wait');
@@ -215,6 +218,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           joinDate: result.user.joinDate,
           sessionToken: result.sessionToken,
         };
+        trackEvent('sign_up');
         onLogin(user);
         resetAll();
         onClose();

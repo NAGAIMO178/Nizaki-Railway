@@ -9,6 +9,7 @@ import {
 } from '../utils/feedback';
 import { LineIcon } from './LineIcon';
 import { isDesktopMouseDevice, readDeviceHints } from '../utils/imageSave';
+import { pauseAnalytics } from '../utils/analytics';
 
 interface FeedbackSheetProps {
   isOpen: boolean;
@@ -106,6 +107,8 @@ export const FeedbackSheet: React.FC<FeedbackSheetProps> = ({ isOpen, onClose, d
   }, [isOpen, onClose]);
 
   useBackClose(isOpen, onClose);
+  // この画面の外部リンク(Google フォーム・LINE)の URL には、入力した内容や受付コードが入る。開いているあいだは、アクセス解析を止める
+  useEffect(() => (isOpen ? pauseAnalytics() : undefined), [isOpen]);
 
   // 動作状況(開いたときに、作る)
   const envInput = useMemo((): EnvInput | null => {

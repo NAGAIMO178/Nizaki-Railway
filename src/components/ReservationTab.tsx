@@ -53,6 +53,7 @@ import { newOrderId } from '../utils/orderId';
 import { isNewYearTrain, NEW_YEAR_DATE_LABEL } from '../utils/newYearTrain';
 
 import { useBackClose } from '../utils/backClose';
+import { trackEvent } from '../utils/analytics';
 // 列車位置の特急の詳細から、予約画面を、その列車を選んだ状態で開くための指定(公開後だけ。key が変わるたびに適用する)
 export interface ReservationPreset {
   key: number;
@@ -572,6 +573,7 @@ export const ReservationTab: React.FC<ReservationTabProps> = ({
       onConfirmOrder(newOrder);
       setAdding(false);
       setShowBookingSuccessModal(true);
+      trackEvent('reservation_complete');
     } finally {
       setSpending(false);
     }

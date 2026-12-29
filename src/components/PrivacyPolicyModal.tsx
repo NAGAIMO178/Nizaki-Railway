@@ -25,6 +25,31 @@ const Bullets: React.FC<{ items: string[] }> = ({ items }) => (
   </ul>
 );
 
+const PolicyLink: React.FC<{ href: string; children: React.ReactNode }> = ({ href, children }) => (
+  <a href={href} target="_blank" rel="noopener noreferrer" className="font-bold text-[#5B21B6] underline">
+    {children}
+  </a>
+);
+
+// アクセス解析(public/analytics.js)の説明。公開後の文にだけ出す(公開前の文は、当時のまま)
+const AnalyticsNote = () => (
+  <>
+    <p className="font-bold">アクセス解析（Google アナリティクス）と Cookie</p>
+    <p>サービスの改善のために、アプリと公式サイトで、Google LLC のアクセス解析「Google アナリティクス」を使います。このために Cookie を使います。</p>
+    <p>
+      見たページや画面の操作（スクロール、外部のリンクを押したことなど）、端末やブラウザの種類、おおよその地域、どこから来たか、会員登録の開始と完了・ログイン・特急券の予約の完了が、Google に送られます。
+      氏名、メールアドレス、会員番号、予約番号、入力した内容は、送りません。
+    </p>
+    <p>QR乗車券のリンクを開いた画面では、Google アナリティクスを使いません。</p>
+    <p>
+      <PolicyLink href="https://policies.google.com/technologies/partner-sites">Google によるデータの使い方</PolicyLink>
+    </p>
+    <p>
+      <PolicyLink href="https://tools.google.com/dlpage/gaoptout">Google アナリティクス オプトアウト アドオン（送信を止めるブラウザの追加機能）</PolicyLink>
+    </p>
+  </>
+);
+
 export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, onClose }) => {
   useBackClose(isOpen, onClose);
   if (!isOpen) return null;
@@ -149,6 +174,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, 
                 友だち追加とメッセージの送受信は、LINEの仕組みで扱われます。
               </p>
               <p>今後、LINEのアンケート（リサーチ）を行うことがあります。個人が特定されない形で、結果だけを見ます。回答の扱いは、LINEの仕組みによります。</p>
+              <AnalyticsNote />
             </Section>
           ) : (
             <Section title="3. 第三者提供・外部サービスの利用">
@@ -227,6 +253,12 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, 
             <br />
             改定日：2026年11月12日（パスワードの再設定を、LINEでの本人確認で行えるようにしたため、利用目的を追記しました）
             <br />
+            {launched && (
+              <>
+                改定日：2026年12月29日（アクセス解析（Google アナリティクス）と Cookie の利用について追記しました）
+                <br />
+              </>
+            )}
             神埼鉄道グループ
           </p>
         </div>
