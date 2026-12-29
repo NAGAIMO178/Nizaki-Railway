@@ -58,7 +58,7 @@ describe('ページ', () => {
   it('9ページ。断り「神埼鉄道は架空の鉄道です」は、各ページの下の帯の1回だけ', () => {
     for (const p of PAGES) {
       const html = read('public', 'official', p);
-      expect(html.match(/架空/g), p).toHaveLength(1);
+      expect(html.replace(/<meta name="description"[^>]*>/, '').match(/架空/g), p).toHaveLength(1); // 画面に出ない説明文(検索用)は数えない
       expect(html, p).toContain('<p>神埼鉄道は架空の鉄道です</p>');
       expect(html, p).toContain('href="https://lin.ee/TBKmXZ1"');
       expect(html, p).toContain('href="../">神埼線アプリ');
