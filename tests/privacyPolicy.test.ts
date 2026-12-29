@@ -96,7 +96,7 @@ describe('公開後', () => {
     const a = part(pre(), '<section class="space-y-1.5"><h3 class="text-sm font-extrabold text-[#221C35]">6.');
     const b = part(post(), '<section class="space-y-1.5"><h3 class="text-sm font-extrabold text-[#221C35]">6.');
     // 制定日の下の「改定日」の行だけが違う
-    const cut = (h: string) => h.replace(/改定日：2026年11月1日（[^<]*<br\/>/, '');
+    const cut = (h: string) => h.replace(/改定日：2026年11月1日（[^<]*<br\/>/, '').replace(/改定日：2026年12月29日（[^<]*<br\/>/, '');
     expect(cut(b)).toBe(cut(a));
     expect(a.length).toBeGreaterThan(1000);
   });
@@ -132,7 +132,7 @@ describe('公式LINEでの応答・ご請求(2026-11-11 の改定)', () => {
     both().forEach((_, i) => {
       const h = i === 0 ? (beforeLaunch(), (win.location.search = ''), localStorage.clear(), html()) : ((win.location.search = '?preview=1'), html());
       expect(h).not.toContain('lin.ee');
-      expect(h).not.toContain('<a ');
+      expect(h).not.toMatch(/lin\.ee|line\.me/);
     });
   });
 
@@ -166,5 +166,15 @@ describe('公式LINEでの応答・ご請求(2026-11-11 の改定)', () => {
       expect(t).toContain('NIZAKI IDの本人確認およびログイン（パスワードの再設定を含む）');
       expect(t).toContain('改定日：2026年11月12日（パスワードの再設定を、LINEでの本人確認で行えるようにしたため、利用目的を追記しました）');
     });
+  });
+});
+
+describe('アクセス解析の説明(2026-12-29 の改定)', () => {
+  it('公開後の文に、Cookie・送る内容・送らないもの・Google の説明と止め方へのリンクを書く', () => {
+    win.location.search = '?preview=1';
+    const page = html();
+    for (const s of ['Google アナリティクス」を使います。このために Cookie を使います', '端末やブラウザの種類、おおよその地域、どこから来たか', '氏名、メールアドレス、会員番号、予約番号、入力した内容は、送りません', 'サービスの改善のために', 'href="https://policies.google.com/technologies/partner-sites"', 'href="https://tools.google.com/dlpage/gaoptout"', '改定日：2026年12月29日']) {
+      expect(page).toContain(s);
+    }
   });
 });

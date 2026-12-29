@@ -26,6 +26,7 @@ import { getSeatClassLabel, MAX_SEATS, seatCountOf, formatSeats } from '../utils
 import { newOrderId } from '../utils/orderId';
 import { holdTrialSeats } from '../utils/trialSeats';
 import { useBackClose } from '../utils/backClose';
+import { trackEvent } from '../utils/analytics';
 import { SeatSelectionModal } from './SeatSelectionModal';
 import { NPointPayRow } from './NPointPayRow';
 import { CompletionModal } from './CompletionModal';
@@ -217,6 +218,7 @@ export const HatsuhinodePage: React.FC<HatsuhinodePageProps> = ({
       setUsePoints(false);
       setSeatCount(1);
       onConfirmOrder(order);
+      trackEvent('reservation_complete');
       setDone(order);
     } finally {
       setBusy(false);
