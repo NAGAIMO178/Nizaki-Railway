@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { GOOGLE_CLIENT_ID, isLineBrowser } from '../src/utils/googleIdentity';
+import { GOOGLE_CLIENT_ID, isLineBrowser, listenGoogleCredential, receiveGoogleCredential } from '../src/utils/googleIdentity';
 
 const read = (p: string) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf-8');
 
@@ -11,6 +11,18 @@ describe('Google のボタン', () => {
     expect(isLineBrowser('Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148 Safari Line/15.1.0')).toBe(true);
     expect(isLineBrowser('Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1')).toBe(false);
     expect(read('src/components/GoogleSignInButton.tsx')).toContain('if (isLineBrowser(navigator.userAgent)) return;');
+  });
+
+  it('後から出たボタンが受け取り、閉じたら前のボタンに戻る', () => {
+    const got: string[] = [];
+    const first = listenGoogleCredential((c) => got.push('first:' + c));
+    const second = listenGoogleCredential((c) => got.push('second:' + c));
+    receiveGoogleCredential('a');
+    second();
+    receiveGoogleCredential('b');
+    first();
+    receiveGoogleCredential('c');
+    expect(got).toEqual(['second:a', 'first:b']);
   });
 
   it('クライアントIDは、サーバーと同じ', () => {

@@ -322,3 +322,12 @@ h3.sub { font-size: 14px; padding-top: 16px; }
   .stop-line { max-width: none; margin: 0; } /* 2列(.two)のときは、枠の幅いっぱい。駅一覧と同じ幅 */
   .stop-table thead th { width: 32px; } /* 2列にすると、1路線は、768px で約350px・1024px で約470px。種別の列が6つ(環状線・土浦線)でも、いちばん長い駅名(9字)が1行で入る幅 */
 }
+
+/* プライバシーポリシー(privacy.html)。中身は、アプリ内の文面と同じ */
+.policy { font-size: 14px; }
+.policy > p, .policy section { margin-top: 20px; }
+.policy h3 { font-size: 15px; }
+.policy section p, .policy ul { margin-top: 8px; }
+.policy li { padding-left: 1em; text-indent: -1em; }
+.policy .b { font-weight: 700; }
+.policy a { color: var(--blue); text-decoration: underline; overflow-wrap: anywhere; }

@@ -72,7 +72,7 @@ beforeEach(() => {
   gas.getOrCreateMembersSheet = () => sheet;
 });
 
-const login = (password?: unknown, credential: unknown = JWT) => gas.handleGoogleLogin(credential, password);
+const login = (password?: unknown, agreed: unknown = true) => gas.handleGoogleLogin(JWT, password, agreed);
 
 describe('ID トークンの確認(サーバー側)', () => {
   it('Google の tokeninfo に確かめてもらう', () => {
@@ -112,6 +112,11 @@ describe('新しい人', () => {
     expect(grid[1][col('パスワードハッシュ')]).toBe('');
     expect(grid[1][col('LINE_USER_ID')]).toBe('');
     expect(grid[1][col('GOOGLE_SUB')]).toBe('109876543210987654321');
+  });
+
+  it('会員規約・プライバシーポリシーに同意するまで、会員は作らない', () => {
+    for (const agreed of [undefined, false, 'true', 1]) expect(gas.handleGoogleLogin(JWT, undefined, agreed)).toMatchObject({ status: 'error', code: 'google_consent', email: EMAIL });
+    expect(grid).toHaveLength(1);
   });
 
   it('次からは、Google 側の ID で見分ける(メールが変わっても同じ会員。行は増えない)', () => {
@@ -178,7 +183,7 @@ describe('doPost の入口', () => {
   const post = (body: Record<string, unknown>) => gas.doPost({ postData: { contents: JSON.stringify(body) } });
 
   it('googleLogin と、credential つきの deleteAccount', () => {
-    const r = post({ action: 'googleLogin', credential: JWT, email: 'attacker@example.test', name: 'x' });
+    const r = post({ action: 'googleLogin', credential: JWT, agreed: true, email: 'attacker@example.test', name: 'x' });
     expect(r.user).toMatchObject({ email: EMAIL, name: '神埼 太郎' }); // 画面から来たメールと名前は、使わない
     expect(post({ action: 'deleteAccount', credential: JWT, sessionToken: r.sessionToken })).toMatchObject({ status: 'success' });
   });

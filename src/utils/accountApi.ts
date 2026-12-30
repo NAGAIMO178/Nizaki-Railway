@@ -87,9 +87,9 @@ export const sendAccessPing = () => {
 export const loginWithPassword = (email: string, password: string) =>
   callGas('login', { email, password });
 
-// Google でログイン・会員登録。password は、同じメールの会員に結び付ける初回だけ
-export const loginWithGoogle = (credential: string, password?: string) =>
-  callGas('googleLogin', { credential, password });
+// Google でログイン・会員登録。password は、同じメールの会員に結び付ける初回だけ。agreed は、新しく登録するときの規約への同意
+export const loginWithGoogle = (credential: string, extra: { password?: string; agreed?: boolean } = {}) =>
+  callGas('googleLogin', { credential, ...extra });
 
 export const deleteAccountWithGoogle = (credential: string, sessionToken: string) =>
   callGas('deleteAccount', { credential, sessionToken });

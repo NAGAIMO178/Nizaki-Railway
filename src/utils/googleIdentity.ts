@@ -11,15 +11,20 @@ export interface GoogleId {
 // LINE のアプリ内ブラウザでは、Google がログインを断るので、ボタンを出さない
 export const isLineBrowser = (userAgent: string): boolean => /\bLine\//i.test(userAgent);
 
-let listener: ((credential: string) => void) | null = null;
+const listeners: ((credential: string) => void)[] = [];
 let loading: Promise<GoogleId> | null = null;
 
-// 選んだアカウントの ID トークンを受け取る先(画面に出ているボタンが1つ)。戻り値を呼ぶと、外れる
+// 選んだアカウントの ID トークンを受け取る先。後から出たボタン(上に重なる画面)が受け取り、戻り値を呼ぶと外れて、前のボタンに戻る
 export const listenGoogleCredential = (next: (credential: string) => void): (() => void) => {
-  listener = next;
+  listeners.push(next);
   return () => {
-    if (listener === next) listener = null;
+    const i = listeners.indexOf(next);
+    if (i >= 0) listeners.splice(i, 1);
   };
+};
+
+export const receiveGoogleCredential = (credential: string): void => {
+  listeners[listeners.length - 1]?.(credential);
 };
 
 export const loadGoogleIdentity = (): Promise<GoogleId> => {
@@ -36,7 +41,7 @@ export const loadGoogleIdentity = (): Promise<GoogleId> => {
     script.onload = () => {
       const id = (window as unknown as { google?: { accounts?: { id?: GoogleId } } }).google?.accounts?.id;
       if (!id) return fail();
-      id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (response) => listener?.(response.credential) });
+      id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (response) => receiveGoogleCredential(response.credential) });
       resolve(id);
     };
     script.onerror = fail;

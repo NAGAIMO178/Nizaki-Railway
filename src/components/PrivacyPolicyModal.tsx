@@ -103,7 +103,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, 
                 Google だけで登録した会員の、パスワードとLINEユーザーIDは保存しません。
               </p>
               <p>
-                ※Google のボタンがある画面（ログイン・新規登録・削除の確認）では、Google のプログラムを読み込みます。このとき、Google が Cookie を使うことがあります。
+                ※Google のボタンがある画面（はじめて開いたときの画面・ログイン・新規登録・削除の確認）では、Google のプログラムを読み込みます。このとき、Google が Cookie を使うことがあります。
               </p>
               <p>※マイレージは、乗車済みの予約の記録から計算します。</p>
               <p>※NIZAKI 2.0 をはじめて使うとき、端末に残っていたN-POINTを、サーバーに引き継ぎます。</p>

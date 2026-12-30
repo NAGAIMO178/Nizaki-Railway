@@ -102,9 +102,9 @@ function doPost(e) {
     if (json.action === 'login') {
       return handleLogin(json.email, json.password);
     }
-    // Google でログイン・会員登録(password は、同じメールの会員に結び付ける初回だけ)
+    // Google でログイン・会員登録(password は、同じメールの会員に結び付ける初回だけ。agreed は、新しく登録するときの規約への同意)
     if (json.action === 'googleLogin') {
-      return handleGoogleLogin(json.credential, json.password);
+      return handleGoogleLogin(json.credential, json.password, json.agreed);
     }
     if (json.action === 'deleteAccount') {
       // パスワードのない会員(Google で登録)は、Google で本人確認して削除する
@@ -1902,7 +1902,7 @@ function googleSessionResponse(member, extra) {
   return createJsonResponse(body);
 }
 
-function handleGoogleLogin(credential, password) {
+function handleGoogleLogin(credential, password, agreed) {
   const google = verifyGoogleIdToken(credential);
   if (!google) return googleInvalidResponse();
 
@@ -1910,7 +1910,11 @@ function handleGoogleLogin(credential, password) {
   if (linked) return googleSessionResponse(linked);
 
   const member = findMemberByEmail(google.email);
-  if (!member) return createGoogleMember(google);
+  if (!member) {
+    // 会員規約・プライバシーポリシーに同意するまで、会員は作らない
+    if (agreed !== true) return googleError('google_consent', '会員規約およびプライバシーポリシーへの同意が必要です。', { email: google.email });
+    return createGoogleMember(google);
+  }
 
   // 同じメールの会員がいる: 初回だけ、パスワードを確かめて結び付ける
   if (!String(member.passwordHash || '')) {

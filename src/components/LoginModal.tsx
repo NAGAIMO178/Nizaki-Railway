@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { X, Mail, ShieldCheck, ArrowRight, Sparkles, KeyRound } from 'lucide-react';
 import nizakiIdLogoWhite from '../assets/images/nizaki-id-logo-white.png';
 import { UserProfile } from '../types';
@@ -22,6 +22,8 @@ interface LoginModalProps {
   reason?: string;
   onSuccessCallback?: () => void;
   startMode?: 'login' | 'register'; // 開くときに、どちらの画面から始めるか(指定が無ければ、前のまま)
+  googleCredential?: string; // はじめての画面の Google ボタンで受け取った ID トークン(開いたら、そのまま続ける)
+  onGoogleCredentialUsed?: () => void;
 }
 
 import { MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, validatePassword } from '../utils/passwordRules';
@@ -42,6 +44,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   reason,
   onSuccessCallback,
   startMode,
+  googleCredential,
+  onGoogleCredentialUsed,
 }) => {
   const [isRegisterMode, setIsRegisterMode] = useState(false);
   const [registerStep, setRegisterStep] = useState<RegisterStep>('form');
@@ -59,8 +63,10 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [isPolicyOpen, setIsPolicyOpen] = useState(false);
-  // 同じメールの会員がいて、パスワードで結び付けるあいだ
-  const [googleLink, setGoogleLink] = useState<{ credential: string; email: string } | null>(null);
+  // Google の続き。link: 同じメールの会員に、パスワードで結び付ける / consent: 新しく登録する前の同意
+  const [googleStep, setGoogleStep] = useState<{ kind: 'link' | 'consent'; credential: string; email: string } | null>(null);
+  const googleRef = useRef<(credential: string) => void>(() => undefined);
+  const handledCredential = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -82,7 +88,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     setError(null);
     setIsSubmitting(false);
     setResendCooldown(0);
-    setGoogleLink(null);
+    setGoogleStep(null);
   };
 
   useLayoutEffect(() => {
@@ -90,6 +96,14 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     setIsRegisterMode(startMode === 'register');
     setIsResetMode(false);
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !googleCredential || handledCredential.current === googleCredential) return;
+    handledCredential.current = googleCredential;
+    onGoogleCredentialUsed?.();
+    resetAll();
+    googleRef.current(googleCredential);
+  }, [isOpen, googleCredential]);
 
   useBackClose(isOpen, onClose);
   if (!isOpen) return null;
@@ -156,12 +170,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   };
 
   // Google でログイン・会員登録(credential は、Google が発行した ID トークン。中身の確認は、サーバーがする)
-  const handleGoogle = async (credential: string, linkPassword?: string) => {
+  const handleGoogle = async (credential: string, extra?: { password?: string; agreed?: boolean }) => {
     setError(null);
     setNotice(null);
     setIsSubmitting(true);
     try {
-      const result = await loginWithGoogle(credential, linkPassword);
+      const result = await loginWithGoogle(credential, extra);
       if (result.status === 'success' && result.user && result.sessionToken) {
         const user: UserProfile = {
           memberId: result.user.memberId,
@@ -180,12 +194,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         if (onSuccessCallback) {
           onSuccessCallback();
         }
-      } else if (result.code === 'google_link' && result.email) {
+      } else if ((result.code === 'google_link' || result.code === 'google_consent') && result.email) {
         setPassword('');
-        setGoogleLink({ credential, email: result.email });
+        setGoogleStep({ kind: result.code === 'google_link' ? 'link' : 'consent', credential, email: result.email });
       } else {
         // Google の確認が切れたときは、ボタンからやり直す
-        if (result.code === 'google_invalid') setGoogleLink(null);
+        if (result.code === 'google_invalid') setGoogleStep(null);
         setError(result.status === 'error' && result.message ? result.message : GOOGLE_UNAVAILABLE);
       }
     } catch {
@@ -195,14 +209,18 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     }
   };
 
+  googleRef.current = handleGoogle;
+  // ボタンには引数を1つだけ渡す
+  const startGoogle = (credential: string) => handleGoogle(credential);
+
   const handleGoogleLinkSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!googleLink) return;
+    if (!googleStep) return;
     if (!password) {
       setError('パスワードを入力してください。');
       return;
     }
-    handleGoogle(googleLink.credential, password);
+    handleGoogle(googleStep.credential, { password });
   };
 
   // 新規登録フォーム(メール・パスワード)の入力チェック
@@ -394,8 +412,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           <div className="flex items-center gap-3 pr-10">
             <img src={nizakiIdLogoWhite} alt="NIZAKI ID" className="h-14 w-auto shrink-0" />
             <h3 className="text-lg font-black tracking-tight text-white">
-              {googleLink
-                ? 'Googleでログイン'
+              {googleStep
+                ? googleStep.kind === 'link' ? 'Googleでログイン' : '新規会員登録（無料）'
                 : showingLineStep
                 ? 'LINE認証コードの入力'
                 : isResetMode
@@ -417,7 +435,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
         {/* ボディ */}
         <div className="p-5 space-y-4 overflow-y-auto">
-          {!isRegisterMode && !isResetMode && !googleLink && (
+          {!isRegisterMode && !isResetMode && !googleStep && (
             <>
               {/* お試しログイン(体験用) */}
               <div className="bg-[#F8F7FC] rounded-xl p-3.5 border border-[#EDE9FE] space-y-2">
@@ -455,12 +473,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           )}
 
           {/* 同じメールの会員に、Google を結び付ける(初回だけ) */}
-          {googleLink && (
+          {googleStep?.kind === 'link' && (
             <form onSubmit={handleGoogleLinkSubmit} action="#" method="post" autoComplete="on" className="space-y-3" key="google-link-form">
               <p className="text-xs leading-relaxed text-[#4A4360]">
-                {googleLink.email} は登録ずみです。パスワードを一度入力すると、次からはGoogleでログインできます。
+                {googleStep.email} は登録ずみです。パスワードを一度入力すると、次からはGoogleでログインできます。
               </p>
-              <input type="hidden" name="username" autoComplete="username" value={googleLink.email} readOnly />
+              <input type="hidden" name="username" autoComplete="username" value={googleStep.email} readOnly />
               <div className="space-y-1">
                 <label htmlFor="google-link-password" className="text-xs font-bold text-[#221C35]">
                   パスワード
@@ -488,7 +506,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    setGoogleLink(null);
+                    setGoogleStep(null);
                     setPassword('');
                     setError(null);
                   }}
@@ -499,8 +517,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    setIdOrEmail(googleLink.email);
-                    setGoogleLink(null);
+                    setIdOrEmail(googleStep.email);
+                    setGoogleStep(null);
                     setIsRegisterMode(false);
                     setIsResetMode(true);
                     setResetStep('form');
@@ -515,8 +533,36 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             </form>
           )}
 
+          {/* Google で新しく登録する前の同意(会員規約・プライバシーポリシーは、下の帯から開く) */}
+          {googleStep?.kind === 'consent' && (
+            <div className="space-y-3">
+              <p className="text-xs leading-relaxed text-[#4A4360]">
+                {googleStep.email} で新しく登録します。下の会員規約およびプライバシーポリシーを確認してください。
+              </p>
+              <button
+                type="button"
+                onClick={() => handleGoogle(googleStep.credential, { agreed: true })}
+                disabled={isSubmitting}
+                className="w-full h-11 rounded-xl bg-[#221C35] hover:bg-[#3B1F68] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                <span>{isSubmitting ? '登録中...' : '同意して登録する'}</span>
+                {!isSubmitting && <ArrowRight className="w-4 h-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setGoogleStep(null);
+                  setError(null);
+                }}
+                className="text-[11px] text-[#857D99] hover:underline cursor-pointer"
+              >
+                ← 戻る
+              </button>
+            </div>
+          )}
+
           {/* ログインフォーム */}
-          {!isRegisterMode && !isResetMode && !googleLink && (
+          {!isRegisterMode && !isResetMode && !googleStep && (
             <form onSubmit={handleLoginSubmit} action="#" method="post" autoComplete="on" className="space-y-3" key="login-form">
               <div className="space-y-1">
                 <label htmlFor="login-username" className="text-xs font-bold text-[#221C35]">
@@ -582,8 +628,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               </div>
             </form>
           )}
-          {!isRegisterMode && !isResetMode && !googleLink && (
-            <GoogleSignInButton divider text="signin_with" onCredential={handleGoogle} />
+          {!isRegisterMode && !isResetMode && !googleStep && (
+            <GoogleSignInButton divider text="signin_with" onCredential={startGoogle} />
           )}
 
           {/* パスワードの再設定 ステップ1: メールアドレス */}
@@ -624,7 +670,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           )}
 
           {/* 新規登録 ステップ1: メールアドレス・パスワード入力 */}
-          {isRegisterMode && registerStep === 'form' && !googleLink && (
+          {isRegisterMode && registerStep === 'form' && !googleStep && (
             <form
               onSubmit={handleStartLineSubmit}
               action="#"
@@ -886,12 +932,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             </form>
           )}
 
-          {isRegisterMode && registerStep === 'form' && !googleLink && (
-            <GoogleSignInButton divider text="signup_with" onCredential={handleGoogle} />
+          {isRegisterMode && registerStep === 'form' && !googleStep && (
+            <GoogleSignInButton divider text="signup_with" onCredential={startGoogle} />
           )}
 
           {/* モード切替 */}
-          {!showingLineStep && !googleLink && (
+          {!showingLineStep && !googleStep && (
             <div className="text-center pt-1">
               <button
                 type="button"

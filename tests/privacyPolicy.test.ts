@@ -1,6 +1,8 @@
 // プライバシーポリシー: 公開前は今の文のまま(画面は変えない)。公開後は、サーバーに残すデータに合わせた文
 // (2026-11-11: 公式LINEでの応答・ご請求の受付を、いまの動きに合わせて直した。公開前・公開後の両方の文に入っている)
 import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -185,5 +187,21 @@ describe('Googleでのログインの説明(2026-12-30 の改定)', () => {
     for (const s of ['Google LLC から、メールアドレス、名前、Googleアカウントの識別番号（ID）を受け取ります', 'ログインと会員の確認に使い、名前は表示名に使います', 'Google のプログラムを読み込みます', 'LINEユーザーID、Googleアカウントの識別番号）', '改定日：2026年12月30日（Googleでのログイン・会員登録について追記しました）']) {
       expect(text()).toContain(s);
     }
+  });
+});
+
+describe('公開ページ(public/official/privacy.html)', () => {
+  // ログインしなくても開ける URL(Google Cloud に登録している)。パスは変えない
+  const words = (h: string) => h.replace(/<br\/?>/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, '');
+  it('本文は、アプリ内のプライバシーポリシー(公開後)と同じ。片方だけ直したら、もう片方も直す', () => {
+    win.location.search = '?preview=1';
+    const app = html();
+    const open = '<div class="p-5 space-y-5 overflow-y-auto">';
+    const inApp = app.slice(app.indexOf(open) + open.length, app.indexOf('<div class="px-5 py-3 border-t'));
+    const page = fs.readFileSync(path.resolve(__dirname, '..', 'public', 'official', 'privacy.html'), 'utf-8');
+    const main = /<main[^>]*>([\s\S]*)<\/main>/.exec(page)![1].replace(/<h2>[^<]*<\/h2>/, '');
+    expect(words(main)).toBe(words(inApp));
+    const links = (h: string) => [...h.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    expect(links(main)).toEqual(links(inApp));
   });
 });
