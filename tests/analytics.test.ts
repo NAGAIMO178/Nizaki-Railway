@@ -146,7 +146,8 @@ describe('名前つきの記録', () => {
 
   it('成功したところで呼ぶ', () => {
     const calls = (f: string) => read('src', 'components', f).match(/trackEvent\('[a-z_]+'\)/g);
-    expect(calls('LoginModal.tsx')).toEqual(["trackEvent('login')", "trackEvent('sign_up_start')", "trackEvent('sign_up')"].sort((a, b) => read('src', 'components', 'LoginModal.tsx').indexOf(a) - read('src', 'components', 'LoginModal.tsx').indexOf(b)));
+    // login と sign_up は、メールと Google の2か所
+    expect(calls('LoginModal.tsx')?.slice().sort()).toEqual(["trackEvent('login')", "trackEvent('login')", "trackEvent('sign_up')", "trackEvent('sign_up')", "trackEvent('sign_up_start')"]);
     expect(calls('ReservationTab.tsx')).toEqual(["trackEvent('reservation_complete')"]);
     expect(calls('HatsuhinodePage.tsx')).toEqual(["trackEvent('reservation_complete')"]);
   });

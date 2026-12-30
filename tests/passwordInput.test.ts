@@ -68,11 +68,11 @@ describe('入力欄とボタンの作り', () => {
 describe('画面での使い方(ソースの見張り)', () => {
   const read = (f: string) => fs.readFileSync(path.resolve(__dirname, '..', 'src', 'components', f), 'utf-8');
 
-  it('ログイン・新規登録(確認用)・再設定(確認用)の5欄と、退会の確認の1欄が、すべて PasswordInput', () => {
+  it('ログイン・新規登録(確認用)・再設定(確認用)・Googleの結び付けの6欄と、退会の確認の1欄が、すべて PasswordInput', () => {
     const login = read('LoginModal.tsx');
-    expect((login.match(/<PasswordInput/g) ?? []).length).toBe(5);
+    expect((login.match(/<PasswordInput/g) ?? []).length).toBe(6);
     expect(login).not.toContain('type="password"');
-    for (const id of ['login-password', 'register-password', 'register-password-confirm', 'reset-password', 'reset-password-confirm']) expect(login, id).toContain(`id="${id}"`);
+    for (const id of ['login-password', 'register-password', 'register-password-confirm', 'reset-password', 'reset-password-confirm', 'google-link-password']) expect(login, id).toContain(`id="${id}"`);
     const my = read('MyPageModal.tsx');
     expect((my.match(/<PasswordInput/g) ?? []).length).toBe(1);
     expect(my).not.toContain('type="password"');

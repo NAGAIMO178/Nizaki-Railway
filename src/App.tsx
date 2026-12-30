@@ -87,7 +87,7 @@ const normEmail = (email?: string | null) => (email || '').trim().toLowerCase();
 export default function App() {
   // この端末で初めて開いたときの画面。ほかの画面が端末に何かを書く前に、ここで1回だけ決める
   const [firstLaunch, setFirstLaunch] = useState(() => needsFirstLaunch());
-  const [loginStartMode, setLoginStartMode] = useState<'login' | 'register'>('login');
+  const [firstGoogleCredential, setFirstGoogleCredential] = useState<string | undefined>(undefined); // はじめての画面の Google ボタンから
   // 公式サイトからのリンク(?go=…)で開いたときは、そのタブから始める。指定は一度使ったら URL から外す
   const [startNewYear] = useState(() => isLaunched() && opensNewYear(window.location.search, Date.now())); // 告知からは、イベントの中の初日の出号へ
   const [startTab] = useState<TabType | null>(() => (startNewYear ? 'events' : startTabFromSearch(window.location.search)));
@@ -168,8 +168,8 @@ export default function App() {
     setFirstLaunchShowing(firstLaunch);
     return () => setFirstLaunchShowing(false);
   }, [firstLaunch]);
-  const openLoginFromFirstLaunch = (mode: 'login' | 'register') => {
-    setLoginStartMode(mode);
+  const openLoginFromFirstLaunch = (googleCredential?: string) => {
+    setFirstGoogleCredential(googleCredential);
     setLoginReason(undefined);
     setPendingAction(null);
     setIsLoginModalOpen(true);
@@ -1284,8 +1284,8 @@ export default function App() {
       {firstLaunch && (
         <FirstLaunchScreen
           onStart={finishFirst}
-          onRegister={() => openLoginFromFirstLaunch('register')}
-          onLogin={() => openLoginFromFirstLaunch('login')}
+          onGoogle={(credential) => openLoginFromFirstLaunch(credential)}
+          onEmail={() => openLoginFromFirstLaunch()}
         />
       )}
 
@@ -1422,7 +1422,9 @@ export default function App() {
             }}
             onLogin={handleLogin}
             reason={loginReason}
-            startMode={firstLaunch ? loginStartMode : undefined}
+            startMode={firstLaunch ? 'login' : undefined}
+            googleCredential={firstGoogleCredential}
+            onGoogleCredentialUsed={() => setFirstGoogleCredential(undefined)}
           />
         </LazyOnOpen>
       </div>

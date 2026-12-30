@@ -1,6 +1,8 @@
 // プライバシーポリシー: 公開前は今の文のまま(画面は変えない)。公開後は、サーバーに残すデータに合わせた文
 // (2026-11-11: 公式LINEでの応答・ご請求の受付を、いまの動きに合わせて直した。公開前・公開後の両方の文に入っている)
 import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -79,7 +81,7 @@ describe('公開後', () => {
   it('削除で消えるもの・匿名にして残るもの(予約台帳・クーポン発行の記録)', () => {
     win.location.search = '?preview=1';
     const t = text();
-    expect(t).toContain('会員台帳（メールアドレス、表示名、パスワード、LINEユーザーID）、N-POINTの履歴、使用済みクーポン、ミステリーの進み具合、イベントに参加した時刻、受け取った報酬の記録');
+    expect(t).toContain('会員台帳（メールアドレス、表示名、パスワード、LINEユーザーID、Googleアカウントの識別番号）、N-POINTの履歴、使用済みクーポン、ミステリーの進み具合、イベントに参加した時刻、受け取った報酬の記録');
     expect(t).toContain('LINEユーザーIDと会員IDを「削除済み」に置き換えて');
     expect(t).toContain('マイレージは、この記録から計算するため、削除したあとは計算されません');
   });
@@ -96,7 +98,7 @@ describe('公開後', () => {
     const a = part(pre(), '<section class="space-y-1.5"><h3 class="text-sm font-extrabold text-[#221C35]">6.');
     const b = part(post(), '<section class="space-y-1.5"><h3 class="text-sm font-extrabold text-[#221C35]">6.');
     // 制定日の下の「改定日」の行だけが違う
-    const cut = (h: string) => h.replace(/改定日：2026年11月1日（[^<]*<br\/>/, '').replace(/改定日：2026年12月29日（[^<]*<br\/>/, '');
+    const cut = (h: string) => h.replace(/改定日：2026年11月1日（[^<]*<br\/>/, '').replace(/改定日：2026年12月29日（[^<]*<br\/>/, '').replace(/改定日：2026年12月30日（[^<]*<br\/>/, '');
     expect(cut(b)).toBe(cut(a));
     expect(a.length).toBeGreaterThan(1000);
   });
@@ -176,5 +178,30 @@ describe('アクセス解析の説明(2026-12-29 の改定)', () => {
     for (const s of ['Google アナリティクス」を使います。このために Cookie を使います', '端末やブラウザの種類、おおよその地域、どこから来たか', '氏名、メールアドレス、会員番号、予約番号、入力した内容は、送りません', 'サービスの改善のために', 'href="https://policies.google.com/technologies/partner-sites"', 'href="https://tools.google.com/dlpage/gaoptout"', '改定日：2026年12月29日']) {
       expect(page).toContain(s);
     }
+  });
+});
+
+describe('Googleでのログインの説明(2026-12-30 の改定)', () => {
+  it('公開後: Google から受け取る情報と、使い道を書く', () => {
+    win.location.search = '?preview=1';
+    for (const s of ['Google LLC から、メールアドレス、名前、Googleアカウントの識別番号（ID）を受け取ります', 'ログインと会員の確認に使い、名前は表示名に使います', 'Google のプログラムを読み込みます', 'LINEユーザーID、Googleアカウントの識別番号）', '改定日：2026年12月30日（Googleでのログイン・会員登録について追記しました）']) {
+      expect(text()).toContain(s);
+    }
+  });
+});
+
+describe('公開ページ(public/official/privacy.html)', () => {
+  // ログインしなくても開ける URL(Google Cloud に登録している)。パスは変えない
+  const words = (h: string) => h.replace(/<br\/?>/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, '');
+  it('本文は、アプリ内のプライバシーポリシー(公開後)と同じ。片方だけ直したら、もう片方も直す', () => {
+    win.location.search = '?preview=1';
+    const app = html();
+    const open = '<div class="p-5 space-y-5 overflow-y-auto">';
+    const inApp = app.slice(app.indexOf(open) + open.length, app.indexOf('<div class="px-5 py-3 border-t'));
+    const page = fs.readFileSync(path.resolve(__dirname, '..', 'public', 'official', 'privacy.html'), 'utf-8');
+    const main = /<main[^>]*>([\s\S]*)<\/main>/.exec(page)![1].replace(/<h2>[^<]*<\/h2>/, '');
+    expect(words(main)).toBe(words(inApp));
+    const links = (h: string) => [...h.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    expect(links(main)).toEqual(links(inApp));
   });
 });

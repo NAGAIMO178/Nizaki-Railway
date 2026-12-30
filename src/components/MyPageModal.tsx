@@ -24,7 +24,9 @@ import { PasswordInput } from './PasswordInput';
 import { UserProfile, ActiveOrder, PointHistoryItem, AccountActivityItem, OrderHistoryItem } from '../types';
 import { isNewYearTrain, NEW_YEAR_DATE_LABEL } from '../utils/newYearTrain';
 import { logoutNoticeText } from '../utils/logoutNotice';
-import { deleteAccount } from '../utils/accountApi';
+import { deleteAccount, deleteAccountWithGoogle } from '../utils/accountApi';
+import { GoogleSignInButton } from './GoogleSignInButton';
+import { isLineBrowser } from '../utils/googleIdentity';
 import { MileageCard } from './MileageCard';
 import type { Mileage } from '../utils/mileage';
 import { formatSeats, getSeatClassLabel, seatTitle } from '../utils/seatUtils';
@@ -95,6 +97,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
+  const [googleCredential, setGoogleCredential] = useState(''); // パスワードのない会員の、削除の本人確認
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -108,19 +111,24 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
   if (!isOpen || !currentUser) return null;
 
   const handleDeleteAccount = async () => {
-    if (!deletePassword) {
-      setDeleteError('確認のため、パスワードを入力してください。');
+    // Google で登録した会員は、パスワードの代わりに、Google で本人確認する
+    const byGoogle = !!currentUser.noPassword;
+    if (byGoogle ? !googleCredential : !deletePassword) {
+      setDeleteError(byGoogle ? '確認のため、Googleアカウントを選んでください。' : '確認のため、パスワードを入力してください。');
       return;
     }
 
     setIsDeleting(true);
     setDeleteError(null);
     try {
-      const result = await deleteAccount(currentUser.email, deletePassword);
+      const result = byGoogle
+        ? await deleteAccountWithGoogle(googleCredential, currentUser.sessionToken ?? '')
+        : await deleteAccount(currentUser.email, deletePassword);
       if (result.status === 'success') {
         onLogout({ accountDeleted: true });
         setShowDeleteConfirm(false);
         setDeletePassword('');
+        setGoogleCredential('');
         onClose();
       } else {
         setDeleteError(result.message || 'パスワードが正しくありません。');
@@ -622,6 +630,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
                   setShowDeleteConfirm(true);
                   setDeleteError(null);
                   setDeletePassword('');
+                  setGoogleCredential('');
                 }}
                 className="w-full py-2.5 px-4 rounded-xl bg-transparent hover:bg-rose-50 border border-transparent hover:border-rose-200 text-rose-400 hover:text-rose-600 font-bold text-[11px] transition-all flex items-center justify-center gap-1.5 cursor-pointer"
               >
@@ -638,8 +647,13 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
                     </h4>
                     <p className="text-[11px] text-rose-800 mt-1 leading-relaxed">
                       {cloudMode
-                        ? 'この操作は取り消せません。メールアドレスやパスワードなどの会員情報に加えて、N-POINT（' + balance.toLocaleString() + 'pt）・ポイントの履歴・使用済みクーポン・ミステリーの記録が、サーバーから削除されます。続行するには、確認のためパスワードを入力してください。'
-                        : 'この操作は取り消せません。メールアドレスやパスワードなどの会員情報がサーバーから削除されます。この端末に保存されているN-POINT（' + balance.toLocaleString() + 'pt）や予約の記録は端末内に残ります（ブラウザのデータ削除で消えます）。続行するには、確認のためパスワードを入力してください。'}
+                        ? 'この操作は取り消せません。メールアドレスやパスワードなどの会員情報に加えて、N-POINT（' + balance.toLocaleString() + 'pt）・ポイントの履歴・使用済みクーポン・ミステリーの記録が、サーバーから削除されます。'
+                        : 'この操作は取り消せません。メールアドレスやパスワードなどの会員情報がサーバーから削除されます。この端末に保存されているN-POINT（' + balance.toLocaleString() + 'pt）や予約の記録は端末内に残ります（ブラウザのデータ削除で消えます）。'}
+                      {!currentUser.noPassword
+                        ? '続行するには、確認のためパスワードを入力してください。'
+                        : isLineBrowser(typeof navigator !== 'undefined' ? navigator.userAgent : '')
+                        ? 'LINEの画面では削除できません。SafariやChromeで開いてください。'
+                        : '続行するには、下のボタンでGoogleアカウントを選んでから、削除してください。'}
                     </p>
                   </div>
                 </div>
@@ -650,13 +664,23 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
                   </div>
                 )}
 
-                <PasswordInput
-                  tone="rose"
-                  autoComplete="current-password"
-                  value={deletePassword}
-                  onChange={(e) => setDeletePassword(e.target.value)}
-                  placeholder="パスワードを入力"
-                />
+                {currentUser.noPassword ? (
+                  <GoogleSignInButton
+                    text="continue_with"
+                    onCredential={(credential) => {
+                      setGoogleCredential(credential);
+                      setDeleteError(null);
+                    }}
+                  />
+                ) : (
+                  <PasswordInput
+                    tone="rose"
+                    autoComplete="current-password"
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    placeholder="パスワードを入力"
+                  />
+                )}
 
                 <div className="flex items-center gap-2 pt-1">
                   <button
@@ -664,6 +688,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
                     onClick={() => {
                       setShowDeleteConfirm(false);
                       setDeletePassword('');
+                      setGoogleCredential('');
                       setDeleteError(null);
                     }}
                     disabled={isDeleting}
@@ -674,7 +699,7 @@ export const MyPageModal: React.FC<MyPageModalProps> = ({
                   <button
                     type="button"
                     onClick={handleDeleteAccount}
-                    disabled={isDeleting}
+                    disabled={isDeleting || (!!currentUser.noPassword && !googleCredential)}
                     className="flex-1 py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

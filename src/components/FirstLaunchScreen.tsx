@@ -1,9 +1,10 @@
 import React, { useEffect } from 'react';
+import { GoogleSignInButton } from './GoogleSignInButton';
 
 interface FirstLaunchScreenProps {
-  onRegister: () => void;
-  onStart: () => void; // 会員登録せずに始める
-  onLogin: () => void;
+  onGoogle: (credential: string) => void; // Google で新規登録・ログイン(続きは、ログインの画面)
+  onEmail: () => void; // メールアドレスで新規登録・ログイン
+  onStart: () => void; // ログインせずに始める
 }
 
 // 背景の、薄い角丸の四角(飾り)
@@ -14,7 +15,7 @@ const SHAPES = [
 ];
 
 // アプリを、その端末で初めて開いたときの画面。出すかどうかは utils/firstLaunch.ts
-export const FirstLaunchScreen: React.FC<FirstLaunchScreenProps> = ({ onStart, onRegister, onLogin }) => {
+export const FirstLaunchScreen: React.FC<FirstLaunchScreenProps> = ({ onStart, onGoogle, onEmail }) => {
   // うしろの画面は、スクロールさせない
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -39,17 +40,13 @@ export const FirstLaunchScreen: React.FC<FirstLaunchScreenProps> = ({ onStart, o
           <img src={`${import.meta.env.BASE_URL}official/img/shamon.png`} alt="NIZAKI 神埼鉄道グループ" width={600} height={301} className="h-auto w-[68%] max-w-[260px] mix-blend-multiply" />
         </div>
         <div className="shrink-0 space-y-3">
-          <button type="button" onClick={onRegister} className="w-full cursor-pointer rounded-xl border-2 border-[#5B21B6] bg-[#5B21B6] py-3.5 text-sm font-bold text-white hover:bg-[#4C1D95]">
-            会員登録する
+          <GoogleSignInButton reserve text="continue_with" onCredential={onGoogle} />
+          <button type="button" onClick={onEmail} className="w-full cursor-pointer rounded-xl border-2 border-[#5B21B6] bg-[#5B21B6] py-3.5 text-sm font-bold text-white hover:bg-[#4C1D95]">
+            メールアドレスで新規登録・ログイン
           </button>
           <button type="button" onClick={onStart} className="w-full cursor-pointer rounded-xl border-2 border-[#5B21B6] bg-white py-3.5 text-sm font-bold text-[#5B21B6] hover:bg-[#F4F1FA]">
-            会員登録せずに始める
+            ログインせずに始める
           </button>
-          <div className="text-center">
-            <button type="button" onClick={onLogin} className="min-h-[44px] cursor-pointer px-8 text-sm font-bold text-[#6B6380] underline underline-offset-4 hover:text-[#5B21B6]">
-              ログイン
-            </button>
-          </div>
         </div>
       </div>
     </div>

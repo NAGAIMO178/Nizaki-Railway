@@ -413,6 +413,7 @@ describe('パスワードを再設定すると、それより前のログイン�
       handleJoinEventTare: [],
       handleUseCoupon: ['c'],
       handleSaveMysteryProgress: [{}],
+      handleDeleteAccountWithGoogle: ['a.b.c'],
     };
     Object.entries(calls).forEach(([name, args]) => {
       const res = gas[name](old, ...args);

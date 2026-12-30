@@ -14,7 +14,7 @@ import { raster, readQr } from './helpers/raster';
 const root = path.resolve(__dirname, '..');
 const read = (...p: string[]) => fs.readFileSync(path.join(root, ...p), 'utf-8');
 const json = (f: string) => JSON.parse(read('public', 'data', 'dia-2', f));
-const PAGES = ['index.html', 'lines.html', 'station.html', 'trains.html', 'bus.html', 'rally.html', 'company.html', 'app.html', 'train.html'];
+const PAGES = ['index.html', 'lines.html', 'station.html', 'trains.html', 'bus.html', 'rally.html', 'company.html', 'app.html', 'train.html', 'privacy.html'];
 const css = read('public', 'official', 'site.css');
 const js = read('public', 'official', 'site.js');
 
@@ -55,10 +55,13 @@ describe('地面にくっついた見た目', () => {
 });
 
 describe('ページ', () => {
-  it('9ページ。断り「神埼鉄道は架空の鉄道です」は、各ページの下の帯の1回だけ', () => {
+  it('10ページ。断り「神埼鉄道は架空の鉄道です」は、各ページの下の帯の1回だけ', () => {
     for (const p of PAGES) {
       const html = read('public', 'official', p);
-      expect(html.replace(/<meta name="description"[^>]*>/, '').match(/架空/g), p).toHaveLength(1); // 画面に出ない説明文(検索用)は数えない
+      // 画面に出ない説明文(検索用)は数えない。プライバシーポリシーは、本文にアプリと同じ文面(「架空」を含む)があるので、下の帯だけを見る
+      const shown = p === 'privacy.html' ? html.slice(html.indexOf('<footer>')) : html.replace(/<meta name="description"[^>]*>/, '');
+      expect(shown.match(/架空/g), p).toHaveLength(1);
+      expect(html, p).toContain('<li><a href="privacy.html">プライバシーポリシー</a></li>');
       expect(html, p).toContain('<p>神埼鉄道は架空の鉄道です</p>');
       expect(html, p).toContain('href="https://lin.ee/TBKmXZ1"');
       expect(html, p).toContain('href="../">神埼線アプリ');
