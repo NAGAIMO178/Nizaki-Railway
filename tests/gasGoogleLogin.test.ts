@@ -72,7 +72,7 @@ beforeEach(() => {
   gas.getOrCreateMembersSheet = () => sheet;
 });
 
-const login = (password?: unknown, agreed: unknown = true) => gas.handleGoogleLogin(JWT, password, agreed);
+const login = (agreed: unknown = true) => gas.handleGoogleLogin(JWT, agreed);
 
 describe('ID トークンの確認(サーバー側)', () => {
   it('Google の tokeninfo に確かめてもらう', () => {
@@ -115,7 +115,7 @@ describe('新しい人', () => {
   });
 
   it('会員規約・プライバシーポリシーに同意するまで、会員は作らない', () => {
-    for (const agreed of [undefined, false, 'true', 1]) expect(gas.handleGoogleLogin(JWT, undefined, agreed)).toMatchObject({ status: 'error', code: 'google_consent', email: EMAIL });
+    for (const agreed of [undefined, false, 'true', 1]) expect(gas.handleGoogleLogin(JWT, agreed)).toMatchObject({ status: 'error', code: 'google_consent', email: EMAIL });
     expect(grid).toHaveLength(1);
   });
 
@@ -144,25 +144,31 @@ describe('新しい人', () => {
 describe('同じメールの会員がいるとき', () => {
   beforeEach(() => addMember(EMAIL, legacyHash(PW, 'salt')));
 
-  it('初回は、パスワードを求める(結び付けない)', () => {
-    expect(login()).toMatchObject({ status: 'error', code: 'google_link', email: EMAIL });
-    expect(col('GOOGLE_SUB')).toBe(-1);
-  });
-
-  it('まちがったパスワードでは結び付かない。5回で止まる', () => {
-    for (let i = 0; i < 5; i++) expect(login('Wrong1!x')).toMatchObject({ status: 'error' });
-    expect(login(PW).message).toContain('しばらく');
-    expect(col('GOOGLE_SUB')).toBe(-1);
-  });
-
-  it('正しいパスワードで結び付き、以後は Google だけで入れる。会員の内容は変えない', () => {
-    expect(login(PW)).toMatchObject({ status: 'success', user: { memberId: 'NZ-1', name: '太郎', rank: 'ゴールド' } });
-    expect(grid[1][col('GOOGLE_SUB')]).toBe('109876543210987654321');
-    const again = login();
-    expect(again).toMatchObject({ status: 'success', user: { memberId: 'NZ-1' } });
-    expect(again.user.noPassword).toBeUndefined();
-    expect(gas.handleLogin(EMAIL, PW)).toMatchObject({ status: 'success' });
+  it('そのまま結び付けてログインする。書くのは GOOGLE_SUB だけで、パスワードや LINE の紐付けは変えない', () => {
+    const before = [...grid[1]];
+    const r = login(undefined);
+    expect(r).toMatchObject({ status: 'success', user: { memberId: 'NZ-1', name: '太郎', rank: 'ゴールド' } });
+    expect(r.isNew).toBeUndefined();
+    expect(r.user.noPassword).toBeUndefined();
     expect(grid).toHaveLength(2);
+    expect(grid[1].slice(0, before.length)).toEqual(before);
+    expect(grid[1][col('GOOGLE_SUB')]).toBe('109876543210987654321');
+    expect(gas.handleLogin(EMAIL, PW)).toMatchObject({ status: 'success' });
+  });
+
+  it('別の Google アカウントがすでに結び付いている会員は、断る(上書きしない)', () => {
+    login();
+    claims = { ...claims, sub: '1' };
+    expect(login()).toMatchObject({ status: 'error', code: 'google_mismatch' });
+    expect(grid[1][col('GOOGLE_SUB')]).toBe('109876543210987654321');
+  });
+
+  it('ほかの会員の行は変えない', () => {
+    grid.push(['t', 'hanako@example.test', 'NZ-2', '花子', 'salt2', 'hash2', 'レギュラー', '2026-10-02', 'U-line-2']);
+    const other = [...grid[2]];
+    login();
+    expect(grid[2].slice(0, other.length)).toEqual(other);
+    expect(grid[2][col('GOOGLE_SUB')] ?? '').toBe('');
   });
 });
 

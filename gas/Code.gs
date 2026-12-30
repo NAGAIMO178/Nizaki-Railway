@@ -102,9 +102,9 @@ function doPost(e) {
     if (json.action === 'login') {
       return handleLogin(json.email, json.password);
     }
-    // Google でログイン・会員登録(password は、同じメールの会員に結び付ける初回だけ。agreed は、新しく登録するときの規約への同意)
+    // Google でログイン・会員登録(agreed は、新しく登録するときの規約への同意)
     if (json.action === 'googleLogin') {
-      return handleGoogleLogin(json.credential, json.password, json.agreed);
+      return handleGoogleLogin(json.credential, json.agreed);
     }
     if (json.action === 'deleteAccount') {
       // パスワードのない会員(Google で登録)は、Google で本人確認して削除する
@@ -1902,7 +1902,7 @@ function googleSessionResponse(member, extra) {
   return createJsonResponse(body);
 }
 
-function handleGoogleLogin(credential, password, agreed) {
+function handleGoogleLogin(credential, agreed) {
   const google = verifyGoogleIdToken(credential);
   if (!google) return googleInvalidResponse();
 
@@ -1916,23 +1916,20 @@ function handleGoogleLogin(credential, password, agreed) {
     return createGoogleMember(google);
   }
 
-  // 同じメールの会員がいる: 初回だけ、パスワードを確かめて結び付ける
-  if (!String(member.passwordHash || '')) {
-    return googleError('google_mismatch', 'このメールアドレスは、別のGoogleアカウントで登録されています。');
-  }
-  if (password === undefined || password === null || password === '') {
-    return googleError('google_link', 'このメールアドレスは登録ずみです。パスワードを入力してください。', { email: google.email });
-  }
-  if (!isAcceptableCredentials(google.email, password)) return wrongCredentialsResponse();
-  const gate = reserveLoginAttempt(google.email);
-  if (gate === 'locked') return loginLockedResponse();
-  if (gate === 'busy') return loginBusyResponse();
-  const check = verifyMemberPassword(password, member);
-  if (!check.ok) return wrongCredentialsResponse();
-  clearLoginFailures(google.email);
-  if (check.upgrade) upgradeMemberPassword(google.email, member.passwordHash, check.upgrade);
+  // 同じメールの会員がいる: そのまま結び付ける
+  return linkGoogleMember(google);
+}
 
+// 同じメールの会員に、Google の ID を書く(ほかの列は変えない)。別の Google アカウントが結び付いている会員は、断る
+function linkGoogleMember(google) {
   return withScriptLock(function () {
+    // ロックを待っている間に、結び付いていないか
+    const linked = findMemberByGoogleSub(google.sub);
+    if (linked) return googleSessionResponse(linked);
+    const member = findMemberByEmail(google.email);
+    if (!member) return googleInvalidResponse();
+    if (member.googleSub) return googleError('google_mismatch', 'このメールアドレスは、別のGoogleアカウントで登録されています。');
+
     const sheet = getOrCreateMembersSheet();
     const col = ensureGoogleSubColumn(sheet);
     const data = sheet.getDataRange().getValues();
