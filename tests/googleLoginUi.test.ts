@@ -25,6 +25,12 @@ describe('Google のボタン', () => {
     expect(got).toEqual(['second:a', 'first:b']);
   });
 
+  it('パスワードでの結び付けの画面は無い。古いサーバーが求めてきたら、使えないときの文を出す', () => {
+    const modal = read('src/components/LoginModal.tsx');
+    expect(modal).not.toContain('google-link-password');
+    expect(modal).toContain("result.code !== 'google_link' ? result.message : GOOGLE_UNAVAILABLE");
+  });
+
   it('クライアントIDは、サーバーと同じ', () => {
     expect(read('gas/Code.gs')).toContain(`const GOOGLE_CLIENT_ID = '${GOOGLE_CLIENT_ID}';`);
   });
