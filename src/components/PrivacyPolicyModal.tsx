@@ -97,6 +97,14 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, 
                   'ミステリーの進み具合、公開記念イベントに参加した時刻、受け取った報酬（名札・ポイント）',
                 ]}
               />
+              <p>
+                ※「Googleでログイン」を使う場合は、Google LLC から、メールアドレス、名前、Googleアカウントの識別番号（ID）を受け取ります。
+                ログインと会員の確認に使い、名前は表示名に使います（すでにある会員の表示名は変えません）。Google のパスワードは受け取りません。
+                Google だけで登録した会員の、パスワードとLINEユーザーIDは保存しません。
+              </p>
+              <p>
+                ※Google のボタンがある画面（ログイン・新規登録・削除の確認）では、Google のプログラムを読み込みます。このとき、Google が Cookie を使うことがあります。
+              </p>
               <p>※マイレージは、乗車済みの予約の記録から計算します。</p>
               <p>※NIZAKI 2.0 をはじめて使うとき、端末に残っていたN-POINTを、サーバーに引き継ぎます。</p>
               <p>
@@ -201,7 +209,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, 
             <Section title="5. 保存期間とデータの消去">
               <p>会員情報は、NIZAKI IDを削除するまで保存します。</p>
               <p>
-                マイページより「NIZAKI IDを削除する」を実行された場合、次のものは、サーバーから消去されます: 会員台帳（メールアドレス、表示名、パスワード、LINEユーザーID）、N-POINTの履歴、使用済みクーポン、ミステリーの進み具合、イベントに参加した時刻、受け取った報酬の記録。
+                マイページより「NIZAKI IDを削除する」を実行された場合、次のものは、サーバーから消去されます: 会員台帳（メールアドレス、表示名、パスワード、LINEユーザーID、Googleアカウントの識別番号）、N-POINTの履歴、使用済みクーポン、ミステリーの進み具合、イベントに参加した時刻、受け取った報酬の記録。
               </p>
               <p>
                 予約台帳・クーポン発行の記録は、LINEユーザーIDと会員IDを「削除済み」に置き換えて、個人と結びつかない形にしたうえで、運営上の記録として残ります。
@@ -256,6 +264,8 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, 
             {launched && (
               <>
                 改定日：2026年12月29日（アクセス解析（Google アナリティクス）と Cookie の利用について追記しました）
+                <br />
+                改定日：2026年12月30日（Googleでのログイン・会員登録について追記しました）
                 <br />
               </>
             )}

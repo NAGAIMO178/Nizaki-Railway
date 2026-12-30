@@ -102,7 +102,13 @@ function doPost(e) {
     if (json.action === 'login') {
       return handleLogin(json.email, json.password);
     }
+    // Google でログイン・会員登録(password は、同じメールの会員に結び付ける初回だけ)
+    if (json.action === 'googleLogin') {
+      return handleGoogleLogin(json.credential, json.password);
+    }
     if (json.action === 'deleteAccount') {
+      // パスワードのない会員(Google で登録)は、Google で本人確認して削除する
+      if (json.credential) return handleDeleteAccountWithGoogle(json.sessionToken, json.credential);
       return handleDeleteAccount(json.email, json.password);
     }
     if (json.action === 'startLineVerification') {
@@ -1735,7 +1741,11 @@ function handleDeleteAccount(email, password) {
     return wrongCredentialsResponse();
   }
   clearLoginFailures(email);
+  return removeMemberAccount(member, email);
+}
 
+// 本人確認ができた会員を、削除する(email は、そろえた形の、台帳のメールアドレス)
+function removeMemberAccount(member, email) {
   // 台帳に残る記録からLINEユーザーIDを消し、個人と結びつかない形にする(失敗時は会員行を消さずエラーにして再試行できるようにする)
   anonymizeLineUserId(member.lineUserId, member.memberId);
   // NIZAKI 2.0 で作る、ポイント・使用済みクーポン・ミステリー進行の、この会員の行も消す(表が無ければ、何もしない)
@@ -1796,6 +1806,12 @@ function anonymizeLineUserId(lineUserId, memberId) {
 }
 
 function findMemberByEmail(email) {
+  return findMember(function (headers, row) {
+    return String(row[headers.indexOf('メールアドレス')]).trim().toLowerCase() === email;
+  });
+}
+
+function findMember(matches) {
   const ss = getDataSpreadsheet();
   const sheet = ss.getSheetByName(SHEET_MEMBERS);
   if (!sheet) return null;
@@ -1803,24 +1819,166 @@ function findMemberByEmail(email) {
   const data = sheet.getDataRange().getValues();
   if (data.length <= 1) return null;
   const headers = data[0];
-  const emailIdx = headers.indexOf('メールアドレス');
   const lineIdx = headers.indexOf('LINE_USER_ID');
+  const googleIdx = headers.indexOf(GOOGLE_SUB_HEADER);
 
   for (let i = 1; i < data.length; i++) {
-    if (String(data[i][emailIdx]).trim().toLowerCase() === email) {
+    if (matches(headers, data[i])) {
       return {
         memberId: data[i][headers.indexOf('会員ID')],
         name: data[i][headers.indexOf('表示名')],
-        email: data[i][emailIdx],
+        email: data[i][headers.indexOf('メールアドレス')],
         salt: data[i][headers.indexOf('パスワードソルト')],
         passwordHash: data[i][headers.indexOf('パスワードハッシュ')],
         rank: data[i][headers.indexOf('ランク')],
         joinDate: data[i][headers.indexOf('入会日')],
-        lineUserId: lineIdx !== -1 ? data[i][lineIdx] : ''
+        lineUserId: lineIdx !== -1 ? data[i][lineIdx] : '',
+        googleSub: googleIdx !== -1 ? String(data[i][googleIdx] || '') : ''
       };
     }
   }
   return null;
+}
+
+// ---- Google でログイン・会員登録 ----
+// 画面からは、Google が発行した ID トークンだけを受け取り、Google に確かめてもらう(画面から来たメールや名前は使わない)。
+// 会員は、Google 側の ID(sub)で見分ける。クライアント ID は、公開してよい値(src/utils/googleIdentity.ts と同じ)
+const GOOGLE_CLIENT_ID = '871488268081-d9rt5lhsao3i36jpq0hcp3p77tc0d09o.apps.googleusercontent.com';
+const GOOGLE_SUB_HEADER = 'GOOGLE_SUB'; // 会員台帳の列(無ければ、はじめて使うときに足す)
+const GOOGLE_VERIFY_ALL = 300; // Google への確認は、全体で10分に300回まで(UrlFetch の1日の枠は、LINE の返信と共通)
+
+function googleError(code, message, extra) {
+  const body = { status: 'error', code: code, message: message };
+  Object.keys(extra || {}).forEach(function (k) { body[k] = extra[k]; });
+  return createJsonResponse(body);
+}
+
+function googleInvalidResponse() {
+  return googleError('google_invalid', 'Googleでの確認ができませんでした。もう一度お試しください。');
+}
+
+// 正しい ID トークンなら { sub, email, name } を、そうでなければ null を返す
+function verifyGoogleIdToken(credential) {
+  if (typeof credential !== 'string' || credential.length > 4096 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(credential)) return null;
+  if (reserveCounter('google_verify_all', GOOGLE_VERIFY_ALL, 600) !== 'ok') return null;
+  const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(credential), { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return null;
+  const claims = JSON.parse(res.getContentText());
+  if (claims.aud !== GOOGLE_CLIENT_ID) return null;
+  if (claims.iss !== 'accounts.google.com' && claims.iss !== 'https://accounts.google.com') return null;
+  if (!(Number(claims.exp) * 1000 > Date.now())) return null;
+  if (String(claims.email_verified) !== 'true') return null;
+  const email = normalizeLoginEmail(claims.email);
+  if (!claims.sub || !email || email.length > MAX_EMAIL_LENGTH) return null;
+  return { sub: String(claims.sub), email: email, name: typeof claims.name === 'string' ? claims.name.trim() : '' };
+}
+
+function findMemberByGoogleSub(sub) {
+  return findMember(function (headers, row) {
+    const i = headers.indexOf(GOOGLE_SUB_HEADER);
+    return i !== -1 && String(row[i]) === sub;
+  });
+}
+
+// GOOGLE_SUB の列の番号(0始まり)。無ければ、右端に足す
+function ensureGoogleSubColumn(sheet) {
+  const headers = sheet.getDataRange().getValues()[0];
+  const i = headers.indexOf(GOOGLE_SUB_HEADER);
+  if (i !== -1) return i;
+  sheet.getRange(1, headers.length + 1).setValue(GOOGLE_SUB_HEADER);
+  return headers.length;
+}
+
+// sub は数字だけなので、表が数として丸めないように、文字として書く
+function googleSubCell(sub) {
+  return "'" + sub;
+}
+
+function googleSessionResponse(member, extra) {
+  const user = { memberId: member.memberId, name: member.name, email: member.email, rank: member.rank, joinDate: member.joinDate };
+  if (!String(member.passwordHash || '')) user.noPassword = true;
+  const body = { status: 'success', user: user, sessionToken: createSessionToken(String(member.memberId)) };
+  Object.keys(extra || {}).forEach(function (k) { body[k] = extra[k]; });
+  return createJsonResponse(body);
+}
+
+function handleGoogleLogin(credential, password) {
+  const google = verifyGoogleIdToken(credential);
+  if (!google) return googleInvalidResponse();
+
+  const linked = findMemberByGoogleSub(google.sub);
+  if (linked) return googleSessionResponse(linked);
+
+  const member = findMemberByEmail(google.email);
+  if (!member) return createGoogleMember(google);
+
+  // 同じメールの会員がいる: 初回だけ、パスワードを確かめて結び付ける
+  if (!String(member.passwordHash || '')) {
+    return googleError('google_mismatch', 'このメールアドレスは、別のGoogleアカウントで登録されています。');
+  }
+  if (password === undefined || password === null || password === '') {
+    return googleError('google_link', 'このメールアドレスは登録ずみです。パスワードを入力してください。', { email: google.email });
+  }
+  if (!isAcceptableCredentials(google.email, password)) return wrongCredentialsResponse();
+  const gate = reserveLoginAttempt(google.email);
+  if (gate === 'locked') return loginLockedResponse();
+  if (gate === 'busy') return loginBusyResponse();
+  const check = verifyMemberPassword(password, member);
+  if (!check.ok) return wrongCredentialsResponse();
+  clearLoginFailures(google.email);
+  if (check.upgrade) upgradeMemberPassword(google.email, member.passwordHash, check.upgrade);
+
+  return withScriptLock(function () {
+    const sheet = getOrCreateMembersSheet();
+    const col = ensureGoogleSubColumn(sheet);
+    const data = sheet.getDataRange().getValues();
+    const idCol = data[0].indexOf('会員ID');
+    for (let i = 1; i < data.length; i++) {
+      if (String(data[i][idCol]) !== String(member.memberId)) continue;
+      sheet.getRange(i + 1, col + 1).setValue(googleSubCell(google.sub));
+      return googleSessionResponse(member);
+    }
+    return googleInvalidResponse();
+  });
+}
+
+// Google だけで会員登録する(パスワードと LINE の欄は、空)
+function createGoogleMember(google) {
+  return withScriptLock(function () {
+    // ロックを待っている間に、登録されていないか
+    const linked = findMemberByGoogleSub(google.sub);
+    if (linked) return googleSessionResponse(linked);
+    if (findMemberByEmail(google.email)) return googleInvalidResponse();
+
+    const sheet = getOrCreateMembersSheet();
+    const col = ensureGoogleSubColumn(sheet);
+    const memberId = newMemberId(sheet.getDataRange().getValues());
+    const joinDate = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
+    const timestamp = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm:ss');
+    const userName = (google.name || google.email.split('@')[0]).slice(0, MAX_NAME_LENGTH);
+    const row = [timestamp, sheetSafe(google.email), memberId, sheetSafe(userName), '', '', 'レギュラー', joinDate, ''];
+    while (row.length < col) row.push('');
+    row[col] = googleSubCell(google.sub);
+    sheet.appendRow(row);
+
+    return googleSessionResponse(
+      { memberId: memberId, name: userName, email: google.email, rank: 'レギュラー', joinDate: joinDate, passwordHash: '' },
+      { isNew: true }
+    );
+  });
+}
+
+// パスワードのない会員の削除: ログイン証の会員と、Google アカウントの会員が、同じときだけ
+function handleDeleteAccountWithGoogle(sessionToken, credential) {
+  const auth = authMember(sessionToken);
+  if (auth.error) return auth.error;
+  const google = verifyGoogleIdToken(credential);
+  if (!google) return googleInvalidResponse();
+  const member = findMemberByGoogleSub(google.sub);
+  if (!member || String(member.memberId) !== String(auth.memberId)) {
+    return googleError('google_mismatch', 'ログインしているものとは、別のGoogleアカウントです。');
+  }
+  return removeMemberAccount(member, String(member.email).trim().toLowerCase());
 }
 
 /**
@@ -2106,20 +2264,16 @@ function handleVerifyLineAndRegister(email, password, token, code, name) {
   }
 
   try {
-    if (findMemberByEmail(email)) {
+    const registered = findMemberByEmail(email);
+    if (registered) {
+      if (!String(registered.passwordHash || '')) {
+        return createJsonResponse({ status: 'error', message: 'このメールアドレスはGoogleで登録されています。「Googleでログイン」をお使いください。' });
+      }
       return createJsonResponse({ status: 'error', message: 'このメールアドレスは既に登録されています。ログインをお試しください。' });
     }
 
     const sheet = getOrCreateMembersSheet();
-    const existingIds = {};
-    const memberData = sheet.getDataRange().getValues();
-    const idCol = memberData[0].indexOf('会員ID');
-    for (let i = 1; i < memberData.length; i++) existingIds[String(memberData[i][idCol])] = true;
-
-    let memberId = 'NZ-' + Math.floor(10000 + Math.random() * 90000);
-    for (let tries = 0; existingIds[memberId] && tries < 50; tries++) {
-      memberId = 'NZ-' + Math.floor(10000 + Math.random() * 90000);
-    }
+    const memberId = newMemberId(sheet.getDataRange().getValues());
 
     const joinDate = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
     const timestamp = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm:ss');
@@ -2136,6 +2290,19 @@ function handleVerifyLineAndRegister(email, password, token, code, name) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// まだ使われていない会員ID(memberData は、会員台帳の中身)
+function newMemberId(memberData) {
+  const existingIds = {};
+  const idCol = memberData[0].indexOf('会員ID');
+  for (let i = 1; i < memberData.length; i++) existingIds[String(memberData[i][idCol])] = true;
+
+  let memberId = 'NZ-' + Math.floor(10000 + Math.random() * 90000);
+  for (let tries = 0; existingIds[memberId] && tries < 50; tries++) {
+    memberId = 'NZ-' + Math.floor(10000 + Math.random() * 90000);
+  }
+  return memberId;
 }
 
 /**

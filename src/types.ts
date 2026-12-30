@@ -83,6 +83,7 @@ export interface UserProfile {
   email: string;
   rank: 'レギュラー' | 'シルバー' | 'ゴールド' | 'プラチナ' | 'ダイヤモンド';
   joinDate: string;
+  noPassword?: boolean; // Google で登録した会員(パスワードを聞く所は、Google で本人確認する)
   sessionToken?: string; // GASが発行するログイン証(予約の記録などに使う。デモ会員は無し)
 }
 

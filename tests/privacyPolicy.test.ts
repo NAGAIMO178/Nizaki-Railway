@@ -79,7 +79,7 @@ describe('公開後', () => {
   it('削除で消えるもの・匿名にして残るもの(予約台帳・クーポン発行の記録)', () => {
     win.location.search = '?preview=1';
     const t = text();
-    expect(t).toContain('会員台帳（メールアドレス、表示名、パスワード、LINEユーザーID）、N-POINTの履歴、使用済みクーポン、ミステリーの進み具合、イベントに参加した時刻、受け取った報酬の記録');
+    expect(t).toContain('会員台帳（メールアドレス、表示名、パスワード、LINEユーザーID、Googleアカウントの識別番号）、N-POINTの履歴、使用済みクーポン、ミステリーの進み具合、イベントに参加した時刻、受け取った報酬の記録');
     expect(t).toContain('LINEユーザーIDと会員IDを「削除済み」に置き換えて');
     expect(t).toContain('マイレージは、この記録から計算するため、削除したあとは計算されません');
   });
@@ -96,7 +96,7 @@ describe('公開後', () => {
     const a = part(pre(), '<section class="space-y-1.5"><h3 class="text-sm font-extrabold text-[#221C35]">6.');
     const b = part(post(), '<section class="space-y-1.5"><h3 class="text-sm font-extrabold text-[#221C35]">6.');
     // 制定日の下の「改定日」の行だけが違う
-    const cut = (h: string) => h.replace(/改定日：2026年11月1日（[^<]*<br\/>/, '').replace(/改定日：2026年12月29日（[^<]*<br\/>/, '');
+    const cut = (h: string) => h.replace(/改定日：2026年11月1日（[^<]*<br\/>/, '').replace(/改定日：2026年12月29日（[^<]*<br\/>/, '').replace(/改定日：2026年12月30日（[^<]*<br\/>/, '');
     expect(cut(b)).toBe(cut(a));
     expect(a.length).toBeGreaterThan(1000);
   });
@@ -175,6 +175,15 @@ describe('アクセス解析の説明(2026-12-29 の改定)', () => {
     const page = html();
     for (const s of ['Google アナリティクス」を使います。このために Cookie を使います', '端末やブラウザの種類、おおよその地域、どこから来たか', '氏名、メールアドレス、会員番号、予約番号、入力した内容は、送りません', 'サービスの改善のために', 'href="https://policies.google.com/technologies/partner-sites"', 'href="https://tools.google.com/dlpage/gaoptout"', '改定日：2026年12月29日']) {
       expect(page).toContain(s);
+    }
+  });
+});
+
+describe('Googleでのログインの説明(2026-12-30 の改定)', () => {
+  it('公開後: Google から受け取る情報と、使い道を書く', () => {
+    win.location.search = '?preview=1';
+    for (const s of ['Google LLC から、メールアドレス、名前、Googleアカウントの識別番号（ID）を受け取ります', 'ログインと会員の確認に使い、名前は表示名に使います', 'Google のプログラムを読み込みます', 'LINEユーザーID、Googleアカウントの識別番号）', '改定日：2026年12月30日（Googleでのログイン・会員登録について追記しました）']) {
+      expect(text()).toContain(s);
     }
   });
 });

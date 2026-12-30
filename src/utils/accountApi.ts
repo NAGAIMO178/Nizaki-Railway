@@ -6,6 +6,9 @@ const GAS_ACCOUNT_API_URL = 'https://script.google.com/macros/s/AKfycbzBwj3vNZi2
 interface GasResponse {
   status: 'success' | 'error';
   message?: string;
+  code?: string;
+  email?: string;
+  isNew?: boolean;
   token?: string;
   sessionToken?: string;
   user?: {
@@ -14,6 +17,7 @@ interface GasResponse {
     email: string;
     rank: string;
     joinDate: string;
+    noPassword?: boolean;
   };
   disruptions?: Record<string, unknown>;
   forecasts?: unknown[];
@@ -38,7 +42,7 @@ export async function callGas(action: string, payload: Record<string, unknown>):
     throw new Error(`通信エラーが発生しました (status: ${res.status})`);
   }
 
-  const json = (await res.json()) as GasResponse & { code?: string };
+  const json = (await res.json()) as GasResponse;
   if (token !== null && json?.code === 'session') reportSessionExpired(token, action);
   return json;
 }
@@ -82,6 +86,13 @@ export const sendAccessPing = () => {
 
 export const loginWithPassword = (email: string, password: string) =>
   callGas('login', { email, password });
+
+// Google でログイン・会員登録。password は、同じメールの会員に結び付ける初回だけ
+export const loginWithGoogle = (credential: string, password?: string) =>
+  callGas('googleLogin', { credential, password });
+
+export const deleteAccountWithGoogle = (credential: string, sessionToken: string) =>
+  callGas('deleteAccount', { credential, sessionToken });
 
 export const startLineVerification = () =>
   callGas('startLineVerification', {});
