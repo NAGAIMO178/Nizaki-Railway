@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { X, Mail, ShieldCheck, ArrowRight, Sparkles, KeyRound } from 'lucide-react';
+import { X, Mail, ShieldCheck, ArrowRight, Sparkles, KeyRound, Loader } from 'lucide-react';
 import nizakiIdLogoWhite from '../assets/images/nizaki-id-logo-white.png';
 import { UserProfile } from '../types';
 import { PrivacyPolicyModal } from './PrivacyPolicyModal';
@@ -65,6 +65,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const [isPolicyOpen, setIsPolicyOpen] = useState(false);
   // Google で新しく登録する前の、同意を待っているあいだ
   const [googleConsent, setGoogleConsent] = useState<{ credential: string; email: string } | null>(null);
+  const [isCheckingGoogle, setIsCheckingGoogle] = useState(false); // Google の結果を確認しているあいだ
   const googleRef = useRef<(credential: string) => void>(() => undefined);
   const handledCredential = useRef<string | undefined>(undefined);
 
@@ -89,6 +90,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     setIsSubmitting(false);
     setResendCooldown(0);
     setGoogleConsent(null);
+    setIsCheckingGoogle(false);
   };
 
   useLayoutEffect(() => {
@@ -174,6 +176,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     setError(null);
     setNotice(null);
     setIsSubmitting(true);
+    if (!agreed) setIsCheckingGoogle(true); // 同意の画面から送るときは、その画面のまま
     try {
       const result = await loginWithGoogle(credential, agreed);
       if (result.status === 'success' && result.user && result.sessionToken) {
@@ -206,6 +209,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       setError(GOOGLE_UNAVAILABLE);
     } finally {
       setIsSubmitting(false);
+      setIsCheckingGoogle(false);
     }
   };
 
@@ -377,6 +381,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     }
   };
 
+  // はじめての画面から来たときは、最初の描画から確認中にする(ログイン画面を一瞬も出さない)
+  const checkingGoogle = isCheckingGoogle || !!googleCredential;
   const showingLineStep = (isRegisterMode && registerStep === 'line-wait') || (isResetMode && resetStep === 'line-wait');
 
   return (
@@ -425,6 +431,13 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
         {/* ボディ */}
         <div className="p-5 space-y-4 overflow-y-auto">
+          {checkingGoogle ? (
+            <div role="status" className="flex flex-col items-center gap-3 py-8 text-xs font-bold text-[#857D99]">
+              <Loader className="w-6 h-6 animate-spin text-[#5B21B6]" />
+              Googleで確認中...
+            </div>
+          ) : (
+            <>
           {!isRegisterMode && !isResetMode && !googleConsent && (
             <>
               {/* お試しログイン(体験用) */}
@@ -886,6 +899,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 {isResetMode || isRegisterMode ? 'すでにアカウントをお持ちの方（ログイン）' : 'まだNIZAKI IDをお持ちでない方（新規無料登録）'}
               </button>
             </div>
+          )}
+            </>
           )}
         </div>
 

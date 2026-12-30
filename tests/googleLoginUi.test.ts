@@ -1,7 +1,10 @@
 // Google でログインのボタン(画面側)。実際のサインインは、本番の生成元でしか動かないので、ここでは条件だけを確かめる
 import fs from 'node:fs';
 import path from 'node:path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { LoginModal } from '../src/components/LoginModal';
 import { GOOGLE_CLIENT_ID, isLineBrowser, listenGoogleCredential, receiveGoogleCredential } from '../src/utils/googleIdentity';
 
 const read = (p: string) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf-8');
@@ -29,6 +32,20 @@ describe('Google のボタン', () => {
     const modal = read('src/components/LoginModal.tsx');
     expect(modal).not.toContain('google-link-password');
     expect(modal).toContain("result.code !== 'google_link' ? result.message : GOOGLE_UNAVAILABLE");
+  });
+
+  it('結果を確認しているあいだは、ログインの画面を出さない(はじめての画面から来たときは、最初から)', () => {
+    const modal = read('src/components/LoginModal.tsx');
+    expect(modal).toContain('const checkingGoogle = isCheckingGoogle || !!googleCredential;');
+    expect(modal).toContain('if (!agreed) setIsCheckingGoogle(true);');
+    const open = (googleCredential?: string) =>
+      renderToStaticMarkup(React.createElement(LoginModal, { isOpen: true, onClose: () => undefined, onLogin: () => undefined, googleCredential }));
+    const checking = open('header.payload.signature');
+    expect(checking).toContain('Googleで確認中...');
+    expect(checking).not.toContain('<input');
+    expect(checking).not.toContain('お試し会員でログイン');
+    expect(open()).toContain('id="login-username"');
+    expect(open()).not.toContain('Googleで確認中...');
   });
 
   it('クライアントIDは、サーバーと同じ', () => {
