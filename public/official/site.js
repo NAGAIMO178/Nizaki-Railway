@@ -310,6 +310,75 @@
       list.appendChild(el('li', { color: line.color }, [el('b', { text: line.name }), mark]));
     });
     byId('status-note').textContent = note || '';
+    var dot = byId('status-dot');
+    if (!dot) return;
+    var sum = summaryOf(states, note);
+    dot.className = 'sdot ' + sum.state;
+    byId('status-note').textContent = sum.text;
+    if (sum.state === 'warn' || sum.state === 'stop') openStatus(true); // 乱れているときは、路線ごとの印を開いて見せる
+  }
+  // 紺の帯に出す1行と、点の色。乱れている路線があれば、その名前を並べる
+  function summaryOf(states, note) {
+    var bad = LINES.map(function (l, i) { return { name: l.name, s: states[i] }; }).filter(function (x) { return x.s === 'warn' || x.s === 'stop'; });
+    if (bad.length) {
+      return {
+        state: bad.some(function (x) { return x.s === 'stop'; }) ? 'stop' : 'warn',
+        text: bad.map(function (x) { return x.name + ' ' + MARK[x.s][1]; }).join('、')
+      };
+    }
+    if (states.every(function (s) { return s === 'ok'; })) return { state: 'ok', text: note || '全線平常どおり運転しています' };
+    return { state: 'unknown', text: note || '読み込んでいます' };
+  }
+  function openStatus(open) {
+    var more = byId('status-more');
+    if (!more) return;
+    more.setAttribute('aria-expanded', open ? 'true' : 'false');
+    byId('status-detail').hidden = !open;
+  }
+  // 「詳しく」で、路線ごとの印を開く・閉じる。「運行情報」へのリンクで来たときは、開いて見せる
+  function setupStatusBar() {
+    var more = byId('status-more');
+    if (!more) return;
+    more.addEventListener('click', function () { openStatus(more.getAttribute('aria-expanded') !== 'true'); });
+    document.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('a[href="#h-status"]')) openStatus(true);
+    }, true);
+    if (location.hash === '#h-status') openStatus(true);
+  }
+
+  // 重要なお知らせ。中身がある時だけ、欄ごと出る。出すときは、ここに足す:
+  // { date: '2027.01.01', text: '…', href: '…', until: '2027-01-02T00:00:00+09:00' }(href と until は、無くてもよい)
+  var IMPORTANT = [];
+  function renderImportant(box, items, now) {
+    if (!box) return;
+    var shown = items.filter(function (x) { return !x.until || now < Date.parse(x.until); });
+    shown.forEach(function (x) {
+      box.appendChild(el('p', {}, [el('span', { text: x.date }), x.href ? el('a', { href: x.href, text: x.text + ' ›' }) : el('span', { text: x.text })]));
+    });
+    box.hidden = !shown.length;
+  }
+
+  // 期間のある物: data-until の時刻を過ぎたら外し、data-from の時刻になったら出す(大きな画像は dropExpired が扱う)
+  function applyPeriod(nodes, now) {
+    Array.prototype.forEach.call(nodes, function (n) {
+      var until = n.getAttribute('data-until');
+      var from = n.getAttribute('data-from');
+      if (until && now >= Date.parse(until)) n.remove();
+      else if (from && now >= Date.parse(from)) n.hidden = false;
+    });
+  }
+
+  // ニュースの「すべて / お知らせ / ニュースリリース」
+  function setupNewsTabs() {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.tabs button'));
+    var rows = Array.prototype.slice.call(document.querySelectorAll('.news > li'));
+    tabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        var cat = tab.getAttribute('data-cat');
+        tabs.forEach(function (t) { t.setAttribute('aria-pressed', t === tab ? 'true' : 'false'); });
+        rows.forEach(function (r) { r.hidden = !!cat && r.getAttribute('data-cat') !== cat; });
+      });
+    });
   }
 
   function loadStatus() {
@@ -513,7 +582,7 @@
 
   // 上の帯の「路線・駅」「列車」: 文字と矢印のボタンを押すと、下に一覧が開く。もう一度押す・外を押す・Esc で閉じる(ボタンの外の余白は、そのページへ移るリンク)
   function setupMenu() {
-    var buttons = Array.prototype.slice.call(document.querySelectorAll('.nav button[aria-controls]'));
+    var buttons = Array.prototype.slice.call(document.querySelectorAll('.nav button[aria-controls], .gnav button[aria-controls]'));
     if (!buttons.length) return;
     var opened = null;
     var panelOf = function (b) { return byId(b.getAttribute('aria-controls')); };
@@ -545,31 +614,6 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(true); });
     // iPhone の Safari は、何も付いていない所を押しても、click が document まで届かない
     Array.prototype.forEach.call(document.body.children, function (c) { c.addEventListener('click', function () {}); });
-  }
-
-  // ---------- トップの下の方のカード(はみ出すときだけ、矢印を出す。自動では動かさない) ----------
-  function setupCards() {
-    var list = byId('cardlist');
-    if (!list) return;
-    var pager = byId('card-pager');
-    var buttons = Array.prototype.slice.call(pager.querySelectorAll('[data-step]'));
-    var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
-    function update() {
-      var max = list.scrollWidth - list.clientWidth;
-      pager.hidden = max <= 1;
-      buttons.forEach(function (b) {
-        b.disabled = b.getAttribute('data-step') === '-1' ? list.scrollLeft <= 1 : list.scrollLeft >= max - 1;
-      });
-    }
-    buttons.forEach(function (b) {
-      b.addEventListener('click', function () {
-        var step = list.children[1].offsetLeft - list.children[0].offsetLeft;
-        list.scrollBy({ left: step * Number(b.getAttribute('data-step')), behavior: reduce.matches ? 'auto' : 'smooth' });
-      });
-    });
-    list.addEventListener('scroll', update);
-    window.addEventListener('resize', update);
-    update();
   }
 
   // ---------- トップの大きな画像(数秒ごとに横へ切り替わる) ----------
@@ -742,7 +786,10 @@
     setupMenu();
     setupJump();
     setupSlides();
-    setupCards();
+    applyPeriod(document.querySelectorAll('[data-until]:not(.slide), [data-from]'), Date.now());
+    renderImportant(byId('important'), IMPORTANT, Date.now());
+    setupStatusBar();
+    setupNewsTabs();
     setupTrainList();
     loadStatus();
     if (byId('linelist')) loadMasters().then(renderLines).catch(function () { showError('linelist'); });
@@ -767,7 +814,7 @@
   }
 
   // テストと、画面の確認(運行情報の3つの印を出してみる)に使う
-  window.NizakiSite = { LINES: LINES, LOOP_KM: LOOP_KM, EXPRESS: EXPRESS, displayType: displayType, expressStops: expressStops, TRAINS: TRAINS, trainRows: trainRows, stopPattern: stopPattern, lineKm: lineKm, statusOf: statusOf, renderStatus: renderStatus, stationInfo: stationInfo, otherLinesOf: otherLinesOf, stationHref: stationHref, slideOffset: slideOffset, dropExpired: dropExpired, splitLatin: splitLatin, STOP_NOTES: STOP_NOTES };
+  window.NizakiSite = { LINES: LINES, LOOP_KM: LOOP_KM, EXPRESS: EXPRESS, displayType: displayType, expressStops: expressStops, TRAINS: TRAINS, trainRows: trainRows, stopPattern: stopPattern, lineKm: lineKm, statusOf: statusOf, renderStatus: renderStatus, stationInfo: stationInfo, otherLinesOf: otherLinesOf, stationHref: stationHref, slideOffset: slideOffset, dropExpired: dropExpired, summaryOf: summaryOf, applyPeriod: applyPeriod, renderImportant: renderImportant, IMPORTANT: IMPORTANT, splitLatin: splitLatin, STOP_NOTES: STOP_NOTES };
 
   if (typeof document !== 'undefined' && document.getElementById) start();
 })();
