@@ -35,16 +35,16 @@ ul { list-style: none; }
 .menu li:last-child a { border-bottom: 0; }
 .menu a::after { content: "›"; color: var(--blue); }
 
-/* トップの大きな画像: 写真が数秒ごとに横へ切り替わる。写真は切らずに全体を出し、枠の余りには同じ写真をぼかして敷く。見出しとボタンは写真の下 */
+/* トップの大きな画像: 写真が数秒ごとに横へ切り替わる。横いっぱいで下揃え(切れるのは、上の空や建物の側)。見出しとボタンは写真の下 */
 .view { position: relative; overflow: hidden; aspect-ratio: 4 / 3; max-height: 560px; width: 100%; background: #eef1f6; }
 .view { touch-action: pan-y; user-select: none; -webkit-user-select: none; } /* 指で左右になぞれる(縦のスクロールはそのまま)。なぞって、画像を選んだり持ち上げたりしない */
 .view a, .view img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .track { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 .slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform: translateX(100%); transition: transform .5s ease; }
 .slide:first-child { transform: none; } /* 動かない環境では、1枚目だけが見える */
-.slide a { display: block; position: relative; width: 100%; height: 100%; overflow: hidden; }
-.slide img { display: block; position: relative; width: 100%; height: 100%; object-fit: contain; }
-.slide img.bg { position: absolute; top: -40px; left: -40px; width: calc(100% + 80px); height: calc(100% + 80px); max-width: none; object-fit: cover; filter: blur(24px) brightness(.85); }
+.slide a, .slide img { display: block; width: 100%; height: 100%; }
+.slide img { object-fit: cover; object-position: 50% 100%; }
+.slide img[src="img/sumikaze-photo.jpg"] { object-position: 55% 100%; } /* 16:9 の写真。4:3 の枠(スマホ)でも、列車の先頭から後ろまで入る位置 */
 .hero-cap .wrap { display: grid; gap: 10px 16px; padding-top: 14px; }
 /* 見出しを同じ場所に重ね、いちばん高いものに合わせる(切り替えても、下の内容が動かない) */
 .caps { display: grid; }
@@ -286,7 +286,7 @@ h3.sub { font-size: 14px; padding-top: 16px; }
   .rally h1 { font-size: 30px; }
   .status b { font-size: 13px; }
   .status i { font-size: 30px; }
-  .view { aspect-ratio: auto; height: 560px; }
+  .view { aspect-ratio: 16 / 9; max-height: max(640px, 40vw); }
   .hero-cap .wrap { grid-template-columns: 1fr auto; align-items: center; }
   footer .fnav { grid-template-columns: repeat(5, 1fr); }
   .appintro .ahero { padding-top: 56px; }
