@@ -5,117 +5,177 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="架空の鉄道会社・神埼鉄道グループの公式サイト。東京・大宮・横浜・宇都宮・土浦・日立を結ぶ路線と駅、列車を紹介しています。">
 <meta name="theme-color" content="#1f3256">
-<title>神埼鉄道グループ</title>
+<title>神埼鉄道グループ 公式サイト</title>
+<link rel="canonical" href="https://nagaimo178.github.io/Nizaki-Railway/official/">
+<meta property="og:site_name" content="神埼鉄道グループ 公式サイト">
 <link rel="icon" type="image/png" href="../icon.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
-<link rel="stylesheet" href="site.css?v=e11ee295">
+<link rel="stylesheet" href="site.css?v=d7c196b8">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://nagaimo178.github.io/Nizaki-Railway/official/#organization","name":"神埼鉄道グループ","url":"https://nagaimo178.github.io/Nizaki-Railway/official/","logo":"https://nagaimo178.github.io/Nizaki-Railway/official/img/shamon.png","description":"神埼線・神埼高速線・埼千環状線・土浦線・高宮線を運行する架空の鉄道会社です。"},{"@type":"WebSite","@id":"https://nagaimo178.github.io/Nizaki-Railway/official/#website","name":"神埼鉄道グループ 公式サイト","url":"https://nagaimo178.github.io/Nizaki-Railway/official/","description":"架空の鉄道会社・神埼鉄道グループの公式サイト","publisher":{"@id":"https://nagaimo178.github.io/Nizaki-Railway/official/#organization"}}]}</script>
 <script src="../analytics.js"></script>
 </head>
-<body>
-<header class="top">
-  <div class="wrap">
+<body class="home">
+<header class="gtop">
+  <div class="bar">
     <a class="brand" href="index.html"><img src="img/shamon.png" alt="神埼鉄道グループ" width="600" height="301"></a>
-    <nav class="nav"><div class="tab"><a class="hit" href="lines.html" aria-label="路線・駅のページへ"></a><button type="button" aria-expanded="false" aria-controls="menu-lines">路線・駅</button></div><div class="tab"><a class="hit" href="trains.html" aria-label="列車のページへ"></a><button type="button" aria-expanded="false" aria-controls="menu-trains">列車</button></div><a href="company.html">会社情報</a></nav>
+    <nav class="gnav" aria-label="サイト内の移動"><button type="button" aria-expanded="false" aria-controls="menu-ride">電車に乗る</button><button type="button" aria-expanded="false" aria-controls="menu-express">特急・指定席</button><button type="button" aria-expanded="false" aria-controls="menu-go">おでかけ</button><button type="button" aria-expanded="false" aria-controls="menu-corp">企業情報</button><a href="news.html">ニュース</a></nav>
+    <div class="cta"><a href="../?go=reservation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v4a2 2 0 000 4v3H3v-3a2 2 0 000-4z"/><path d="M14 7v11"/></svg>特急予約</a><a href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>アプリ</a></div>
   </div>
-  <div class="menu" id="menu-lines" hidden><ul class="wrap"><li><a href="lines.html">路線図</a></li><li><a href="lines.html#stations">駅一覧</a></li></ul></div>
-  <div class="menu" id="menu-trains" hidden><ul class="wrap"><li><a href="trains.html#express">特急</a></li><li><a href="trains.html#local">各線の列車</a></li><li><a href="trains.html#stops">種別と停車</a></li></ul></div>
+  <div class="menu" id="menu-ride" hidden><ul class="wrap"><li><a href="lines.html">路線図</a></li><li><a href="lines.html#stations">駅一覧</a></li><li><a href="../?go=timetable">時刻表</a></li><li><a href="trains.html#stops">種別と停車駅</a></li><li><a href="#h-status">運行情報</a></li></ul></div>
+  <div class="menu" id="menu-express" hidden><ul class="wrap"><li><a href="trains.html#express">特急の一覧</a></li><li><a href="../?go=reservation">特急券の予約</a></li></ul></div>
+  <div class="menu" id="menu-go" hidden><ul class="wrap"><li><a href="bus.html">神埼バス</a></li><li><a href="app.html">神埼線アプリ</a></li><li data-until="2027-01-02T00:00:00+09:00"><a href="rally.html">デジタルスタンプラリー</a></li></ul></div>
+  <div class="menu" id="menu-corp" hidden><ul class="wrap"><li><a href="company.html#h-company">会社概要</a></li><li><a href="company.html#h-km">路線と営業キロ</a></li></ul></div>
 </header>
-<section class="hero" id="hero" aria-roledescription="carousel" aria-label="ピックアップ">
-  <div class="slides"><div class="view"><ul class="track">
-    <li class="slide" aria-roledescription="slide" data-until="2027-01-02T00:00:00+09:00"><a href="../?go=hinode"><img src="img/hinode-banner.webp" alt="臨時特急 初日の出号" width="1280" height="720"></a></li>
-    <li class="slide" aria-roledescription="slide"><a href="lines.html#line-Y"><img src="img/kanzaki-line.jpg" alt="神埼線" width="1195" height="896"></a></li>
-    <li class="slide" aria-roledescription="slide"><a href="train.html?t=meguri"><img src="img/meguri.jpg" alt="特急めぐり" width="1195" height="896"></a></li>
-    <li class="slide" aria-roledescription="slide"><a href="train.html?t=sumikaze"><img src="img/sumikaze-photo.jpg" alt="特急すみかぜ" width="1344" height="756"></a></li>
-    <li class="slide" aria-roledescription="slide"><a href="rally.html"><img src="img/banner-stamp-rally.webp" alt="神埼公式企画 デジタルスタンプラリー 東の都の雅石 〜坂東平野 判じ物絵図〜" width="1280" height="720"></a></li>
-  </ul></div></div>
-  <div class="hero-cap"><div class="wrap">
-    <div class="caps">
-      <div class="cap on"><h1>元日、大洗へ。</h1><span>臨時特急 初日の出号</span></div>
-      <div class="cap"><h1>東京から大宮をまわって横浜へ。</h1><span>神埼線</span></div>
-      <div class="cap"><h1>東京から日立へ。</h1><span>特急めぐり</span></div>
-      <div class="cap"><h1>大宮から高根沢へ。</h1><span>特急すみかぜ</span></div>
-      <div class="cap"><h1>デジタルスタンプラリー 東の都の雅石</h1><span>神埼公式企画</span></div>
+<main>
+  <div class="stbar" id="h-status">
+    <div class="wrap">
+      <h2>運行情報</h2>
+      <span class="sdot unknown" id="status-dot" aria-hidden="true"></span>
+      <span id="status-note" aria-live="polite">読み込んでいます</span>
+      <button type="button" id="status-more" aria-expanded="false" aria-controls="status-detail">詳しく</button>
+    </div>
+  </div>
+  <div class="sdetail" id="status-detail" hidden><ul class="status wrap" id="status"></ul></div>
+
+  <section class="hero" id="hero" aria-roledescription="carousel" aria-label="ピックアップ">
+    <div class="stage">
+      <div class="slides"><div class="view"><ul class="track">
+      <li class="slide" aria-roledescription="slide"><a href="lines.html#line-Y"><img src="img/kanzaki-line.jpg" alt="神埼線" width="1195" height="896"></a></li>
+      <li class="slide" aria-roledescription="slide"><a href="train.html?t=meguri"><img src="img/meguri.jpg" alt="特急めぐり" width="1195" height="896"></a></li>
+      <li class="slide" aria-roledescription="slide"><a href="train.html?t=sumikaze"><img src="img/sumikaze-photo.jpg" alt="特急すみかぜ" width="1344" height="756"></a></li>
+      </ul></div></div>
+      <div class="hero-cap"><div class="wrap">
+        <div class="caps">
+      <div class="cap on"><h1>東京から大宮をまわって横浜へ。</h1></div>
+      <div class="cap"><h1>東京から日立へ。</h1></div>
+      <div class="cap"><h1>大宮から高根沢へ。</h1></div>
+        </div>
+        <div class="btns"><a href="../?go=timetable">時刻表</a><a href="../?go=reservation">特急を予約する</a></div>
+      </div></div>
     </div>
     <div class="pager" hidden><button type="button" data-step="-1" aria-label="前の画像">‹</button><span class="dots" id="hero-dots"></span><button type="button" data-step="1" aria-label="次の画像">›</button></div>
-  </div></div>
-</section>
-
-<main class="wrap">
-  <section aria-labelledby="h-status">
-    <h2 id="h-status">運行情報</h2>
-    <ul class="status" id="status" aria-live="polite"></ul>
-    <p class="note" id="status-note"></p>
   </section>
 
-  <div class="pair">
-    <section aria-labelledby="h-train">
-      <div class="photo"><img src="img/sumikaze.jpg" alt="" width="1195" height="896"><h2 id="h-train">電車</h2></div>
-      <div class="rows">
-        <a href="lines.html">路線図</a>
-        <a href="lines.html#stations">駅一覧</a>
-        <a href="trains.html#express">特急</a>
-        <a href="trains.html#stops">種別と停車</a>
-      </div>
-    </section>
-    <section aria-labelledby="h-bus">
-      <div class="photo"><img src="img/bus-erga-ev.jpg" alt="" width="1196" height="896"><h2 id="h-bus">バス</h2></div>
-      <div class="rows one"><a href="bus.html">神埼バス エルガEV</a></div>
-    </section>
+  <div class="wrap">
+    <div class="imp" id="important" hidden><b>重要なお知らせ</b></div>
+    <div class="ban">
+      <a href="../?go=hinode" data-until="2027-01-02T00:00:00+09:00"><img src="img/hinode-banner.webp" alt="臨時特急 初日の出号" width="1280" height="720"></a>
+      <a href="rally.html" data-until="2027-01-02T00:00:00+09:00"><img src="img/banner-stamp-rally.webp" alt="デジタルスタンプラリー 東の都の雅石" width="1280" height="720"></a>
+      <a class="line" href="https://lin.ee/TBKmXZ1" target="_blank" rel="noopener noreferrer">公式LINE 友だち募集</a>
+      <a class="appban" href="app.html">神埼線アプリ</a>
+    </div>
   </div>
 
-  <section aria-labelledby="h-app">
-    <h2 id="h-app">アプリ</h2>
-    <div class="rows">
-      <a href="../">神埼線アプリを開く</a>
-      <a href="https://lin.ee/TBKmXZ1" target="_blank" rel="noopener noreferrer">公式LINE</a>
+  <section aria-labelledby="h-ride"><div class="wrap">
+    <div class="h"><h2 id="h-ride">電車に乗る</h2></div>
+    <div class="ride">
+      <img src="img/sumikaze.jpg" alt="" width="1195" height="896">
+      <div class="grid">
+        <a href="../?go=timetable"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 21l2-4M16 21l-2-4M9 14h.01M15 14h.01"/></svg><span>駅・時刻表</span></a>
+        <a href="lines.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="2"/><circle cx="12" cy="7" r="2"/><circle cx="19" cy="14" r="2"/><path d="M6 16l5-7M14 8l4 5"/></svg><span>路線図</span></a>
+        <a href="#h-status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg><span>運行情報</span></a>
+        <a href="../?go=reservation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v4a2 2 0 000 4v3H3v-3a2 2 0 000-4z"/><path d="M14 7v11"/></svg><span>特急の予約</span></a>
+        <a href="trains.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17V9c0-3 3-4 7-4 6 0 11 5 11 9v3z"/><path d="M7 9h6M3 20h18"/></svg><span>列車の紹介</span></a>
+        <a href="trains.html#stops"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 4v4M15 10v4M10 16v4"/></svg><span>種別と停車駅</span></a>
+        <a href="bus.html"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="15" rx="2"/><path d="M4 12h16M7 18v3M17 18v3M8 15h.01M16 15h.01"/></svg><span>神埼バス</span></a>
+        <a href="app.html"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span>神埼線アプリ</span></a>
+      </div>
     </div>
-  </section>
+  </div></section>
 
-  <section aria-labelledby="h-news">
-    <h2 id="h-news">お知らせ</h2>
+  <section class="alt" aria-labelledby="h-express"><div class="wrap">
+    <div class="h"><h2 id="h-express">特急・指定席</h2><a class="more" href="trains.html#express">列車の一覧</a></div>
+    <div class="book"><b>特急券はアプリで予約</b><a href="../?go=reservation">予約する</a></div>
+    <div class="four">
+      <a class="tc" href="train.html?t=meguri"><img src="img/meguri.jpg" alt=""><div><b>特急めぐり</b><small>東京〜日立</small></div></a>
+      <a class="tc" href="train.html?t=ayami"><img src="img/ayami.jpg" alt=""><div><b>特急あやみ</b><small>埼千環状線</small></div></a>
+      <a class="tc" href="train.html?t=sumikaze"><img src="img/sumikaze-photo.jpg" alt=""><div><b>特急すみかぜ</b><small>大宮〜高根沢</small></div></a>
+      <a class="tc" href="train.html?t=nliner"><img src="img/nliner.jpg" alt=""><div><b>Nライナー</b><small>神埼線</small></div></a>
+    </div>
+  </div></section>
+
+  <section aria-labelledby="h-lines"><div class="wrap">
+    <div class="h"><h2 id="h-lines">路線から駅を探す</h2><a class="more" href="lines.html">路線図</a></div>
+    <div class="lines">
+      <a href="lines.html#line-Y">神埼線</a>
+      <a href="lines.html#line-NI">神埼高速線</a>
+      <a href="lines.html#line-SC">埼千環状線</a>
+      <a href="lines.html#line-TC">土浦線</a>
+      <a href="lines.html#line-TK">高宮線</a>
+    </div>
+  </div></section>
+
+  <section class="alt" id="events" aria-labelledby="h-events"><div class="wrap">
+    <div class="h"><h2 id="h-events">おでかけ・イベント</h2></div>
+    <div class="cards">
+      <a href="../?go=hinode" data-until="2027-01-02T00:00:00+09:00"><img src="img/hinode-banner.webp" alt=""><p>臨時特急「初日の出号」で大洗へ</p></a>
+      <a href="rally.html" data-until="2027-01-02T00:00:00+09:00"><img src="img/banner-stamp-rally.webp" alt=""><p>デジタルスタンプラリー 東の都の雅石</p></a>
+      <a href="bus.html"><img src="img/bus-erga-ev.jpg" alt=""><p>神埼バス エルガEV</p></a>
+      <a href="../" data-from="2027-01-02T00:00:00+09:00" hidden><img src="img/meguri.jpg" alt=""><p>公開記念イベント「幻のタレと消えた頑固職人」</p></a>
+      <a href="train.html?t=sumikaze" data-from="2027-01-02T00:00:00+09:00" hidden><img src="img/sumikaze-photo.jpg" alt=""><p>特急すみかぜで高根沢へ</p></a>
+    </div>
+  </div></section>
+
+  <section aria-labelledby="h-news"><div class="wrap">
+    <div class="h"><h2 id="h-news">ニュース</h2><a class="more" href="news.html">一覧はこちら</a></div>
+    <div class="tabs" role="group" aria-label="ニュースの種類"><button type="button" aria-pressed="true" data-cat="">すべて</button><button type="button" aria-pressed="false" data-cat="info">お知らせ</button><button type="button" aria-pressed="false" data-cat="release">ニュースリリース</button></div>
     <ul class="news">
-      <li><a href="rally.html"><time datetime="2026-12-06">2026.12.06</time><span>デジタルスタンプラリーのページを公開しました</span></a></li>
-      <li><time datetime="2026-12-06">2026.12.06</time><span>公式サイトを公開しました</span></li>
-      <li><time datetime="2026-11-20">2026.11.20</time><span>高宮線が開業しました</span></li>
-      <li><time datetime="2026-11-01">2026.11.01</time><span>神埼線アプリが新しくなりました</span></li>
+      <li data-cat="info"><a href="news.html#n-google"><time datetime="2026-12-30">2026.12.30</time><em class="info">お知らせ</em><span>Googleアカウントでのログインに対応しました</span></a></li>
+      <li data-cat="release"><a href="news.html#n-hatsuhinode"><time datetime="2026-12-20">2026.12.20</time><em class="release">ニュースリリース</em><span>臨時特急「初日の出号」の予約受付を開始しました</span></a></li>
+      <li data-cat="info"><a href="news.html#n-rally"><time datetime="2026-12-06">2026.12.06</time><em class="info">お知らせ</em><span>デジタルスタンプラリーのページを公開しました</span></a></li>
+      <li data-cat="release"><a href="news.html#n-takamiya"><time datetime="2026-11-20">2026.11.20</time><em class="release">ニュースリリース</em><span>高宮線が開業しました</span></a></li>
+      <li data-cat="release"><a href="news.html#n-dia"><time datetime="2026-11-01">2026.11.01</time><em class="release">ニュースリリース</em><span>ダイヤ改正を実施しました</span></a></li>
     </ul>
-  </section>
+  </div></section>
 
-  <section aria-labelledby="h-trains">
-    <h2 id="h-trains">列車</h2>
-    <div class="logos">
-      <a href="train.html?t=meguri"><img src="img/logo-meguri.png" alt="特急めぐり"></a>
-      <a href="train.html?t=ayami"><img src="img/logo-ayami.png" alt="特急あやみ"></a>
-      <a href="train.html?t=sumikaze"><img src="img/logo-sumikaze.png" alt="特急すみかぜ"></a>
-      <a href="train.html?t=meguri"><img src="img/logo-meguseat.png" alt="めぐシート"></a>
-      <a href="train.html?t=ayami"><img src="img/logo-ayami-plus.png" alt="あやみ+"></a>
+  <section class="alt" aria-labelledby="h-more"><div class="wrap">
+    <div class="h"><h2 id="h-more">もっと知る</h2></div>
+    <div class="thumbs">
+      <a href="trains.html"><img src="img/meguri.jpg" alt="">列車図鑑</a>
+      <a href="train.html?t=ni"><img src="img/kosoku-line.jpg" alt="">神埼高速線の紹介</a>
+      <a href="train.html?t=tk"><img src="img/takamiya-line.webp" alt="">高宮線の紹介</a>
+      <a href="train.html?t=tc"><img src="img/tsuchiura-line.webp" alt="">土浦線の紹介</a>
     </div>
-  </section>
+  </div></section>
 
-  <section class="cards" aria-label="神埼線アプリ・デジタルスタンプラリー・公式LINE">
-    <ul class="cardlist" id="cardlist">
-      <li><a href="app.html"><span class="mark"><img src="../icon.png" alt="" width="512" height="512"></span><b>神埼線アプリ</b></a></li>
-      <li><a href="rally.html"><span class="mark"><img class="banner" src="img/banner-stamp-rally.webp" alt="" width="1280" height="720"></span><b>デジタルスタンプラリー</b></a></li>
-      <li><a href="https://lin.ee/TBKmXZ1" target="_blank" rel="noopener noreferrer"><span class="mark"><img src="img/line-icon.svg" alt="" width="24" height="24"></span><b>公式LINE</b></a></li>
-    </ul>
-    <div class="pager" id="card-pager" hidden><button type="button" data-step="-1" aria-label="前のカード">‹</button><button type="button" data-step="1" aria-label="次のカード">›</button></div>
-  </section>
+  <section aria-labelledby="h-corp"><div class="wrap">
+    <div class="h"><h2 id="h-corp">企業情報</h2><a class="more" href="company.html">企業情報トップ</a></div>
+    <div class="corp"><a href="company.html#h-company">会社概要</a><a href="company.html#h-km">路線と営業キロ</a></div>
+  </div></section>
+
+  <section class="alt" aria-labelledby="h-app"><div class="wrap">
+    <div class="h"><h2 id="h-app">神埼線アプリ</h2><a class="more" href="../">アプリを開く</a></div>
+    <div class="apps">
+      <img class="sc" src="img/app-home.jpg" alt="アプリのホーム画面">
+      <img class="sc" src="img/app-reserve.jpg" alt="アプリの予約画面">
+      <img class="qr" src="img/app-qr.svg" alt="神埼線アプリのQRコード">
+    </div>
+  </div></section>
+
+  <section class="intro" aria-label="このサイトについて"><div class="wrap"><p>神埼鉄道グループの公式サイトです。神埼線・神埼高速線・埼千環状線・土浦線・高宮線を運行する架空の鉄道会社です。</p></div></section>
 </main>
 <footer>
   <div class="wrap">
-    <ul>
+    <ul class="fnav">
+      <li><a href="lines.html">電車に乗る</a></li>
+      <li><a href="trains.html#express">特急・指定席</a></li>
+      <li><a href="index.html#events">おでかけ</a></li>
+      <li><a href="bus.html">神埼バス</a></li>
+      <li><a href="news.html">ニュース</a></li>
+    </ul>
+    <div class="fbox"><b>企業情報</b><ul>
+      <li><a href="company.html#h-company">会社概要</a></li>
+      <li><a href="company.html#h-km">路線と営業キロ</a></li>
+    </ul></div>
+    <ul class="fbtm">
+      <li><a href="index.html">トップ</a></li>
       <li><a href="../">神埼線アプリ</a></li>
       <li><a href="https://lin.ee/TBKmXZ1" target="_blank" rel="noopener noreferrer">公式LINE</a></li>
-      <li><a href="index.html">トップ</a></li>
-      <li><a href="lines.html">路線・駅</a></li>
-      <li><a href="trains.html">列車</a></li>
-      <li><a href="bus.html">バス</a></li>
-      <li><a href="company.html">会社情報</a></li>
       <li><a href="privacy.html">プライバシーポリシー</a></li>
     </ul>
-    <p>神埼鉄道は架空の鉄道です</p>
+    <p>© 神埼鉄道グループ　神埼鉄道は架空の鉄道です</p>
   </div>
 </footer>
-<script src="site.js?v=e8a09b5a"></script>
+<script src="site.js?v=09ff5c55"></script>
 </body>
 </html>
