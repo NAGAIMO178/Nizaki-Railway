@@ -147,11 +147,10 @@ footer .fbox ul { columns: 2; line-height: 2.2; }
 footer .fbtm { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; padding-top: 18px; padding-bottom: 8px; }
 footer p { text-align: center; opacity: .75; padding-bottom: 18px; }
 
-/* 列車の一覧と、列車ごとのページ。写真の枠は 4:3。写真が無い列車は、ロゴか名前の空き枠 */
-.face { display: block; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; }
+/* 列車の一覧と、列車ごとのページ。写真の枠は 16:9(写真の多くと同じ比率で、切らない)。写真が無い列車は、ロゴか名前の空き枠 */
+.face { display: block; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; }
 .face img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.face img[src="img/nliner.jpg"], .face img[src="img/kosoku-line.jpg"], .face img[src="img/sumikaze-photo.jpg"] { object-position: 10% 50%; } /* 車両の前面が左寄りなので、真ん中で切ると欠ける */
-.face img[src="img/tsuchiura-line.webp"], .face img[src="img/saisen-line.webp"], .face img[src="img/takamiya-line.webp"], .face img[src="img/ayami.jpg"] { object-position: 90% 50%; } /* こちらは前面が右寄り */
+.face img[src="img/meguri.jpg"] { object-position: 50% 90%; } /* 4:3 の写真。真ん中で切ると、先頭の下が欠ける */
 .face.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #f4f5f7; border: 1px solid var(--line); text-align: center; }
 .face.empty.line { border-top: 6px solid var(--c); }
 .face.empty img { width: auto; height: 55%; object-fit: contain; }
