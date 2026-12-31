@@ -134,6 +134,9 @@ h3 { font-size: 17px; }
 .appintro .get img.icon { width: 96px; height: 96px; margin: 0 auto; }
 .appintro .get .qr { width: 140px; margin: 24px auto 0; display: none; }
 
+/* PDF へのリンクの印 */
+.pdf { display: inline-block; margin-left: 6px; padding: 0 4px; border: 1px solid currentColor; font-size: 10px; font-weight: 700; line-height: 1.5; vertical-align: middle; }
+
 /* 下の帯 */
 footer { background: var(--navy); color: #fff; margin-top: 48px; font-size: 12px; }
 .home footer { margin-top: 0; }
@@ -391,7 +394,7 @@ h3.sub { font-size: 14px; padding-top: 16px; }
 .cards p { padding: 10px 12px; font-size: 13px; font-weight: 700; }
 .thumbs a { font-size: 12px; font-weight: 700; }
 .thumbs img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; margin-bottom: 5px; }
-.corp { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.corp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .corp a { background: var(--navy); color: #fff; border-radius: 6px; padding: 20px 8px; text-align: center; font-weight: 700; font-size: 13px; }
 .apps { display: flex; gap: 24px; align-items: center; justify-content: center; flex-wrap: wrap; }
 .apps .sc { width: 130px; border-radius: 14px; border: 5px solid var(--ink); }
@@ -410,6 +413,5 @@ h3.sub { font-size: 14px; padding-top: 16px; }
   .four, .thumbs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .lines { grid-template-columns: repeat(5, 1fr); }
   .home .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .corp { grid-template-columns: repeat(4, 1fr); }
   .apps .sc { width: 150px; }
 }

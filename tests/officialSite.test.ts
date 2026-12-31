@@ -93,6 +93,13 @@ describe('ページ', () => {
     }
     expect(css).not.toMatch(/\.top[^{]*\{[^}]*background/);
   });
+  it('決算: ニュース・企業情報の欄・下の帯が同じ PDF を開き、PDF の印が付く。PDF の題名は「2026年度 決算概要」', () => {
+    const count = (p: string) => read('public', 'official', p).match(/href="pdf\/kessan-2026\.pdf">[^<]*<small class="pdf">PDF<\/small>|href="pdf\/kessan-2026\.pdf"><time[\s\S]*?<small class="pdf">PDF<\/small>/g)?.length ?? 0;
+    for (const p of PAGES) expect(count(p), p).toBe(p === 'index.html' ? 3 : p === 'news.html' ? 2 : 1);
+    const pdf = fs.readFileSync(path.join(root, 'public', 'official', 'pdf', 'kessan-2026.pdf'));
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(pdf.toString('utf-8')).toContain('<rdf:li xml:lang="x-default">2026年度 決算概要</rdf:li>');
+  });
   it('下の帯は、全ページで同じ', () => {
     const footerOf = (p: string) => /<footer>[\s\S]*?<\/footer>/.exec(read('public', 'official', p))![0];
     for (const p of PAGES) expect(footerOf(p), p).toBe(footerOf('index.html'));
@@ -111,6 +118,10 @@ describe('ページ', () => {
         if (href === '../' || /^\.\.\/\?go=(hinode|timetable|reservation)$/.test(href) || href.startsWith('https://')) continue; // アプリと外のサイト
         const [file, hash] = href.split('#');
         const target = file.split('?')[0] || p; // train.html?t=… は、train.html
+        if (target.endsWith('.pdf')) {
+          expect(fs.existsSync(path.join(root, 'public', 'official', target)), `${p}: ${href}`).toBe(true);
+          continue;
+        }
         expect(PAGES, `${p}: ${href}`).toContain(target);
         // line-Y などは、路線・駅ページが、データから作る
         const made = /^line-([A-Z]+)$/.exec(hash ?? '');
@@ -154,17 +165,20 @@ describe('画面の並び', () => {
     expect([...top.matchAll(/<h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[1])).toEqual(['運行情報', '電車に乗る', '特急・指定席', '路線から駅を探す', 'おでかけ・イベント', 'ニュース', 'もっと知る', '企業情報', '神埼線アプリ']);
     expect(top).toContain('<p>神埼鉄道グループの公式サイトです。神埼線・神埼高速線・埼千環状線・土浦線・高宮線を運行する架空の鉄道会社です。</p></div></section>\n</main>');
   });
-  it('ニュース: 新しい順の5件。トップの行は、news.html のその記事へ。切替の種類は2つ', () => {
+  it('ニュース: 新しい順の6件。トップの行は、news.html のその記事へ(決算は PDF へ)。切替の種類は2つ', () => {
     const news = read('public', 'official', 'news.html');
-    const rows = [...top.matchAll(/<li data-cat="(\w+)"><a href="news\.html#([^"]+)"><time datetime="([^"]+)">([^<]+)<\/time><em class="\1">([^<]+)<\/em><span>([^<]+)<\/span><\/a><\/li>/g)];
+    const rows = [...top.matchAll(/<li data-cat="(\w+)"><a href="([^"]+)"><time datetime="([^"]+)">([^<]+)<\/time><em class="\1">([^<]+)<\/em><span>([^<]+?)(?:<small class="pdf">PDF<\/small>)?<\/span><\/a><\/li>/g)];
     expect(rows.map((m) => [m[3], m[1], m[6]])).toEqual([
       ['2026-12-30', 'info', 'Googleアカウントでのログインに対応しました'],
+      ['2026-12-23', 'release', '2026年度 決算概要（試算）と今後の展開について'],
       ['2026-12-20', 'release', '臨時特急「初日の出号」の予約受付を開始しました'],
       ['2026-12-06', 'info', 'デジタルスタンプラリーのページを公開しました'],
       ['2026-11-20', 'release', '高宮線が開業しました'],
       ['2026-11-01', 'release', 'ダイヤ改正を実施しました'],
     ]);
-    for (const [, cat, id, date, shown, label, title] of rows) {
+    for (const [, cat, href, date, shown, label, title] of rows) {
+      const id = href === 'pdf/kessan-2026.pdf' ? 'n-kessan' : href.replace('news.html#', '');
+      if (id !== 'n-kessan') expect(href).toBe(`news.html#${id}`);
       expect(shown).toBe(date.replaceAll('-', '.'));
       expect(label).toBe(cat === 'info' ? 'お知らせ' : 'ニュースリリース');
       expect(news).toContain(`<li id="${id}" data-cat="${cat}"><div class="meta"><time datetime="${date}">${shown}</time><em class="${cat}">${label}</em></div><h3>${title}</h3><p>`);
