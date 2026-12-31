@@ -255,15 +255,23 @@ describe('画面の並び', () => {
     expect(site.TRAINS.sumikaze.cars).toBe(`${SUMIKAZE.cars}両・${SUMIKAZE_TOTAL_SEATS}席(全席指定)`);
     expect(Object.keys(site.TRAINS).filter((k) => site.TRAINS[k].cars)).toEqual(['sumikaze']);
   });
-  it('特急Nライナーと神埼高速線の写真: 車両の前面が左寄りなので、この2枚だけ、切り抜きの位置を左に寄せる', () => {
-    expect(site.TRAINS.nliner.photo).toBe('img/nliner.jpg');
-    expect(site.TRAINS.ni.photo).toBe('img/kosoku-line.jpg');
-    expect(css).toContain('.face img[src="img/nliner.jpg"], .face img[src="img/kosoku-line.jpg"], .face img[src="img/sumikaze-photo.jpg"] { object-position: 10% 50%; }');
-    expect(css.match(/\.face img\[src=/g)).toHaveLength(7);
-    expect(site.TRAINS.ayami.photo).toBe('img/ayami.jpg');
-    // 土浦線・埼千環状線・高宮線は、前面が右寄り
-    expect([site.TRAINS.tc.photo, site.TRAINS.sc.photo, site.TRAINS.tk.photo]).toEqual(['img/tsuchiura-line.webp', 'img/saisen-line.webp', 'img/takamiya-line.webp']);
-    expect(css).toContain('.face img[src="img/tsuchiura-line.webp"], .face img[src="img/saisen-line.webp"], .face img[src="img/takamiya-line.webp"], .face img[src="img/ayami.jpg"] { object-position: 90% 50%; }');
+  it('列車の写真の枠は 16:9。16:9 の写真は切らない。4:3 の特急めぐりだけ、下に寄せる', () => {
+    expect(css).toMatch(/\.face \{[^}]*aspect-ratio: 16 \/ 9;/);
+    expect([...css.matchAll(/\.face img\[src="([^"]+)"\] \{ object-position: ([^;]+); \}/g)].map((m) => [m[1], m[2]])).toEqual([['img/meguri.jpg', '50% 90%']]);
+    // 写真の比率(webp は 1344×756 の 16:9)。4:3 は、特急めぐりと神埼線の2枚だけ(神埼線は、真ん中で切っても車両が入る)
+    const sizeOf = (src: string) => {
+      const b = fs.readFileSync(path.join(root, 'public', 'official', src));
+      if (src.endsWith('.webp')) return b.subarray(12, 16).toString() === 'VP8X' ? [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1] : null; // 拡張形式の、画面の大きさ
+      for (let i = 2; i < b.length; ) {
+        const marker = b[i + 1];
+        if (marker >= 0xc0 && marker <= 0xc3) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+        i += 2 + b.readUInt16BE(i + 2);
+      }
+      return null;
+    };
+    const narrow = Object.values<{ photo?: string }>(site.TRAINS).flatMap((v) => (v.photo ? [v.photo] : []))
+      .filter((src) => { const [w, h] = sizeOf(src)!; return Math.abs(w / h - 16 / 9) > 0.01; });
+    expect(narrow.sort()).toEqual(['img/kanzaki-line.jpg', 'img/meguri.jpg']);
   });
   it('列車の写真とロゴは、img/ にある。表記は「めぐシート」', () => {
     const files = fs.readdirSync(path.join(root, 'public', 'official', 'img'));
@@ -874,9 +882,8 @@ describe('特急すみかぜの写真: 「電車に乗る」の枠だけ CG風�
     expect(site.TRAINS.sumikaze.homePhoto).toBeUndefined();
     for (const f of ['sumikaze.jpg', 'sumikaze-photo.jpg']) expect(fs.existsSync(path.join(root, 'public', 'official', 'img', f)), f).toBe(true);
   });
-  it('列車の一覧の 4:3 の枠では、車両の前面が左寄りなので、切り抜きを左寄せ(10% 50%)にする', () => {
-    expect(css).toContain('.tc img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }'); // トップの特急は 16:9 の写真を切らない
-    expect(css).toContain('.face img[src="img/sumikaze-photo.jpg"] { object-position: 10% 50%; }');
+  it('トップの特急のカードも、16:9 の枠で切らない', () => {
+    expect(css).toContain('.tc img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }');
   });
 });
 
