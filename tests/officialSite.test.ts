@@ -53,7 +53,8 @@ describe('地面にくっついた見た目', () => {
     for (const p of PAGES) expect(read('public', 'official', p), p).not.toMatch(/style="[^"]*(shadow|radius)/);
   });
   it('角丸・グラデーション・文字の影は、モックの形にしたトップ・ニュースの切替・下の帯だけ', () => {
-    expect(using(/text-shadow/)).toEqual(['.cap h1']); // 写真の上の見出し
+    expect(using(/text-shadow/)).toEqual([]);
+    expect(using(/blur\(/)).toEqual(['.slide img.bg']); // 大きな写真の枠の余りに敷く、同じ写真
     expect(using(/gradient/)).toEqual(['.book']);
     expect(using(/border-radius:\s*[1-9]/)).toEqual([
       '.btns a', '.dots button::before', '.tabs button', 'footer .fbox',
@@ -324,7 +325,7 @@ describe('画面の並び', () => {
 describe('トップの大きな画像', () => {
   const top = read('public', 'official', 'index.html');
   const hero = /<section class="hero"[\s\S]*?<\/section>/.exec(top)![0];
-  const slides = [...hero.matchAll(/<li class="slide"[^>]*><a href="([^"]+)"><img src="img\/([^"]+)" alt="([^"]+)" width="(\d+)" height="(\d+)"><\/a><\/li>/g)];
+  const slides = [...hero.matchAll(/<li class="slide"[^>]*><a href="([^"]+)"><img class="bg" src="img\/[^"]+" alt="" aria-hidden="true"><img src="img\/([^"]+)" alt="([^"]+)" width="(\d+)" height="(\d+)"><\/a><\/li>/g)];
   const caps = [...hero.matchAll(/<div class="cap[^"]*"><h1>([^<]+)<\/h1><\/div>/g)];
 
   it('写真3枚: 神埼線・特急めぐり・特急すみかぜ。押すと、それぞれの紹介へ。期限のある告知は、ここに置かない', () => {
@@ -355,10 +356,20 @@ describe('トップの大きな画像', () => {
     expect(hero.match(/<div class="cap on">/g)).toHaveLength(1);
     expect(hero).toContain('<div class="btns"><a href="../?go=timetable">時刻表</a><a href="../?go=reservation">特急を予約する</a></div>');
   });
-  it('写真は幅いっぱいで、高さは固定', () => {
-    expect(css).toMatch(/\.view \{[^}]*overflow: hidden; height: 300px;/);
-    expect(css).toContain('  .view { height: 440px; }');
-    expect(css).toMatch(/\.slide img \{[^}]*object-fit: cover;/);
+  it('写真は切らずに全体を出す。枠の余りには同じ写真をぼかして敷く。見出しは写真の下', () => {
+    expect(css).toMatch(/\.view \{[^}]*overflow: hidden; aspect-ratio: 4 \/ 3; max-height: 560px;/);
+    expect(css).toContain('  .view { aspect-ratio: auto; height: 560px; }');
+    expect(css).toMatch(/\.slide img \{[^}]*object-fit: contain;/);
+    expect(css).not.toMatch(/\.hero-cap[^{]*\{[^}]*position: absolute/);
+    const pairs = [...hero.matchAll(/<img class="bg" src="([^"]+)"[^>]*><img src="([^"]+)"/g)];
+    expect(pairs).toHaveLength(3);
+    for (const [, bg, main] of pairs) expect(bg).toBe(main);
+  });
+  it('バナーと写真の枠: 絵の文字と車両が切れない比率', () => {
+    expect(css).toContain('.ban img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }');
+    expect(css).toContain('.tc img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }');
+    expect(css).toMatch(/\.ride > img \{[^}]*height: auto; aspect-ratio: 4 \/ 3;/);
+    expect(css).toContain('.thumbs img[src="img/meguri.jpg"] { object-position: 50% 90%; }');
   });
   it('位置: 回り込む画像は動かさずに置き直す。4枚で、いまの画像・左右の隣・右の外側', () => {
     expect([0, 1, 2, 3].map((i) => site.slideOffset(i, 0, 4))).toEqual([0, 1, 2, -1]);
@@ -863,8 +874,8 @@ describe('特急すみかぜの写真: 「電車に乗る」の枠だけ CG風�
     expect(site.TRAINS.sumikaze.homePhoto).toBeUndefined();
     for (const f of ['sumikaze.jpg', 'sumikaze-photo.jpg']) expect(fs.existsSync(path.join(root, 'public', 'official', 'img', f)), f).toBe(true);
   });
-  it('4:3 の枠(列車の一覧と、トップの特急)では、車両の前面が左寄りなので、切り抜きを左寄せ(10% 50%)にする', () => {
-    expect(css).toContain('.tc img[src="img/nliner.jpg"], .tc img[src="img/sumikaze-photo.jpg"] { object-position: 10% 50%; }');
+  it('列車の一覧の 4:3 の枠では、車両の前面が左寄りなので、切り抜きを左寄せ(10% 50%)にする', () => {
+    expect(css).toContain('.tc img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }'); // トップの特急は 16:9 の写真を切らない
     expect(css).toContain('.face img[src="img/sumikaze-photo.jpg"] { object-position: 10% 50%; }');
   });
 });
