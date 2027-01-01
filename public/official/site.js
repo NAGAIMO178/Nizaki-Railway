@@ -580,9 +580,9 @@
     });
   }
 
-  // 上の帯の「路線・駅」「列車」: 文字と矢印のボタンを押すと、下に一覧が開く。もう一度押す・外を押す・Esc で閉じる(ボタンの外の余白は、そのページへ移るリンク)
+  // 上の帯のメニュー: ボタンを押すと、下に一覧が開く。もう一度押す・外を押す・Esc で閉じる
   function setupMenu() {
-    var buttons = Array.prototype.slice.call(document.querySelectorAll('.nav button[aria-controls], .gnav button[aria-controls]'));
+    var buttons = Array.prototype.slice.call(document.querySelectorAll('.gnav button[aria-controls]'));
     if (!buttons.length) return;
     var opened = null;
     var panelOf = function (b) { return byId(b.getAttribute('aria-controls')); };

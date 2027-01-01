@@ -1,4 +1,4 @@
-// 公式サイト(public/official/): 見た目の決まり(トップと下の帯だけモックの形。ほかは影・角丸・固定メニューなし)、画面の並び、リンクと画像、断りは1回、運行情報の読み方、ダイヤのデータの読み方。
+// 公式サイト(public/official/): 見た目の決まり(上の帯と見出しは全ページ同じ。影・固定メニューなし)、画面の並び、リンクと画像、断りは1回、運行情報の読み方、ダイヤのデータの読み方。
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,7 +6,10 @@ import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { LINE_BUBBLE_PATH } from '../src/components/LineIcon';
 import { OTHER_LINES_DATABASE } from '../src/components/LocationStationDetailCard';
+import { CANCEL_FEE_YEN, CANCEL_PENALTY_RATE } from '../src/utils/cancelPenalty';
 import { normalizeStationName } from '../src/utils/diaTimetable';
+import { RANKS } from '../src/utils/mileage';
+import { RESERVATION_POINT_MIN } from '../src/utils/points';
 import { buildPickerData } from '../src/utils/stationPicker';
 import { SUMIKAZE, SUMIKAZE_TOTAL_SEATS } from '../src/utils/sumikaze';
 import { raster, readQr } from './helpers/raster';
@@ -14,7 +17,7 @@ import { raster, readQr } from './helpers/raster';
 const root = path.resolve(__dirname, '..');
 const read = (...p: string[]) => fs.readFileSync(path.join(root, ...p), 'utf-8');
 const json = (f: string) => JSON.parse(read('public', 'data', 'dia-2', f));
-const PAGES = ['index.html', 'lines.html', 'station.html', 'trains.html', 'bus.html', 'rally.html', 'company.html', 'app.html', 'train.html', 'privacy.html', 'news.html'];
+const PAGES = ['index.html', 'lines.html', 'station.html', 'trains.html', 'bus.html', 'rally.html', 'company.html', 'app.html', 'train.html', 'privacy.html', 'news.html', 'ride.html', 'faq.html'];
 const css = read('public', 'official', 'site.css');
 const js = read('public', 'official', 'site.js');
 
@@ -52,9 +55,9 @@ describe('地面にくっついた見た目', () => {
     expect(rules).not.toMatch(/position:\s*(fixed|sticky)/);
     for (const p of PAGES) expect(read('public', 'official', p), p).not.toMatch(/style="[^"]*(shadow|radius)/);
   });
-  it('角丸・グラデーション・文字の影は、モックの形にしたトップ・ニュースの切替・下の帯だけ', () => {
+  it('角丸・グラデーション・文字の影は、モックの形にしたトップと「電車に乗る」・ニュースの切替・下の帯だけ', () => {
     expect(using(/text-shadow/)).toEqual([]);
-    expect(using(/blur\(/)).toEqual(['.slide img.bg']); // 大きな写真の枠の余りに敷く、同じ写真
+    expect(using(/blur\(/)).toEqual([]);
     expect(using(/gradient/)).toEqual(['.book']);
     expect(using(/border-radius:\s*[1-9]/)).toEqual([
       '.btns a', '.dots button::before', '.tabs button', 'footer .fbox',
@@ -64,12 +67,12 @@ describe('地面にくっついた見た目', () => {
 });
 
 describe('ページ', () => {
-  it('11ページ。断り「神埼鉄道は架空の鉄道です」は、各ページの下の帯の1回だけ', () => {
+  it('13ページ。断り「神埼鉄道は架空の鉄道です」は、各ページの下の帯の1回だけ', () => {
     for (const p of PAGES) {
       const html = read('public', 'official', p);
       // 画面に出ない説明文(検索用)は数えない。プライバシーポリシーは、本文にアプリと同じ文面(「架空」を含む)があるので、下の帯だけを見る
-      // トップは、下の帯のすぐ上に紹介の欄(検索用の文)がある。構造化データは、画面に出ないので数えない
-      const shown = p === 'privacy.html' ? html.slice(html.indexOf('<footer>')) : html.replace(/<meta name="description"[^>]*>/, '').replace(/<script type="application\/ld\+json">.*?<\/script>/, '');
+      // トップは、下の帯のすぐ上に紹介の欄(検索用の文)がある。構造化データは、画面に出ないので数えない。よくある質問は、本文で架空の鉄道だと答える
+      const shown = p === 'privacy.html' || p === 'faq.html' ? html.slice(html.indexOf('<footer>')) : html.replace(/<meta name="description"[^>]*>/, '').replace(/<script type="application\/ld\+json">.*?<\/script>/, '');
       expect(shown.match(/架空/g), p).toHaveLength(p === 'index.html' ? 2 : 1);
       expect(html, p).toContain('<li><a href="privacy.html">プライバシーポリシー</a></li>');
       expect(html, p).toContain('<p>© 神埼鉄道グループ　神埼鉄道は架空の鉄道です</p>');
@@ -77,10 +80,6 @@ describe('ページ', () => {
       expect(html, p).toContain('href="../">神埼線アプリ');
       expect(html, p).toContain('<li><a href="bus.html">神埼バス</a></li>'); // 下の帯
       expect(html, p).not.toMatch(/準備中|水色/);
-      if (p === 'index.html') continue; // トップの上の帯は、下の「上の帯のメニュー」で見る
-      const nav = html.match(/<nav class="nav">.*<\/nav>/)![0]; // 上の帯は3項目。路線・駅と列車は、文字と矢印が開くボタン(まわりの余白がリンク)、会社情報はそのまま開く
-      expect([...nav.matchAll(/>([^<]+)<\/(?:button|a)>/g)].map((m) => m[1]), p).toEqual(['路線・駅', '列車', '会社情報']);
-      expect([...nav.matchAll(/href="([^"]+)"/g)].map((m) => m[1]), p).toEqual(['lines.html', 'trains.html', 'company.html']);
     }
   });
   it('上の帯は、白地に社紋。タブのアイコンは、アプリと同じ', () => {
@@ -96,7 +95,7 @@ describe('ページ', () => {
   });
   it('決算: ニュース・企業情報の欄・下の帯が同じ PDF を開き、PDF の印が付く。PDF の題名は「2026年度 決算概要」', () => {
     const count = (p: string) => read('public', 'official', p).match(/href="pdf\/kessan-2026\.pdf">[^<]*<small class="pdf">PDF<\/small>|href="pdf\/kessan-2026\.pdf"><time[\s\S]*?<small class="pdf">PDF<\/small>/g)?.length ?? 0;
-    for (const p of PAGES) expect(count(p), p).toBe(p === 'index.html' ? 3 : p === 'news.html' ? 2 : 1);
+    for (const p of PAGES) expect(count(p), p).toBe(p === 'index.html' ? 3 : p === 'news.html' || p === 'ride.html' ? 2 : 1);
     const pdf = fs.readFileSync(path.join(root, 'public', 'official', 'pdf', 'kessan-2026.pdf'));
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
     expect(pdf.toString('utf-8')).toContain('<rdf:li xml:lang="x-default">2026年度 決算概要</rdf:li>');
@@ -134,26 +133,82 @@ describe('ページ', () => {
 });
 
 describe('上の帯のメニュー', () => {
-  it('トップ: 4つは一覧が開くボタン、ニュースはそのまま開く。右に特急予約とアプリ', () => {
-    const top = read('public', 'official', 'index.html');
+  const headerOf = (p: string) => /<header class="gtop">[\s\S]*?<\/header>/.exec(read('public', 'official', p))![0];
+  const top = headerOf('index.html');
+  it('4つは一覧が開くボタン、ニュースはそのまま開く。右に特急予約とアプリ', () => {
     const nav = /<nav class="gnav"[^>]*>(.*?)<\/nav>/.exec(top)![1];
     expect([...nav.matchAll(/>([^<]+)<\/(?:button|a)>/g)].map((m) => m[1])).toEqual(['電車に乗る', '特急・指定席', 'おでかけ', '企業情報', 'ニュース']);
     for (const [, id] of nav.matchAll(/aria-controls="([^"]+)"/g)) expect(top).toContain(`<div class="menu" id="${id}" hidden>`);
-    expect(js).toContain("'.nav button[aria-controls], .gnav button[aria-controls]'");
-    expect(/<div class="cta">.*?<\/div>/.exec(top)![0]).toMatch(/href="\.\.\/\?go=reservation">.*特急予約<\/a><a href="\.\.\/">.*アプリ<\/a>/);
-  });
-  it('トップのほかの全ページ: 路線・駅=路線図/駅一覧、列車=特急/各線の列車/種別と停車。閉じた状態で置く', () => {
-    for (const p of PAGES.filter((x) => x !== 'index.html')) {
-      const html = read('public', 'official', p);
-      const menus = [...html.matchAll(/<div class="menu" id="([^"]+)" hidden>(.*?)<\/div>/g)].map((m) => [m[1], [...m[2].matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map((a) => `${a[2]} ${a[1]}`)]);
-      expect(menus, p).toEqual([
-        ['menu-lines', ['路線図 lines.html', '駅一覧 lines.html#stations']],
-        ['menu-trains', ['特急 trains.html#express', '各線の列車 trains.html#local', '種別と停車 trains.html#stops']],
-      ]);
-      for (const id of ['menu-lines', 'menu-trains']) expect(html, p).toContain(`<button type="button" aria-expanded="false" aria-controls="${id}">`);
-      expect(html, p).toMatch(/<script src="site\.js\?v=[0-9a-f]{8}"><\/script>/);
-    }
+    expect(js).toContain("'.gnav button[aria-controls]'");
     expect(js).toContain("e.key === 'Escape'");
+    expect(/<div class="cta">.*?<\/div>/.exec(top)![0]).toMatch(/href="\.\.\/\?go=reservation">.*特急予約<\/a><a href="\.\.\/">.*アプリ<\/a>/);
+    const ride = /<div class="menu" id="menu-ride" hidden>(.*?)<\/div>/.exec(top)![1];
+    expect([...ride.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map((a) => `${a[2]} ${a[1]}`)).toEqual(['電車に乗るトップ ride.html', '路線図 lines.html', '駅一覧 lines.html#stations', '時刻表 ../?go=timetable', '列車の紹介 trains.html', '種別と停車駅 trains.html#stops', '運行情報 #h-status']);
+  });
+  it('全ページで同じ。違うのは、いまのページの印と、運行情報(トップはページ内、ほかはトップへ)だけ', () => {
+    const plainHeader = (h: string) => h.replace(/ aria-current="[^"]+"/g, '').replace('href="index.html#h-status"', 'href="#h-status"');
+    for (const p of PAGES) {
+      const h = headerOf(p);
+      expect(plainHeader(h), p).toBe(plainHeader(top));
+      expect(h, p).toContain(p === 'index.html' ? '<a href="#h-status">運行情報</a>' : '<a href="index.html#h-status">運行情報</a>');
+      expect(read('public', 'official', p), p).toMatch(/<script src="site\.js\?v=[0-9a-f]{8}"><\/script>/);
+    }
+  });
+  it('いまのページの仲間のメニューに、印が付く', () => {
+    const cur = (p: string) => [...headerOf(p).matchAll(/aria-current="[^"]+">([^<]+)</g)].map((m) => m[1]);
+    const group: Record<string, string[]> = { 電車に乗る: ['ride', 'lines', 'station', 'trains', 'train'], おでかけ: ['bus', 'app', 'rally'], 企業情報: ['company'], ニュース: ['news'] };
+    for (const p of PAGES) {
+      const name = Object.keys(group).find((k) => group[k].includes(p.replace('.html', '')));
+      expect(cur(p), p).toEqual(name ? [name] : []);
+    }
+  });
+  it('狭い画面でもメニューを出す(社紋の下の段)', () => {
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(rules).toMatch(/\.gnav \{ order: 1; display: flex; flex: 1 0 100%;/);
+    expect(rules).not.toMatch(/\.gnav \{[^}]*display: none/);
+  });
+  it('見出しは、どのページも左に青い棒', () => {
+    expect(css).toContain('h1.title, h2 { font-size: 24px; line-height: 1.4; border-left: 6px solid var(--blue); padding-left: 12px; margin: 32px 0 16px; }');
+  });
+});
+
+describe('電車に乗るのページ', () => {
+  const html = read('public', 'official', 'ride.html');
+  const top = read('public', 'official', 'index.html');
+  const main = /<main[\s\S]*<\/main>/.exec(html)![0];
+  const tiles = [...main.matchAll(/<a href="([^"]+)"[^>]*><svg(?:(?!<\/svg>)[\s\S])*<\/svg><span>([^<]+)<\/span><\/a>/g)].map((m) => `${m[2]} ${m[1]}`);
+
+  it('入口 → ご利用の方へ → 関連サービス → もっと知る → ニュースリリース → アプリ', () => {
+    expect([...main.matchAll(/<h[12][^>]*>([^<]+)<\/h[12]>/g)].map((m) => m[1])).toEqual(['電車に乗る', '路線から駅を探す', '電車をご利用の方へ', '関連サービス', 'もっと知る', 'ニュースリリース', '神埼線アプリ']);
+    expect(tiles).toEqual([
+      '路線図 lines.html', '時刻表 ../?go=timetable', '運行情報 index.html#h-status',
+      '特急の予約 ../?go=reservation', '列車の紹介 trains.html', '種別と停車駅 trains.html#stops', 'QR乗車券 faq.html#q-qr',
+      '神埼線アプリ app.html', '神埼バス bus.html', 'N-POINT app.html#npoint', '公式LINE https://lin.ee/TBKmXZ1',
+    ]);
+    expect(main).toContain('<img class="qr" src="img/app-qr.svg"');
+  });
+  it('路線・もっと知る・ニュースリリースは、トップと同じ中身', () => {
+    for (const re of [/<div class="lines">[\s\S]*?<\/div>/, /<div class="thumbs">[\s\S]*?<\/div>/]) expect(re.exec(html)![0]).toBe(re.exec(top)![0]);
+    const rows = (h: string) => h.match(/<li data-cat="release">.*<\/li>/g);
+    expect(rows(html)).toEqual(rows(top));
+  });
+  it('トップの「電車に乗る」から行ける', () => {
+    expect(top).toContain('<h2 id="h-ride">電車に乗る</h2><a class="more" href="ride.html">電車に乗るトップ</a>');
+  });
+});
+
+describe('よくある質問', () => {
+  const main = /<main[\s\S]*<\/main>/.exec(read('public', 'official', 'faq.html'))![0];
+  it('質問は9つ。運行情報の帯(トップ)と、下の帯(全ページ)から行ける', () => {
+    expect([...main.matchAll(/<div id="(q-[a-z]+)"><dt>/g)].map((m) => m[1])).toEqual(['q-real', 'q-book', 'q-cancel', 'q-qr', 'q-id', 'q-password', 'q-point', 'q-delivery', 'q-status']);
+    expect(read('public', 'official', 'index.html')).toContain('<a class="faq-link" href="faq.html">よくある質問</a>');
+    for (const p of PAGES) expect(read('public', 'official', p), p).toContain('<li><a href="faq.html">よくある質問</a></li>');
+  });
+  it('数字は、アプリの値と同じ', () => {
+    expect(main).toContain(`料金の${CANCEL_PENALTY_RATE}倍と手数料${CANCEL_FEE_YEN}円の違約金`);
+    const percents = RANKS.map((r) => r.percent);
+    expect(main).toContain(`支払う額の${Math.min(...percents)}〜${Math.max(...percents)}%`);
+    expect(main).toContain(`最低${RESERVATION_POINT_MIN}pt`);
   });
 });
 
@@ -333,7 +388,7 @@ describe('画面の並び', () => {
 describe('トップの大きな画像', () => {
   const top = read('public', 'official', 'index.html');
   const hero = /<section class="hero"[\s\S]*?<\/section>/.exec(top)![0];
-  const slides = [...hero.matchAll(/<li class="slide"[^>]*><a href="([^"]+)"><img class="bg" src="img\/[^"]+" alt="" aria-hidden="true"><img src="img\/([^"]+)" alt="([^"]+)" width="(\d+)" height="(\d+)"><\/a><\/li>/g)];
+  const slides = [...hero.matchAll(/<li class="slide"[^>]*><a href="([^"]+)"><img src="img\/([^"]+)" alt="([^"]+)" width="(\d+)" height="(\d+)"><\/a><\/li>/g)];
   const caps = [...hero.matchAll(/<div class="cap[^"]*"><h1>([^<]+)<\/h1><\/div>/g)];
 
   it('写真3枚: 神埼線・特急めぐり・特急すみかぜ。押すと、それぞれの紹介へ。期限のある告知は、ここに置かない', () => {
@@ -364,14 +419,23 @@ describe('トップの大きな画像', () => {
     expect(hero.match(/<div class="cap on">/g)).toHaveLength(1);
     expect(hero).toContain('<div class="btns"><a href="../?go=timetable">時刻表</a><a href="../?go=reservation">特急を予約する</a></div>');
   });
-  it('写真は切らずに全体を出す。枠の余りには同じ写真をぼかして敷く。見出しは写真の下', () => {
+  it('写真は横いっぱいで下揃え。ぼかしの下敷きは無い。見出しは写真の下', () => {
     expect(css).toMatch(/\.view \{[^}]*overflow: hidden; aspect-ratio: 4 \/ 3; max-height: 560px;/);
-    expect(css).toContain('  .view { aspect-ratio: auto; height: 560px; }');
-    expect(css).toMatch(/\.slide img \{[^}]*object-fit: contain;/);
+    expect(css).toContain('  .view { aspect-ratio: 16 / 9; max-height: max(640px, 40vw); }');
+    expect(css).toContain('.slide img { object-fit: cover; object-position: 50% 100%; }');
     expect(css).not.toMatch(/\.hero-cap[^{]*\{[^}]*position: absolute/);
-    const pairs = [...hero.matchAll(/<img class="bg" src="([^"]+)"[^>]*><img src="([^"]+)"/g)];
-    expect(pairs).toHaveLength(3);
-    for (const [, bg, main] of pairs) expect(bg).toBe(main);
+    expect(hero).not.toContain('class="bg"');
+  });
+  it('先頭車と足回りは、どの幅でも欠けない(下揃えなので、切れるのは上だけ)', () => {
+    // 写真の元の大きさと、先頭車の上端(元の画素)
+    const photos = [['kanzaki-line.jpg', 1195, 896, 440], ['meguri.jpg', 1195, 896, 560], ['sumikaze-photo.jpg', 1344, 756, 295]] as const;
+    for (const w of [375, 768, 950, 1440, 2000, 2560]) {
+      const h = w < 768 ? Math.min((w * 3) / 4, 560) : Math.min((w * 9) / 16, Math.max(640, w * 0.4));
+      for (const [name, pw, ph, front] of photos) {
+        const scale = Math.max(w / pw, h / ph);
+        expect(ph - h / scale, `${name} ${w}px`).toBeLessThanOrEqual(front);
+      }
+    }
   });
   it('バナーと写真の枠: 絵の文字と車両が切れない比率', () => {
     expect(css).toContain('.ban img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }');
@@ -500,7 +564,7 @@ describe('神埼線アプリの紹介ページ', () => {
     const used = srcsOf(main);
     expect(used).toHaveLength(9); // 最初の画面1・大きな機能1・6つ・QR
     expect(new Set(used).size).toBe(used.length);
-    const others = new Set(PAGES.filter((p) => !['app.html', 'index.html'].includes(p)).flatMap((p) => srcsOf(read('public', 'official', p))));
+    const others = new Set(PAGES.filter((p) => !['app.html', 'index.html', 'ride.html'].includes(p)).flatMap((p) => srcsOf(read('public', 'official', p))));
     for (const src of used) expect(others.has(src), src).toBe(false);
   });
   it('紹介ページ: 写真の枠の高さは決め打ち。画面の外の場所を読みに行かない(アイコンは相対の場所)', () => {
@@ -884,36 +948,5 @@ describe('特急すみかぜの写真: 「電車に乗る」の枠だけ CG風�
   });
   it('トップの特急のカードも、16:9 の枠で切らない', () => {
     expect(css).toContain('.tc img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }');
-  });
-});
-
-describe('上の帯: 路線・駅と列車は、文字と矢印=開くボタン・まわりの余白=そのページへのリンク', () => {
-  const tab = (html: string, label: string) => new RegExp(`<div class="tab"><a class="hit" href="([^"]+)"( aria-current="true")? aria-label="${label}のページへ"></a><button type="button" aria-expanded="false" aria-controls="([^"]+)">${label}</button></div>`).exec(html);
-  it('トップのほかの全ページで、同じ形。リンク(余白)が先、ボタン(文字と矢印)があと。リンクの名前は「…のページへ」、ボタンは、文字のまま', () => {
-    for (const p of PAGES.filter((x) => x !== 'index.html')) {
-      const html = read('public', 'official', p);
-      const lines = tab(html, '路線・駅');
-      const trains = tab(html, '列車');
-      expect(lines && [lines[1], lines[3]], p).toEqual(['lines.html', 'menu-lines']);
-      expect(trains && [trains[1], trains[3]], p).toEqual(['trains.html', 'menu-trains']);
-      const nav = html.match(/<nav class="nav">.*<\/nav>/)![0];
-      expect(nav.match(/<div class="tab">/g), p).toHaveLength(2);
-      expect(nav, p).not.toMatch(/<button[^>]*>[^<]*<a|<a[^>]*>[^<]*<button/); // ボタンの中にリンク(リンクの中にボタン)を入れない
-    }
-  });
-  it('いまのページの印は、余白のリンクに付く(路線・駅=路線図・駅、列車=列車の一覧・列車ページ)', () => {
-    const cur = (p: string) => ['路線・駅', '列車'].filter((l) => tab(read('public', 'official', p), l)?.[2]);
-    for (const p of PAGES) expect(cur(p), p).toEqual(p === 'lines.html' || p === 'station.html' ? ['路線・駅'] : p === 'trains.html' || p === 'train.html' ? ['列車'] : []);
-  });
-  it('リンクは枠いっぱい(後ろ)・ボタンは手前で文字と矢印のまわりだけ。開いているときの灰色と矢印の向きは、今のまま。名前の付け替えはしない', () => {
-    expect(css).toContain('.nav > .tab { position: relative; padding: 0; }');
-    expect(css).toContain('.tab > .hit { position: absolute; inset: 0; }');
-    expect(css).toContain('.tab > button { position: relative; z-index: 1; display: flex; align-items: center; gap: 6px; padding: 2px 6px;');
-    expect(css).toContain('.nav > .tab:has(> button[aria-expanded="true"]) { background: #eef1f6; }');
-    expect(css).toContain('.tab > button[aria-expanded="true"]::after { transform: translateY(1px) rotate(225deg); }');
-    // いまのページの印がある枠は、開いていても、紺色のまま(灰色の地に白い文字にならない)。同じ強さなら後ろの指定が勝つので、順番も確かめる
-    expect(css).toContain('.nav > .tab:has(> a[aria-current]) { background: var(--navy); color: #fff; }');
-    expect(css.indexOf('.nav > .tab:has(> a[aria-current])')).toBeGreaterThan(css.indexOf('.nav > .tab:has(> button[aria-expanded="true"])'));
-    expect(js).not.toContain('labelOf');
   });
 });

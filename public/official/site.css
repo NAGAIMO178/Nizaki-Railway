@@ -11,40 +11,40 @@ a:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 [tabindex="-1"]:focus { outline: none; } /* ページ内の移動で、移った先に枠を出さない(site.js の setupJump) */
 img { display: block; max-width: 100%; height: auto; } /* height: auto が無いと、img の height の指定が勝って、写真が縦長になる */
 ul { list-style: none; }
-.wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
 
-/* 上の帯(白。社紋) */
-.top > .wrap { padding: 0; }
-.top .brand { display: block; padding: 12px 16px; }
-.top .brand img { height: 60px; width: auto; }
-.nav { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); border-bottom: 3px solid var(--navy); }
-.nav > * { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 4px; font: inherit; font-size: 13px; font-weight: 700; color: inherit; background: #fff; border: 0; -webkit-appearance: none; appearance: none; cursor: pointer; }
-.nav > * + * { border-left: 1px solid var(--line); }
-.nav > .tab:has(> button[aria-expanded="true"]) { background: #eef1f6; }
-.nav > [aria-current], .nav > .tab:has(> a[aria-current]) { background: var(--navy); color: #fff; }
-/* 路線・駅と列車: 文字と矢印は、下に一覧を開くボタン。その外の余白は、そのページへ移るリンク(.hit が枠いっぱいに広がり、ボタンはその手前) */
-.nav > .tab { position: relative; padding: 0; }
-.tab > .hit { position: absolute; inset: 0; }
-.tab > button { position: relative; z-index: 1; display: flex; align-items: center; gap: 6px; padding: 2px 6px; font: inherit; color: inherit; background: none; border: 0; -webkit-appearance: none; appearance: none; cursor: pointer; }
-.tab > button::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
-.tab > button[aria-expanded="true"]::after { transform: translateY(1px) rotate(225deg); }
-.tab > a:focus-visible, .tab > button:focus-visible, .nav > a:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+/* 上の帯(白。社紋)は、全ページ同じ: 社紋・メニュー・特急予約・アプリ。狭い画面では、メニューは社紋の下の段 */
+.gtop { border-bottom: 3px solid var(--blue); }
+.gtop .bar { display: flex; flex-wrap: wrap; align-items: stretch; justify-content: space-between; max-width: 1120px; margin: 0 auto; }
+.gtop .brand { display: flex; align-items: center; padding: 6px 0 6px 16px; }
+.gtop .brand img { height: 42px; width: auto; }
+.gnav { order: 1; display: flex; flex: 1 0 100%; justify-content: space-between; padding: 0 8px; border-top: 1px solid var(--line); font-size: min(12px, 3.1vw); font-weight: 700; } /* 幅 320px でも、5つが1段に入る大きさ */
+.gnav > * { display: flex; align-items: center; gap: 2px; min-height: 40px; white-space: nowrap; font: inherit; color: inherit; background: none; border: 0; border-bottom: 3px solid transparent; border-top: 3px solid transparent; padding: 0; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.gnav > [aria-current] { color: var(--blue); border-bottom-color: var(--blue); } /* いまのページの仲間 */
+.gnav button::after { content: "▾"; color: var(--blue); font-size: 10px; }
+.gnav button[aria-expanded="true"]::after { content: "▴"; }
+.gnav > :focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.cta { display: flex; }
+.cta a { display: flex; flex-direction: column; justify-content: center; align-items: center; width: 72px; min-height: 60px; color: #fff; font-weight: 700; font-size: 12px; background: var(--navy); }
+.cta a + a { background: #5b21b6; }
+.cta svg, .home .grid svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.cta svg { width: 22px; height: 22px; margin-bottom: 3px; }
 /* 開いた一覧: 下の中身を押し下げて、同じ地面に出す(浮かせない) */
-.menu { border-bottom: 3px solid var(--navy); }
+.menu { border-top: 1px solid var(--line); }
 .menu a { display: flex; justify-content: space-between; gap: 8px; padding: 13px 0; font-size: 14px; font-weight: 700; border-bottom: 1px solid var(--line); }
 .menu li:last-child a { border-bottom: 0; }
 .menu a::after { content: "›"; color: var(--blue); }
 
-/* トップの大きな画像: 写真が数秒ごとに横へ切り替わる。写真は切らずに全体を出し、枠の余りには同じ写真をぼかして敷く。見出しとボタンは写真の下 */
+/* トップの大きな画像: 写真が数秒ごとに横へ切り替わる。横いっぱいで下揃え(切れるのは、上の空や建物の側)。見出しとボタンは写真の下 */
 .view { position: relative; overflow: hidden; aspect-ratio: 4 / 3; max-height: 560px; width: 100%; background: #eef1f6; }
 .view { touch-action: pan-y; user-select: none; -webkit-user-select: none; } /* 指で左右になぞれる(縦のスクロールはそのまま)。なぞって、画像を選んだり持ち上げたりしない */
 .view a, .view img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .track { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 .slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform: translateX(100%); transition: transform .5s ease; }
 .slide:first-child { transform: none; } /* 動かない環境では、1枚目だけが見える */
-.slide a { display: block; position: relative; width: 100%; height: 100%; overflow: hidden; }
-.slide img { display: block; position: relative; width: 100%; height: 100%; object-fit: contain; }
-.slide img.bg { position: absolute; top: -40px; left: -40px; width: calc(100% + 80px); height: calc(100% + 80px); max-width: none; object-fit: cover; filter: blur(24px) brightness(.85); }
+.slide a, .slide img { display: block; width: 100%; height: 100%; }
+.slide img { object-fit: cover; object-position: 50% 100%; }
+.slide img[src="img/sumikaze-photo.jpg"] { object-position: 55% 100%; } /* 16:9 の写真。4:3 の枠(スマホ)でも、列車の先頭から後ろまで入る位置 */
 .hero-cap .wrap { display: grid; gap: 10px 16px; padding-top: 14px; }
 /* 見出しを同じ場所に重ね、いちばん高いものに合わせる(切り替えても、下の内容が動かない) */
 .caps { display: grid; }
@@ -63,7 +63,8 @@ ul { list-style: none; }
 .dots button[aria-current="true"]::before { background: var(--blue); }
 .pager button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 
-h2 { font-size: 18px; padding: 32px 0 10px; border-bottom: 2px solid var(--navy); }
+/* 見出し: どのページも、左に青い棒 */
+h1.title, h2 { font-size: 24px; line-height: 1.4; border-left: 6px solid var(--blue); padding-left: 12px; margin: 32px 0 16px; }
 h3 { font-size: 17px; }
 
 /* 運行情報 */
@@ -100,8 +101,8 @@ h3 { font-size: 17px; }
 /* 神埼線アプリの紹介ページ(app.html): 最初の画面 → アプリとは → 機能 → N-POINT → 開く。写真の枠は高さを決めて、上から見せる */
 .appintro .soft { background: #f4f5f7; }
 .appintro .sec { padding: 56px 0; }
-.appintro .eyebrow { text-align: center; font-size: 12px; font-weight: 700; color: var(--blue); letter-spacing: .12em; }
-.appintro .sec > .wrap > h2 { text-align: center; border: 0; padding: 4px 0 28px; font-size: 22px; line-height: 1.5; }
+.appintro .eyebrow { text-align: left; padding-left: 18px; font-size: 12px; font-weight: 700; color: var(--blue); letter-spacing: .12em; }
+.appintro .sec > .wrap > h2 { text-align: left; margin: 4px 0 28px; }
 .appintro .shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: #fff; }
 .appintro .ahero { padding: 40px 0 0; }
 .appintro .ahero .wrap { display: grid; gap: 28px; }
@@ -167,8 +168,8 @@ footer p { text-align: center; opacity: .75; padding-bottom: 18px; }
   .mq .veil { display: flex; position: absolute; inset: 0; align-items: center; justify-content: center; background: rgba(0,0,0,.6); color: #fff; font-weight: 700; font-size: 18px; opacity: 0; }
   .mq a:hover .veil, .mq a:focus-visible .veil { opacity: 1; }
 }
-h1.title { text-align: center; font-size: 26px; padding: 36px 0 8px; }
-h2.group { font-size: 19px; border-bottom: 2px solid var(--navy); padding-bottom: 8px; margin: 36px 0 16px; }
+h1.title { font-size: 28px; }
+h2.group { font-size: 20px; margin-top: 36px; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 16px; }
 .tiles a { display: block; }
 .tiles span.mcap { display: block; padding-top: 8px; font-weight: 700; font-size: 14px; }
@@ -214,7 +215,7 @@ h2.group { font-size: 19px; border-bottom: 2px solid var(--navy); padding-bottom
 .map a:focus-visible text { fill: var(--blue); text-decoration: underline; }
 
 /* 駅のページ */
-.station-name { font-size: 26px; border: 0; padding-bottom: 4px; }
+.station-name { font-size: 26px; margin-bottom: 8px; }
 .numbers { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 8px; }
 .numbers li { border: 3px solid var(--c); padding: 0 8px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .neighbors { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -257,10 +258,17 @@ h3.sub { font-size: 14px; padding-top: 16px; }
 
 /* スタンプラリーのページ(画像・題名・内容の表・戻り道) */
 .rally img { display: block; width: 100%; aspect-ratio: 16 / 9; margin-top: 16px; }
-.rally .kicker { margin-top: 14px; padding-left: 10px; border-left: 4px solid var(--blue); font-size: 12px; font-weight: 700; color: var(--sub); }
-.rally h1 { margin-top: 4px; font-size: 22px; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; letter-spacing: .04em; line-height: 1.5; }
+.rally .kicker { margin-top: 14px; padding-left: 18px; font-size: 12px; font-weight: 700; color: var(--sub); }
+.rally h1 { margin-top: 4px; font-size: 22px; line-height: 1.5; border-left: 6px solid var(--blue); padding-left: 12px; }
 .rally .rows { margin-top: 32px; }
 .rally p:not(.kicker) { padding-top: 12px; }
+
+/* よくある質問 */
+.faq > div { border-bottom: 1px solid var(--line); padding: 18px 0; }
+.faq dt { font-weight: 700; color: var(--navy); }
+.faq dd { padding-top: 8px; font-size: 14px; }
+.faq .to { padding-top: 8px; font-weight: 700; }
+.faq .to a { color: var(--blue); }
 
 /* 会社情報 */
 .facts { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -271,22 +279,19 @@ h3.sub { font-size: 14px; padding-top: 16px; }
 
 @media (min-width: 768px) {
   body { font-size: 16px; }
-  .top > .wrap { display: flex; justify-content: space-between; align-items: stretch; }
-  .top { border-bottom: 3px solid var(--navy); }
-  .top .brand { padding: 14px 0; }
-  .top .brand img { height: 76px; }
-  .nav { display: flex; border: 0; }
-  .nav > * { padding: 0 26px; font-size: 15px; }
-  .nav > :last-child { border-right: 1px solid var(--line); }
-  .nav > :first-child { border-left: 1px solid var(--line); }
-  .nav > .tab { padding: 0 20px; }
-  .menu { border-bottom: 0; border-top: 1px solid var(--line); }
-  .menu ul { display: flex; justify-content: flex-end; gap: 0 40px; }
+  .gtop .bar { flex-wrap: nowrap; gap: 14px; padding-left: 16px; }
+  .gtop .brand { padding-left: 0; }
+  .gtop .brand img { height: 54px; }
+  .gnav { order: 0; flex: 1; justify-content: flex-start; gap: 14px; padding: 0; border-top: 0; font-size: 14px; }
+  .gnav > * { gap: 4px; }
+  .cta a { width: 96px; }
+  .menu ul { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 32px; }
   .menu a { gap: 12px; border-bottom: 0; }
   .rally h1 { font-size: 30px; }
+  .stbar .faq-link { flex-basis: auto; border-left: 1px solid rgba(255,255,255,.35); padding-left: 12px; }
   .status b { font-size: 13px; }
   .status i { font-size: 30px; }
-  .view { aspect-ratio: auto; height: 560px; }
+  .view { aspect-ratio: 16 / 9; max-height: max(640px, 40vw); }
   .hero-cap .wrap { grid-template-columns: 1fr auto; align-items: center; }
   footer .fnav { grid-template-columns: repeat(5, 1fr); }
   .appintro .ahero { padding-top: 56px; }
@@ -321,24 +326,9 @@ h3.sub { font-size: 14px; padding-top: 16px; }
 .policy .b { font-weight: 700; }
 .policy a { color: var(--blue); text-decoration: underline; overflow-wrap: anywhere; }
 
-/* ここから、トップ(body.home)。承認されたモックの形(角丸・影・グラデーションを使う) */
-.home .wrap { max-width: 1120px; }
-.home h2 { font-size: 24px; padding: 0; border: 0; }
-.gtop { border-bottom: 3px solid var(--blue); }
-.gtop .bar { display: flex; align-items: stretch; justify-content: space-between; gap: 18px; max-width: 1120px; margin: 0 auto; padding-left: 16px; }
-.gtop .brand { display: flex; align-items: center; padding: 6px 0; }
-.gtop .brand img { height: 42px; width: auto; }
-.gnav { display: none; flex: 1; gap: 22px; font-size: 14px; font-weight: 700; }
-.gnav > * { display: flex; align-items: center; gap: 4px; font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-appearance: none; appearance: none; }
-.gnav button::after { content: "▾"; color: var(--blue); font-size: 10px; }
-.gnav button[aria-expanded="true"]::after { content: "▴"; }
-.gnav > :focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
-.cta { display: flex; }
-.cta a { display: flex; flex-direction: column; justify-content: center; align-items: center; width: 72px; min-height: 60px; color: #fff; font-weight: 700; font-size: 12px; background: var(--navy); }
-.cta a + a { background: #5b21b6; }
-.cta svg, .home .grid svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.cta svg { width: 22px; height: 22px; margin-bottom: 3px; }
-.gtop .menu { border-bottom: 0; border-top: 1px solid var(--line); }
+/* ここから、トップと「電車に乗る」(body.home)。承認されたモックの形(角丸・影・グラデーションを使う) */
+.home h2 { font-size: 24px; margin: 0; padding: 0; border: 0; }
+.home h1.title { margin-top: 0; }
 
 .stbar { background: var(--navy); color: #fff; font-size: 13px; }
 .stbar .wrap { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding-top: 9px; padding-bottom: 9px; }
@@ -347,6 +337,8 @@ h3.sub { font-size: 14px; padding-top: 16px; }
 .sdot.ok { background: #3ddc84; }
 .sdot.warn { background: #f5b942; }
 .sdot.stop { background: #ff5a7a; }
+.faq-link { font-size: 12px; flex-basis: 100%; text-align: right; } /* 狭い画面は、帯の2段目の右 */
+.faq-link::after { content: " ›"; }
 .stbar button { margin-left: auto; font: inherit; font-size: 12px; color: #fff; background: none; border: 0; cursor: pointer; }
 .stbar button::after { content: " ›"; }
 .stbar button[aria-expanded="true"]::after { content: " ▴"; }
@@ -367,6 +359,8 @@ h3.sub { font-size: 14px; padding-top: 16px; }
 .home section.alt { background: #f4f5f7; }
 .h { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-left: 6px solid var(--blue); padding-left: 12px; margin-bottom: 16px; }
 .more { flex: none; font-size: 12px; border: 1px solid var(--blue); color: var(--blue); border-radius: 16px; padding: 4px 16px; background: #fff; }
+.home .grid.three { grid-template-columns: repeat(3, 1fr); }
+.h.sub { margin-top: 28px; }
 .ride { display: grid; gap: 14px; }
 .ride > img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; align-self: center; border-radius: 10px; }
 .home .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -398,10 +392,10 @@ h3.sub { font-size: 14px; padding-top: 16px; }
 .apps .sc { width: 130px; border-radius: 14px; border: 5px solid var(--ink); }
 .apps .qr { width: 110px; }
 .home main > section.intro { padding: 24px 0; font-size: 12px; color: var(--sub); border-top: 1px solid var(--line); }
+@media (min-width: 960px) {
+  .gnav { gap: 22px; }
+}
 @media (min-width: 768px) {
-  .gtop .brand img { height: 54px; }
-  .gnav { display: flex; }
-  .cta a { width: 96px; }
   .ban { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .ban a { min-height: 110px; }
   .ride { grid-template-columns: 2fr 3fr; }

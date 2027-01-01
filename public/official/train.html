@@ -8,17 +8,20 @@
 <title>列車の紹介 | 神埼鉄道グループ</title>
 <link rel="icon" type="image/png" href="../icon.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
-<link rel="stylesheet" href="site.css?v=03d79949">
+<link rel="stylesheet" href="site.css?v=f2ffa142">
 <script src="../analytics.js"></script>
 </head>
 <body>
-<header class="top">
-  <div class="wrap">
+<header class="gtop">
+  <div class="bar">
     <a class="brand" href="index.html"><img src="img/shamon.png" alt="神埼鉄道グループ" width="600" height="301"></a>
-    <nav class="nav"><div class="tab"><a class="hit" href="lines.html" aria-label="路線・駅のページへ"></a><button type="button" aria-expanded="false" aria-controls="menu-lines">路線・駅</button></div><div class="tab"><a class="hit" href="trains.html" aria-current="true" aria-label="列車のページへ"></a><button type="button" aria-expanded="false" aria-controls="menu-trains">列車</button></div><a href="company.html">会社情報</a></nav>
+    <nav class="gnav" aria-label="サイト内の移動"><button type="button" aria-expanded="false" aria-controls="menu-ride" aria-current="true">電車に乗る</button><button type="button" aria-expanded="false" aria-controls="menu-express">特急・指定席</button><button type="button" aria-expanded="false" aria-controls="menu-go">おでかけ</button><button type="button" aria-expanded="false" aria-controls="menu-corp">企業情報</button><a href="news.html">ニュース</a></nav>
+    <div class="cta"><a href="../?go=reservation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v4a2 2 0 000 4v3H3v-3a2 2 0 000-4z"/><path d="M14 7v11"/></svg>特急予約</a><a href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>アプリ</a></div>
   </div>
-  <div class="menu" id="menu-lines" hidden><ul class="wrap"><li><a href="lines.html">路線図</a></li><li><a href="lines.html#stations">駅一覧</a></li></ul></div>
-  <div class="menu" id="menu-trains" hidden><ul class="wrap"><li><a href="trains.html#express">特急</a></li><li><a href="trains.html#local">各線の列車</a></li><li><a href="trains.html#stops">種別と停車</a></li></ul></div>
+  <div class="menu" id="menu-ride" hidden><ul class="wrap"><li><a href="ride.html">電車に乗るトップ</a></li><li><a href="lines.html">路線図</a></li><li><a href="lines.html#stations">駅一覧</a></li><li><a href="../?go=timetable">時刻表</a></li><li><a href="trains.html">列車の紹介</a></li><li><a href="trains.html#stops">種別と停車駅</a></li><li><a href="index.html#h-status">運行情報</a></li></ul></div>
+  <div class="menu" id="menu-express" hidden><ul class="wrap"><li><a href="trains.html#express">特急の一覧</a></li><li><a href="../?go=reservation">特急券の予約</a></li></ul></div>
+  <div class="menu" id="menu-go" hidden><ul class="wrap"><li><a href="bus.html">神埼バス</a></li><li><a href="app.html">神埼線アプリ</a></li><li data-until="2027-01-02T00:00:00+09:00"><a href="rally.html">デジタルスタンプラリー</a></li></ul></div>
+  <div class="menu" id="menu-corp" hidden><ul class="wrap"><li><a href="company.html#h-company">会社概要</a></li><li><a href="company.html#h-km">路線と営業キロ</a></li></ul></div>
 </header>
 <main class="wrap">
   <div id="train"></div>
@@ -26,7 +29,7 @@
 <footer>
   <div class="wrap">
     <ul class="fnav">
-      <li><a href="lines.html">電車に乗る</a></li>
+      <li><a href="ride.html">電車に乗る</a></li>
       <li><a href="trains.html#express">特急・指定席</a></li>
       <li><a href="index.html#events">おでかけ</a></li>
       <li><a href="bus.html">神埼バス</a></li>
@@ -41,11 +44,12 @@
       <li><a href="index.html">トップ</a></li>
       <li><a href="../">神埼線アプリ</a></li>
       <li><a href="https://lin.ee/TBKmXZ1" target="_blank" rel="noopener noreferrer">公式LINE</a></li>
+      <li><a href="faq.html">よくある質問</a></li>
       <li><a href="privacy.html">プライバシーポリシー</a></li>
     </ul>
     <p>© 神埼鉄道グループ　神埼鉄道は架空の鉄道です</p>
   </div>
 </footer>
-<script src="site.js?v=09ff5c55"></script>
+<script src="site.js?v=946ead43"></script>
 </body>
 </html>
