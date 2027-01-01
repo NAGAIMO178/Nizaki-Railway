@@ -7,6 +7,7 @@ import type { ReservationPreset } from './ReservationTab';
 import { LocationStationDetailCard, LocationStationInfo } from './LocationStationDetailCard';
 import { sendLocalPushNotification } from '../utils/pushNotification';
 import { isPushEnabled } from '../utils/notifySettings';
+import { getDelayNotifyMinutes } from '../utils/delayNotifySettings';
 import { disruptionManager } from '../utils/disruptionManager';
 import { useDragToDismiss } from '../utils/useDragToDismiss';
 import { isLaunched } from '../utils/launch';
@@ -302,7 +303,7 @@ export const TrainLocationTab: React.FC<TrainLocationTabProps> = ({ onOpenReserv
     if (nowTime - lastNotificationTimeRef.current < 3600000) return;
 
     for (const train of liveTrains) {
-      if (train.delayMinutes > 0) {
+      if (train.delayMinutes >= getDelayNotifyMinutes()) {
         // 同一列車ID (train.id) では全走行を通して1回のみ通知
         if (!notifiedTrainIdsRef.current.has(train.id)) {
           notifiedTrainIdsRef.current.add(train.id);
