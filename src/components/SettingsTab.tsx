@@ -42,7 +42,7 @@ import { formatSeats } from '../utils/seatUtils';
 // 管理者の画面は大きいので、開くときに読み込む
 const AdminConsoleModal = lazy(() => import('./AdminConsoleModal').then((m) => ({ default: m.AdminConsoleModal })));
 import { usePushEnabled } from '../utils/notifySettings';
-import { useDelayNotifyMode, useDelayNotifyLines, DELAY_NOTIFY_LINES, DelayNotifyMode } from '../utils/delayNotifySettings';
+import { useDelayNotifyMode, useDelayNotifyLines, useDelayNotifyMinutes, DELAY_NOTIFY_LINES, DELAY_NOTIFY_MINUTES, DelayNotifyMode } from '../utils/delayNotifySettings';
 
 interface SettingsTabProps {
   nPointBalance: number;
@@ -76,6 +76,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   // 遅れの知らせ(NIZAKI 2.0。公開後だけ出す)
   const [delayMode, setDelayMode] = useDelayNotifyMode();
   const [delayLines, setDelayLines] = useDelayNotifyLines();
+  const [delayMinutes, setDelayMinutes] = useDelayNotifyMinutes();
   const showDelaySetting = isLaunched();
 
   // 4. Admin Console Modal State
@@ -393,6 +394,24 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       </button>
                     );
                   })}
+                </div>
+              )}
+              {delayMode !== 'off' && (
+                <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#E6E2EE]" role="radiogroup" aria-label="何分以上の遅れを知らせるか">
+                  {DELAY_NOTIFY_MINUTES.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      role="radio"
+                      aria-checked={delayMinutes === m}
+                      onClick={() => setDelayMinutes(m)}
+                      className={`py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        delayMinutes === m ? 'bg-white text-[#5B21B6] shadow-xs' : 'text-[#6B6380] hover:text-[#221C35]'
+                      }`}
+                    >
+                      {m}分以上
+                    </button>
+                  ))}
                 </div>
               )}
               <p className="text-[10px] text-[#857D99] leading-relaxed">

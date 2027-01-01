@@ -1,5 +1,6 @@
 // 遅れの見張り(NIZAKI 2.0。公開後だけ働く)。
 // 列車位置タブを開いていなくても、アプリを開いていれば、全路線・両方面の列車の遅れを見張って、知らせる。
+//  - 知らせるのは、設定の分数以上の遅れだけ(届かない遅れは、知らせ済みにもしない。あとで増えたら知らせる)。
 //  - 同じ列車は、同じ遅れ分数なら、同じ日に1回だけ知らせる(再読み込みしても、重ねて知らせない)。遅れの分数が変われば、知らせ直す。
 //  - 路線・種別・行き先・遅れ分数が同じ列車は、1本にまとめて知らせる(文面が同じ知らせを、重ねて出さない)。決まりは delayNotifyPlan.ts。
 //  - 路線ごとに、続けて知らせない時間(クールダウン)を置く。
@@ -8,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { safeStorage } from './safeStorage';
 import { computeLiveTrains, getCachedLineData, loadLineData } from './diaTimetable';
-import { DelayNotifyMode } from './delayNotifySettings';
+import { DelayNotifyMode, getDelayNotifyMinutes } from './delayNotifySettings';
 import { getNotificationPermissionState, sendLocalPushNotification } from './pushNotification';
 import { isPushEnabled } from './notifySettings';
 import { withTk } from './tkLine';
@@ -17,7 +18,6 @@ import { filterByLines, markNotified, NotifiedState, NotifyCandidate, planNotifi
 
 const SCAN_INTERVAL_MS = 30 * 1000;
 const NOTICE_SHOW_MS = 20 * 1000; // 画面の帯を出しておく時間
-const MIN_DELAY_MIN = 1; // これ以上の遅れを知らせる(分)
 const SUSPENDED_DELAY = 99; // 運転見合わせの印(列車位置と同じ)
 const STORAGE_KEY = 'nizaki_delay_notified';
 
@@ -127,12 +127,13 @@ export function useDelayWatcher(opts: {
 
       // いま遅れている列車を、全路線・両方面から集める
       const delayed: DelayedTrain[] = [];
+      const minDelay = getDelayNotifyMinutes();
       for (const line of LINES) {
         const data = getCachedLineData(line.code);
         if (!data) continue;
         for (const direction of [1, 2] as const) {
           for (const t of computeLiveTrains(data, line.id, direction, nowMs)) {
-            if (t.delayMinutes < MIN_DELAY_MIN || t.delayMinutes >= SUSPENDED_DELAY) continue;
+            if (t.delayMinutes < minDelay || t.delayMinutes >= SUSPENDED_DELAY) continue;
             delayed.push({
               key: `${day}|${t.id}|${t.delayMinutes}`,
               contentKey: `${line.id}|${t.trainType}|${t.destination}|${t.delayMinutes}`,

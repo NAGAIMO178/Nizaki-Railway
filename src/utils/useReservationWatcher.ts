@@ -1,6 +1,6 @@
 // 予約の見守り(NIZAKI 2.0。公開後だけ働く)。ご予約の特急について、アプリを開いているあいだ、次を知らせる。
 //  - 発車のリマインド: 発車の30分前と10分前(遅れていれば、遅れた発車の時刻を基準にする)。
-//  - 列車の遅れ: 予約した特急が遅れているとき、1回だけ。
+//  - 列車の遅れ: 予約した特急が、設定の分数(delayNotifySettings.ts)以上遅れているとき、1回だけ。
 //  - お届け完了: デリバリーを注文していれば、乗車駅の発車の5分後(遅れていれば、その分あと)。注文の状態も進める。
 //  - 同じ予約の同じ知らせは、1回だけ(再読み込みしても重ねない)。アプリを閉じているあいだは、知らせられない。
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -10,6 +10,7 @@ import { departurePlatform, platformLabel } from './platform';
 import { findNewYearTrain, isNewYearTrain, newYearTimeMs } from './newYearTrain';
 import { getNotificationPermissionState, sendLocalPushNotification } from './pushNotification';
 import { isPushEnabled } from './notifySettings';
+import { getDelayNotifyMinutes } from './delayNotifySettings';
 import { formatSeats, shortTrainName } from './seatUtils';
 
 const SCAN_INTERVAL_MS = 30 * 1000;
@@ -236,7 +237,7 @@ export function useReservationWatcher(opts: {
             }
 
             // 列車の遅れ(到着までのあいだに、1回)
-            if (delayMin >= 1 && now < arrMs && !notified.has('delay')) {
+            if (delayMin >= getDelayNotifyMinutes() && now < arrMs && !notified.has('delay')) {
               mark('delay');
               notify('【列車の遅れ】', `ご予約の${r.trainName}は、約${delayMin}分遅れています。${r.boarding}駅の発車は${hhmm(depMs)}の見込みです。`, tag('delay'));
             }

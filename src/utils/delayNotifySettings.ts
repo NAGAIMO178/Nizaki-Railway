@@ -2,6 +2,7 @@
 //   all   … すべての路線・方面の遅れ(初期設定)
 //   lines … 選んだ路線の遅れだけ
 //   off   … 知らせない
+// 知らせるのは、選んだ分数(1・5・10・15分)以上の遅れだけ。初期設定は5分。運転見合わせ・運休の知らせには、かからない。
 // 以前の「マイ駅だけ」('mystation')を保存していた端末は、「すべて」に読み替える。
 import { useEffect, useState } from 'react';
 import { safeStorage } from './safeStorage';
@@ -22,7 +23,13 @@ export const DELAY_NOTIFY_LINES: { id: string; name: string; color: string }[] =
 );
 const LINE_IDS: string[] = DELAY_NOTIFY_LINES.map((l) => l.id);
 
+// 何分以上の遅れを知らせるか
+export const DELAY_NOTIFY_MINUTES = [1, 5, 10, 15] as const;
+export type DelayNotifyMinutes = (typeof DELAY_NOTIFY_MINUTES)[number];
+export const DEFAULT_DELAY_NOTIFY_MINUTES: DelayNotifyMinutes = 5;
+
 const KEY = 'nizaki_delay_notify_mode';
+const MINUTES_KEY = 'nizaki_delay_notify_minutes';
 const LINES_KEY = 'nizaki_delay_notify_lines';
 const EVENT = 'nizaki-delay-notify-mode';
 
@@ -40,6 +47,9 @@ export const parseDelayNotifyLines = (raw: string | null): string[] => {
   return [...LINE_IDS];
 };
 
+// 分数の保存値。保存が無い・選択肢に無い値は、初期設定
+export const parseDelayNotifyMinutes = (v: string | null): DelayNotifyMinutes => DELAY_NOTIFY_MINUTES.find((m) => String(m) === v) ?? DEFAULT_DELAY_NOTIFY_MINUTES;
+
 export const getDelayNotifyMode = (): DelayNotifyMode => {
   try {
     return parseDelayNotifyMode(safeStorage.getItem(KEY));
@@ -56,12 +66,21 @@ export const getDelayNotifyLines = (): string[] => {
   }
 };
 
+export const getDelayNotifyMinutes = (): DelayNotifyMinutes => {
+  try {
+    return parseDelayNotifyMinutes(safeStorage.getItem(MINUTES_KEY));
+  } catch {
+    return DEFAULT_DELAY_NOTIFY_MINUTES;
+  }
+};
+
 interface Detail {
   mode: DelayNotifyMode;
   lines: string[];
+  minutes: DelayNotifyMinutes;
 }
 
-const announce = () => window.dispatchEvent(new CustomEvent<Detail>(EVENT, { detail: { mode: getDelayNotifyMode(), lines: getDelayNotifyLines() } }));
+const announce = () => window.dispatchEvent(new CustomEvent<Detail>(EVENT, { detail: { mode: getDelayNotifyMode(), lines: getDelayNotifyLines(), minutes: getDelayNotifyMinutes() } }));
 
 export const setDelayNotifyMode = (mode: DelayNotifyMode) => {
   try {
@@ -75,6 +94,15 @@ export const setDelayNotifyMode = (mode: DelayNotifyMode) => {
 export const setDelayNotifyLines = (lines: string[]) => {
   try {
     safeStorage.setItem(LINES_KEY, JSON.stringify(LINE_IDS.filter((id) => lines.includes(id))));
+  } catch {
+    // 同上
+  }
+  announce();
+};
+
+export const setDelayNotifyMinutes = (minutes: DelayNotifyMinutes) => {
+  try {
+    safeStorage.setItem(MINUTES_KEY, String(minutes));
   } catch {
     // 同上
   }
@@ -100,4 +128,14 @@ export const useDelayNotifyLines = (): [string[], (l: string[]) => void] => {
     return () => window.removeEventListener(EVENT, onChange);
   }, []);
   return [lines, setDelayNotifyLines];
+};
+
+export const useDelayNotifyMinutes = (): [DelayNotifyMinutes, (m: DelayNotifyMinutes) => void] => {
+  const [minutes, setMinutes] = useState<DelayNotifyMinutes>(getDelayNotifyMinutes);
+  useEffect(() => {
+    const onChange = (e: Event) => setMinutes((e as CustomEvent<Detail>).detail.minutes);
+    window.addEventListener(EVENT, onChange);
+    return () => window.removeEventListener(EVENT, onChange);
+  }, []);
+  return [minutes, setDelayNotifyMinutes];
 };
